@@ -1337,7 +1337,7 @@
 	"jellyfin_hook_url": "Webhook Url",
 	"jellyfin_hook_copy": "Copier",
 	"jellyfin_hook_copied": "Copié",
-	"jellyfin_hook_secret": "Gardez cette adresse privée : toute personne qui la possède peut lancer une synchronisation. Utilisez une adresse accessible depuis Jellyfin, pas localhost.",
+	"jellyfin_hook_secret": "Gardez ces adresses privées. Seul Jellyfin doit pouvoir les joindre : si les deux sont sur le même réseau Docker, vous pouvez remplacer le début par http://posterpilot:3000 (le nom de votre conteneur). N'utilisez pas localhost.",
 	"matching_title": "Affiches assorties",
 	"matching_intro": "Sagas et séries pour lesquelles les affiches d'un même créateur seraient mieux assorties que les vôtres. Les affiches que vous n'avez pas choisies ici comptent comme non assorties.",
 	"matching_complete": "Déjà assorties : {count}",
@@ -1355,5 +1355,11 @@
 	"matching_scope": "L'application écrit tous les choix enregistrés pour ces titres, y compris les arrière-plans.",
 	"matching_waiting": "Pas encore de meilleur assortiment : {count}",
 	"matching_set": "Set {id}",
-	"matching_not_applied": "Les affiches sont choisies mais pas encore appliquées. Réessayez ici ou appliquez-les plus tard depuis la page de chaque titre."
+	"matching_not_applied": "Les affiches sont choisies mais pas encore appliquées. Réessayez ici ou appliquez-les plus tard depuis la page de chaque titre.",
+	"jellyfin_picker_title": "Choisir les images dans Jellyfin",
+	"jellyfin_picker_hint": "Facultatif. L'extension PosterPilot ajoute les images de MediUX et ThePosterDB à la recherche Modifier les images de Jellyfin.",
+	"jellyfin_picker_step_repository": "Dans Jellyfin, ouvrez Tableau de bord → Extensions → Dépôts et ajoutez :",
+	"jellyfin_picker_step_install": "Installez PosterPilot depuis le catalogue, puis redémarrez Jellyfin.",
+	"jellyfin_picker_step_address": "Collez l'adresse ci-dessous dans les paramètres de l'extension.",
+	"jellyfin_picker_url": "Adresse du sélecteur"
 }

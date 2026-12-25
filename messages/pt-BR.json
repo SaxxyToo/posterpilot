@@ -1337,7 +1337,7 @@
 	"jellyfin_hook_url": "Webhook Url",
 	"jellyfin_hook_copy": "Copiar",
 	"jellyfin_hook_copied": "Copiado",
-	"jellyfin_hook_secret": "Mantenha este endereço em sigilo: quem o tiver pode iniciar uma sincronização. Use um endereço que o Jellyfin alcance, não localhost.",
+	"jellyfin_hook_secret": "Mantenha estes endereços em sigilo. Só o Jellyfin precisa alcançá-los: com ambos na mesma rede Docker, você pode trocar o início por http://posterpilot:3000 (o nome do seu contêiner). Não use localhost.",
 	"matching_title": "Pôsteres combinando",
 	"matching_intro": "Franquias e séries em que os pôsteres de um mesmo criador combinariam melhor do que os atuais. Pôsteres que você não escolheu aqui contam como não combinando.",
 	"matching_complete": "Já combinam: {count}",
@@ -1355,5 +1355,11 @@
 	"matching_scope": "Ao aplicar, todas as escolhas salvas destes títulos são gravadas, incluindo os fundos.",
 	"matching_waiting": "Ainda sem combinação melhor: {count}",
 	"matching_set": "Set {id}",
-	"matching_not_applied": "Os pôsteres foram escolhidos, mas ainda não aplicados. Tente de novo aqui ou aplique depois na página de cada título."
+	"matching_not_applied": "Os pôsteres foram escolhidos, mas ainda não aplicados. Tente de novo aqui ou aplique depois na página de cada título.",
+	"jellyfin_picker_title": "Escolher imagens dentro do Jellyfin",
+	"jellyfin_picker_hint": "Opcional. O plugin PosterPilot adiciona imagens do MediUX e do ThePosterDB à busca de Editar imagens do Jellyfin.",
+	"jellyfin_picker_step_repository": "No Jellyfin, abra Painel → Plugins → Repositórios e adicione:",
+	"jellyfin_picker_step_install": "Instale o PosterPilot pelo catálogo e reinicie o Jellyfin.",
+	"jellyfin_picker_step_address": "Cole o endereço abaixo nas configurações do plugin.",
+	"jellyfin_picker_url": "Endereço do seletor"
 }
