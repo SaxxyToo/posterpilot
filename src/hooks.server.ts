@@ -159,10 +159,7 @@ const handleAuth: Handle = async ({ event, resolve }) => {
 	}
 
 	// Unauthenticated — decide how to reject based on the route class.
-	const outcome = unauthenticatedOutcome(
-		event.url.pathname,
-		event.url.pathname + event.url.search
-	);
+	const outcome = unauthenticatedOutcome(event.url.pathname, event.url.pathname + event.url.search);
 	if (outcome.action === 'pass') return resolve(event);
 	if (outcome.action === 'reject') return json({ error: 'unauthorized' }, { status: 401 });
 	throw redirect(303, outcome.location);

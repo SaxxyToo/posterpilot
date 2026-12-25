@@ -118,7 +118,9 @@ export function jobErrorLabel(code: string | null | undefined): string {
 function jobDestinationLabel(destination: string | null): string {
 	if (destination === 'server') return m.jobs_destination_server();
 	if (destination === 'kometa') return m.jobs_destination_kometa();
-	return destination ? providerLabel(destination, m.jobs_destination_other()) : m.jobs_destination_other();
+	return destination
+		? providerLabel(destination, m.jobs_destination_other())
+		: m.jobs_destination_other();
 }
 
 function jobArtworkKindLabel(kind: string | null): string {

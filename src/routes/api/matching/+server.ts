@@ -39,8 +39,10 @@ export const POST: RequestHandler = async ({ request }) => {
 		if (!pick) continue;
 		itemIds.add(slot.mediaItemId);
 		const selection = { url: pick.url, candidateId: pick.id };
-		if (slot.season === null) await selectCandidate(server.id, slot.mediaItemId, { poster: selection });
-		else seasons.push({ kind: 'poster' as const, season: slot.season, episode: null, ...selection });
+		if (slot.season === null)
+			await selectCandidate(server.id, slot.mediaItemId, { poster: selection });
+		else
+			seasons.push({ kind: 'poster' as const, season: slot.season, episode: null, ...selection });
 	}
 	// Only a show has seasons, and it is a single item.
 	if (seasons.length) await selectChildrenBulk(server.id, group.slots[0].mediaItemId, seasons);

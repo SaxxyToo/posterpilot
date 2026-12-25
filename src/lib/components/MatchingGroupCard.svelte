@@ -115,7 +115,9 @@
 						<p class="p-2 text-xs text-text-muted">{m.matching_missing()}</p>
 					{/if}
 				</div>
-				<p class="mt-1 line-clamp-2 text-xs text-text-muted" title={label(poster)}>{label(poster)}</p>
+				<p class="mt-1 line-clamp-2 text-xs text-text-muted" title={label(poster)}>
+					{label(poster)}
+				</p>
 			</li>
 		{/each}
 	</ul>

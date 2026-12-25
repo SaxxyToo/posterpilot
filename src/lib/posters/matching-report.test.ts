@@ -59,7 +59,7 @@ it('puts a favourite first when they cover at least half', () => {
 	expect(options(5)[0].author).toBe('Wide');
 });
 
-it('stays within the creator\'s biggest set, even over a better score', () => {
+it("stays within the creator's biggest set, even over a better score", () => {
 	const main = ['0', '1'].map((slot) => art('Ana', slot, { setId: 'main' }));
 	const other = art('Ana', '0', { setId: 'other', score: 9 });
 	const [option] = matchingOptions(slots(null, null), [other, ...main], new Set());

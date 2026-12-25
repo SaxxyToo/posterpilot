@@ -271,10 +271,7 @@ export async function resolveConfig(): Promise<AppConfig> {
 		eventRetention: toInt(rawValue('eventRetention', persisted), DEFAULTS.eventRetention),
 		applyConcurrency: toInt(rawValue('applyConcurrency', persisted), DEFAULTS.applyConcurrency),
 		suggestPreselect: toBool(rawValue('suggestPreselect', persisted), DEFAULTS.suggestPreselect),
-		discoverNewTitles: toBool(
-			rawValue('discoverNewTitles', persisted),
-			DEFAULTS.discoverNewTitles
-		),
+		discoverNewTitles: toBool(rawValue('discoverNewTitles', persisted), DEFAULTS.discoverNewTitles),
 		jellyfinItemLock: toBool(rawValue('jellyfinItemLock', persisted), DEFAULTS.jellyfinItemLock),
 		incrementalSync: toBool(rawValue('incrementalSync', persisted), DEFAULTS.incrementalSync),
 		thumbCacheTtlDays: toInt(rawValue('thumbCacheTtlDays', persisted), DEFAULTS.thumbCacheTtlDays),

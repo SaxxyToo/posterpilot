@@ -186,7 +186,8 @@ export async function loadMatchingGroups(
 
 	return wanted.map(({ slots: draftSlots, ...group }) => {
 		const slots = draftSlots.map((slot) => {
-			const selection = slot.season === null ? byId.get(slot.mediaItemId) : childBySlot.get(slot.key);
+			const selection =
+				slot.season === null ? byId.get(slot.mediaItemId) : childBySlot.get(slot.key);
 			const pick = selection
 				? findEquivalentStagedArtworkCandidate(bySlot.get(slot.key) ?? [], selection)
 				: null;

@@ -135,7 +135,11 @@ export async function listReplacedArtwork(
 							candidateId: slot.posterCandidateId,
 							provider: slot.posterProvider
 						};
-		const linkProblem = !pick.url ? 'no_pick' : isRetiredArtworkUrl(pick.url) ? 'retired_link' : null;
+		const linkProblem = !pick.url
+			? 'no_pick'
+			: isRetiredArtworkUrl(pick.url)
+				? 'retired_link'
+				: null;
 		// Applying skips ignored titles, so offering them would silently do nothing.
 		const problem = linkProblem ?? (slot.ignored ? 'ignored' : null);
 		const candidate = findEquivalentStagedArtworkCandidate(

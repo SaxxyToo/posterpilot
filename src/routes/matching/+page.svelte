@@ -21,7 +21,8 @@
 		type="button"
 		class="btn {kind === 'franchise' ? 'btn-accent' : 'btn-ghost'} px-3 py-1.5 text-sm"
 		aria-pressed={kind === 'franchise'}
-		onclick={() => (kind = 'franchise')}>{m.matching_franchises({ count: count('franchise') })}</button
+		onclick={() => (kind = 'franchise')}
+		>{m.matching_franchises({ count: count('franchise') })}</button
 	>
 	<button
 		type="button"
