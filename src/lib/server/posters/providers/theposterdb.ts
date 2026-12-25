@@ -3,7 +3,13 @@ import { BROWSER_USER_AGENT } from '$lib/server/ua';
 import type { AppConfig } from '$lib/server/config';
 import type { MediaItem } from '$lib/server/db/schema';
 import type { ArtworkSet, PosterProvider, ProviderDiscovery } from './types';
-import { bestThePosterDbResultId, hasNextThePosterDbPage, parseThePosterDbAssets } from './parse';
+import {
+	bestThePosterDbResultId,
+	hasNextThePosterDbPage,
+	parseThePosterDbAssets,
+	parseThePosterDbSeason,
+	parseThePosterDbSeasons
+} from './parse';
 import { isCloudflareChallenge, ProviderError, providerErrorCode } from './provider-error';
 import { thePosterDbLimiter } from './theposterdb-limiter';
 import { getThePosterDbLogin, invalidateThePosterDbSession } from './theposterdb-session';
@@ -36,11 +42,13 @@ const BASE_URL = 'https://theposterdb.com';
  * the 200 posters kept from TMDB; popular titles were seen to stay below that.
  */
 const MAX_PAGES = 8;
+/** Pages per season. A long show multiplies this, and requests are spaced out. */
+const MAX_SEASON_PAGES = 2;
 
 interface Scrape {
 	sets: ArtworkSet[];
-	/** More posters exist past the page limit. */
-	incomplete: boolean;
+	/** Kinds with more posters past the page limit. */
+	incomplete: ('poster' | 'season')[];
 	/** Why reading stopped early, when it was not the page limit. */
 	problem?: ProviderError;
 	/** The page showed poster cards, but none with usable artwork. */
@@ -84,28 +92,46 @@ export const thePosterDbProvider: PosterProvider = {
 			// The search page lists sets but embeds no poster images: the matching hit has
 			// to be opened. Chosen by title, not by rank — see bestThePosterDbResultId.
 			const titleId = bestThePosterDbResultId(searchHtml, { title: item.title, year: item.year });
-			if (!titleId) return { sets: [], incomplete: false, unreadable: false };
+			if (!titleId) return { sets: [], incomplete: [], unreadable: false };
 
 			const titleUrl = `${BASE_URL}/posters/${titleId}`;
-			let html = await get(titleUrl);
-			const sets = parseThePosterDbAssets(html);
+			const titleHtml = await get(titleUrl);
+			const sets = parseThePosterDbAssets(titleHtml);
 			if (!sets.length) {
-				return { sets, incomplete: false, unreadable: html.includes('data-poster-id=') };
+				return { sets, incomplete: [], unreadable: titleHtml.includes('data-poster-id=') };
 			}
-			const maxPages = opts?.bulk ? 1 : MAX_PAGES;
-			for (let page = 2; hasNextThePosterDbPage(html); page += 1) {
-				if (page > maxPages) return { sets, incomplete: true, unreadable: false };
-				try {
+			const incomplete: Scrape['incomplete'] = [];
+			try {
+				let html = titleHtml;
+				const maxPages = opts?.bulk ? 1 : MAX_PAGES;
+				for (let page = 2; hasNextThePosterDbPage(html); page += 1) {
+					if (page > maxPages) {
+						incomplete.push('poster');
+						break;
+					}
 					html = await get(`${titleUrl}?page=${page}`);
-				} catch (error) {
-					// Keep the most popular posters already in hand, but say what went wrong.
-					const message = error instanceof Error ? error.message : String(error);
-					const problem = new ProviderError(providerErrorCode(error), message);
-					return { sets, incomplete: false, problem, unreadable: false };
+					sets.push(...parseThePosterDbAssets(html));
 				}
-				sets.push(...parseThePosterDbAssets(html));
+				const maxSeasonPages = opts?.bulk ? 1 : MAX_SEASON_PAGES;
+				const seasons = item.type === 'show' ? parseThePosterDbSeasons(titleHtml) : [];
+				for (const season of seasons) {
+					for (let page = 1; ; page += 1) {
+						html = await get(`${titleUrl}?season=${season}${page > 1 ? `&page=${page}` : ''}`);
+						sets.push(...parseThePosterDbSeason(html, season));
+						if (!hasNextThePosterDbPage(html)) break;
+						if (page >= maxSeasonPages) {
+							if (!incomplete.includes('season')) incomplete.push('season');
+							break;
+						}
+					}
+				}
+			} catch (error) {
+				// Keep the posters already in hand, but say what went wrong.
+				const message = error instanceof Error ? error.message : String(error);
+				const problem = new ProviderError(providerErrorCode(error), message);
+				return { sets, incomplete, problem, unreadable: false };
 			}
-			return { sets, incomplete: false, unreadable: false };
+			return { sets, incomplete, unreadable: false };
 		};
 
 		const signIn = () =>
@@ -130,7 +156,7 @@ export const thePosterDbProvider: PosterProvider = {
 		const warning = result.problem ?? login.failure;
 		return {
 			sets: withoutRepeats(result.sets),
-			truncatedKinds: result.incomplete ? ['poster'] : [],
+			truncatedKinds: result.incomplete,
 			...(warning ? { warning } : {})
 		};
 	}

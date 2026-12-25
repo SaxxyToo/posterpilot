@@ -314,7 +314,7 @@ export function parseThePosterDbSearchResults(html: string): ThePosterDbSearchRe
 // missing field on one card from binding to the next card's data instead of just failing
 // to match.
 const CARD_RE =
-	/<source class="w-100 rounded-poster" type="image\/webp" srcset="(https:\/\/images\.theposterdb\.com\/prod\/public\/images\/posters\/optimized\/(?:movies|shows)\/\d+\/[A-Za-z0-9_-]+\.webp)">[\s\S]{0,1500}?data-poster-id=['"](\d+)['"][\s\S]{0,600}?uploaded-by[^>]*>by <a href="https:\/\/theposterdb\.com\/user\/[^"]+">([^<]+)<\/a>[\s\S]{0,600}?href="https:\/\/theposterdb\.com\/set\/(\d+)"/g;
+	/<source class="w-100 rounded-poster" type="image\/webp" srcset="(https:\/\/images\.theposterdb\.com\/prod\/public\/images\/posters\/optimized\/(?:movies|shows)\/\d+\/(?:season_\d+\/)?[A-Za-z0-9_-]+\.webp)">[\s\S]{0,1500}?data-poster-id=['"](\d+)['"][\s\S]{0,600}?uploaded-by[^>]*>by <a href="https:\/\/theposterdb\.com\/user\/[^"]+">([^<]+)<\/a>[\s\S]{0,600}?href="https:\/\/theposterdb\.com\/set\/(\d+)"/g;
 
 /** One poster on a ThePosterDB collection-set page ("More Posters From This Set"). */
 export interface ThePosterDbSetPoster {
@@ -366,6 +366,29 @@ export function parseThePosterDbSet(html: string): ThePosterDbSetPoster[] {
 /** Whether a ThePosterDB listing page links to a following page. */
 export function hasNextThePosterDbPage(html: string): boolean {
 	return /<a\b[^>]*\brel=["']next["']/i.test(html);
+}
+
+/** Seasons a show's page offers in its season filter, Specials (0) included. */
+export function parseThePosterDbSeasons(html: string): number[] {
+	const filter = /<select\b[^>]*\bid="season-filter"[^>]*>([\s\S]*?)<\/select>/.exec(html)?.[1] ?? '';
+	const seasons = [...filter.matchAll(/<option\b[^>]*\bvalue="(\d+)"/g)].map(([, n]) => Number(n));
+	return [...new Set(seasons)];
+}
+
+/**
+ * Season posters from a title page filtered to one season. The season is part of each
+ * image's address, so a page that ignored the filter yields nothing instead of show
+ * covers labelled as season posters.
+ */
+export function parseThePosterDbSeason(html: string, season: number): ArtworkSet[] {
+	return parseThePosterDbAssets(html)
+		.map((set) => ({
+			...set,
+			candidates: set.candidates
+				.filter(({ url }) => url.includes(`/season_${season}/`))
+				.map((candidate) => ({ ...candidate, kind: 'season' as const, season }))
+		}))
+		.filter((set) => set.candidates.length > 0);
 }
 
 /** Extract poster assets (grouped by contributor set) from a ThePosterDB title page. */

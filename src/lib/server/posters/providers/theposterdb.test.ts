@@ -96,6 +96,60 @@ describe('ThePosterDB discovery', () => {
 		expect(fetchText).toHaveBeenCalledTimes(2);
 	});
 
+	describe('seasons', () => {
+		const show = { title: 'Test Movie', year: 2001, type: 'show' } as MediaItem;
+		const FILTER =
+			'<select name="season" id="season-filter"><option value="n" selected>Show Cover</option><option value="0">Specials</option><option value="1">Season 1</option></select>';
+		const card = (season: number, name: string) =>
+			`<source class="w-100 rounded-poster" type="image/webp" srcset="https://images.theposterdb.com/prod/public/images/posters/optimized/shows/123/season_${season}/${name}.webp"><div data-poster-id='${name}'></div><p class="uploaded-by">by <a href="https://theposterdb.com/user/ana">ana</a></p><a href="https://theposterdb.com/set/77">`;
+
+		function serveShow(season: (n: number, page: number) => string) {
+			vi.mocked(fetchText).mockImplementation(async (url) => {
+				if (url.includes('/search')) return SEARCH;
+				const query = new URL(url).searchParams;
+				if (!query.has('season')) return FILTER + poster('cover');
+				return season(Number(query.get('season')), Number(query.get('page') ?? 1));
+			});
+		}
+		const discoverShow = async (bulk = false) => {
+			const result = providerDiscovery(
+				await thePosterDbProvider.discover(show, config(), { bulk })
+			);
+			return { ...result, found: result.sets.flatMap((set) => set.candidates) };
+		};
+
+		it('adds season posters, Specials included, under their creator and set', async () => {
+			serveShow((n) => card(n, `10${n}`));
+			const { found } = await discoverShow();
+			expect(found.slice(1)).toMatchObject([
+				{ kind: 'season', season: 0, setId: 'theposterdb-77', setAuthor: 'ana' },
+				{ kind: 'season', season: 1, setId: 'theposterdb-77', setAuthor: 'ana' }
+			]);
+		});
+
+		it('does not label show covers as season posters when the filter is ignored', async () => {
+			serveShow(() => poster('cover2'));
+			expect((await discoverShow()).found).toHaveLength(1);
+		});
+
+		it('reads one page per season in bulk and two otherwise', async () => {
+			serveShow((n, page) => card(n, `${n}${page}`) + '<a href="?page=x" rel="next">Next</a>');
+			const bulk = await discoverShow(true);
+			expect(bulk.found).toHaveLength(3);
+			expect(bulk.truncatedKinds).toEqual(['season']);
+			expect((await discoverShow()).found).toHaveLength(5);
+		});
+
+		it('keeps covers when a season request fails', async () => {
+			serveShow(() => {
+				throw new HttpStatusError('HTTP 503', 503);
+			});
+			const result = await discoverShow();
+			expect(result.found).toHaveLength(1);
+			expect(result.warning).toMatchObject({ code: 'provider_unavailable' });
+		});
+	});
+
 	it('does not blame the login when the site itself is rate limiting', async () => {
 		vi.mocked(loginToThePosterDb).mockRejectedValue(
 			new ThePosterDbAuthError('HTTP 429', 'provider_rate_limited')

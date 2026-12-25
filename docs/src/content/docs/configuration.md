@@ -211,6 +211,9 @@ What the order does — and, just as importantly, what it does not:
   source, or a row left by a removed one — is shown last rather than reshuffling
   everything around it.
 
+For shows, ThePosterDB season posters (Specials included) are read as well: up to 48 per
+season from a title's page, and the 24 most downloaded in a library-wide search.
+
 ### ThePosterDB account (optional)
 
 ThePosterDB works without an account — anonymous scraping stays the default and
