@@ -4,6 +4,7 @@ import { db } from '$lib/server/db';
 import { httpCache } from '$lib/server/db/schema';
 import { parseRetryAfter } from './retry-after';
 import { HttpStatusError } from './status-error';
+import { packCacheBody, unpackCacheBody } from './cache-body';
 import { httpCacheKey, safeHttpTarget } from './cache-key';
 
 /** A retryable HTTP failure (429/5xx) carrying an optional server-requested delay. */
@@ -39,10 +40,11 @@ export interface FetchOptions {
 async function readCacheRow(cacheKey: string): Promise<{ body: string; ageMs: number } | null> {
 	const row = (await db.select().from(httpCache).where(eq(httpCache.url, cacheKey)).limit(1))[0];
 	if (!row) return null;
-	return { body: row.body, ageMs: Date.now() - row.fetchedAt.getTime() };
+	return { body: await unpackCacheBody(row.body), ageMs: Date.now() - row.fetchedAt.getTime() };
 }
 
-async function writeCache(cacheKey: string, body: string): Promise<void> {
+async function writeCache(cacheKey: string, text: string): Promise<void> {
+	const body = await packCacheBody(text);
 	const now = new Date();
 	await db
 		.insert(httpCache)
