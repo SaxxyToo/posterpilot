@@ -18,7 +18,8 @@ export interface UndoPlanSlot {
 }
 
 export type UndoPlanTarget =
-	{ kind: 'item'; mediaItemId: number } | { kind: 'collection'; mediaCollectionId: string };
+	| { kind: 'item'; mediaItemId: number }
+	| { kind: 'collection'; mediaCollectionId: string };
 
 interface UndoPlanScopeBase {
 	serverInstanceId: string;

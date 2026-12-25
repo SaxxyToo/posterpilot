@@ -48,7 +48,11 @@ export interface RestoreSchemaCompatibility {
 }
 
 export type RestoreKeyCompatibilityStatus =
-	'compatible' | 'not_required' | 'missing' | 'mismatch' | 'mode_incompatible';
+	| 'compatible'
+	| 'not_required'
+	| 'missing'
+	| 'mismatch'
+	| 'mode_incompatible';
 
 export interface RestoreKeyCompatibility {
 	status: RestoreKeyCompatibilityStatus;

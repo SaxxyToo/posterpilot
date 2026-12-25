@@ -43,7 +43,8 @@ export type ArtworkUndoOperationErrorCode =
 	| 'undo_collection_snapshot_unsupported';
 
 export type ArtworkUndoExecutionErrorCode =
-	'invalid_undo_execution_input' | 'undo_plan_digest_mismatch';
+	| 'invalid_undo_execution_input'
+	| 'undo_plan_digest_mismatch';
 
 /** Locale-neutral and credentials-safe failure raised before any operation starts. */
 export class ArtworkUndoExecutionError extends Error {

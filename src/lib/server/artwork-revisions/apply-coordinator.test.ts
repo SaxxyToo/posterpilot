@@ -582,11 +582,13 @@ describe('ArtworkApplyCoordinator', () => {
 			await subject.prepareOperation(planned, { server });
 			const converted = await subject
 				.recordOutcome(planned, successfulWrite(planned), { server })
-				.catch((error: unknown): ApplyOperationExecutionResult => ({
-					...successfulWrite(planned),
-					status: 'failed',
-					error: `Outcome record failed: ${error instanceof Error ? error.message : String(error)}`
-				}));
+				.catch(
+					(error: unknown): ApplyOperationExecutionResult => ({
+						...successfulWrite(planned),
+						status: 'failed',
+						error: `Outcome record failed: ${error instanceof Error ? error.message : String(error)}`
+					})
+				);
 
 			expect(converted).toMatchObject({
 				status: 'failed',

@@ -1,10 +1,19 @@
 export type DiagnosticComponentType =
-	'server' | 'tmdb' | 'artwork_provider' | 'kometa' | 'data_path' | 'backup_path';
+	| 'server'
+	| 'tmdb'
+	| 'artwork_provider'
+	| 'kometa'
+	| 'data_path'
+	| 'backup_path';
 
 export type DiagnosticStatus = 'healthy' | 'degraded' | 'unavailable' | 'disabled' | 'unknown';
 
 export type DiagnosticCredentialStatus =
-	'not_applicable' | 'valid' | 'missing' | 'rejected' | 'unknown';
+	| 'not_applicable'
+	| 'valid'
+	| 'missing'
+	| 'rejected'
+	| 'unknown';
 
 export interface DiagnosticPathChecks {
 	[key: string]: unknown;

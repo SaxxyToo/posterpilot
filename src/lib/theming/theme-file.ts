@@ -127,7 +127,8 @@ export interface ThemeFilePayload {
 }
 
 export type ParseThemeFileResult =
-	{ ok: true; theme: ThemeFilePayload } | { ok: false; error: ValidationError };
+	| { ok: true; theme: ThemeFilePayload }
+	| { ok: false; error: ValidationError };
 
 /** Serialize a custom theme to the `.posterpilot-theme.json` file format. */
 export function serializeThemeFile(theme: CustomTheme): string {

@@ -36,7 +36,11 @@ export type ExactExternalMatch =
 	| { namespace: 'tvdb'; value: string };
 
 export type CrossServerMatchStatus =
-	'matched' | 'not_found' | 'ambiguous' | 'server_not_found' | 'server_disabled';
+	| 'matched'
+	| 'not_found'
+	| 'ambiguous'
+	| 'server_not_found'
+	| 'server_disabled';
 
 /** Frozen identifier-only resolution; titles never participate in cross-server matching. */
 export interface CrossServerMatchResolution {

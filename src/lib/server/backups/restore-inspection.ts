@@ -15,7 +15,10 @@ export interface AppliedMigration {
 }
 
 export type DatabaseInspectionStatus =
-	'ok' | 'integrity_failed' | 'unreadable' | 'schema_metadata_missing';
+	| 'ok'
+	| 'integrity_failed'
+	| 'unreadable'
+	| 'schema_metadata_missing';
 
 export type SecretInspectionStatus = 'not_present' | 'valid' | 'key_missing' | 'invalid';
 
@@ -27,7 +30,10 @@ export interface RestoreDatabaseInspection {
 }
 
 export type RestorePathTarget =
-	'database' | 'application_key' | 'restore_staging' | 'backup_storage';
+	| 'database'
+	| 'application_key'
+	| 'restore_staging'
+	| 'backup_storage';
 
 export type RestorePathStatus = 'writable' | 'unwritable' | 'not_applicable';
 

@@ -198,7 +198,9 @@ export const ARTWORK_LANGUAGE_CHOICE_SAVED = 'saved';
  * language (`any`), or one ISO 639-1 code picked for this title alone.
  */
 export type ArtworkLanguageChoice =
-	typeof ARTWORK_LANGUAGE_CHOICE_SAVED | typeof ARTWORK_LANGUAGE_ANY | (string & {});
+	| typeof ARTWORK_LANGUAGE_CHOICE_SAVED
+	| typeof ARTWORK_LANGUAGE_ANY
+	| (string & {});
 
 /**
  * The policy one item view filters against.

@@ -382,7 +382,8 @@
 				})
 			});
 			const result = body.result as
-				{ serverInstanceId?: string; snapshotFilesReleaseFailed?: number } | undefined;
+				| { serverInstanceId?: string; snapshotFilesReleaseFailed?: number }
+				| undefined;
 			if (result?.serverInstanceId !== frozen.server.id) throw new Error('invalid_purge_result');
 			purgePreview = null;
 			await refresh();

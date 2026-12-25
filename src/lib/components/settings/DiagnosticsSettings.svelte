@@ -2,7 +2,12 @@
 	import { m } from '$lib/paraglide/messages';
 
 	type ComponentType =
-		'server' | 'tmdb' | 'artwork_provider' | 'kometa' | 'data_path' | 'backup_path';
+		| 'server'
+		| 'tmdb'
+		| 'artwork_provider'
+		| 'kometa'
+		| 'data_path'
+		| 'backup_path';
 	type Health = 'healthy' | 'degraded' | 'unavailable' | 'disabled' | 'unknown';
 	type Credential = 'not_applicable' | 'valid' | 'missing' | 'rejected' | 'unknown';
 	type Timestamp = string | Date | null;
