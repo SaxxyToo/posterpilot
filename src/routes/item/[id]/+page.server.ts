@@ -12,6 +12,7 @@ import {
 	reviewItemPath,
 	reviewReturnPath
 } from '$lib/server/review';
+import { loadFranchiseStyles } from '$lib/server/posters/franchise-styles';
 import { getActiveServerInstance } from '$lib/server/server-instances';
 
 /**
@@ -80,16 +81,17 @@ export const load: PageServerLoad = async ({ params, url }) => {
 	if (!activeServer) throw error(404, 'Server instance not found');
 
 	// Detail, config, and the server-owned review context are independent.
-	const [detail, config, candidateNavigation] = await Promise.all([
+	const [detail, config, candidateNavigation, franchiseStyles] = await Promise.all([
 		getItemDetail(itemId, activeServer.id),
 		resolveConfig(),
-		resolveReviewContextNavigation(requestedContextId, itemId)
+		resolveReviewContextNavigation(requestedContextId, itemId),
+		loadFranchiseStyles(db, activeServer.id, [itemId])
 	]);
 	if (!detail) throw error(404, 'Item not found');
 	// Coverage follows the detail load because it is scoped by the item's canonical
 	// identity, which the detail row is what proves. It is never derived from that
 	// row's candidates or history: destination evidence is a projection over the
-	// server and the Kometa files, and nothing on this page implies what either holds.
+	// server, and nothing on this page implies what it holds.
 	const coverage = await loadCoverage(activeServer.id, itemId, detail.item);
 	const reviewContext =
 		candidateNavigation && candidateNavigation.serverInstanceId === detail.item.serverInstanceId
@@ -109,6 +111,8 @@ export const load: PageServerLoad = async ({ params, url }) => {
 		...detail,
 		coverage,
 		suggestPreselect: config.suggestPreselect,
+		/** Styles shared across this title's franchise, so its suggestions match them. */
+		franchiseStyles: franchiseStyles.get(itemId) ?? [],
 		// The preference travels as-is; the page resolves it against the active UI
 		// locale so `ui` follows whichever language the visitor is actually reading.
 		tmdbArtworkLanguage: config.tmdbArtworkLanguage,

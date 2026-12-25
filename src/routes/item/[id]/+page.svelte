@@ -4,6 +4,7 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import type { PosterCandidate } from '$lib/server/db/schema';
 	import type { CandidateSet } from '$lib/server/posters/sets';
+	import { chooseStyle, styleTier } from '$lib/posters/matching-style';
 	import { groupSetArtwork } from '$lib/posters/season-groups';
 	import { defaultExpanded, providerKey, setKey, seasonKey } from '$lib/posters/collapse';
 	import {
@@ -22,6 +23,7 @@
 	} from '$lib/posters/candidate-disclosure';
 	import { ARTWORK_LANGUAGE_ANY, resolveArtworkLanguagePolicy } from '$lib/tmdb-artwork-language';
 	import {
+		findEquivalentStagedArtworkCandidate,
 		stagedArtworkMatchesCandidate,
 		toggleStagedArtworkCandidate
 	} from '$lib/posters/selection-match';
@@ -231,9 +233,10 @@
 	);
 
 	// ---- Scored suggestions ---------------------------------------------------
-	// The highest-`score` candidate per slot (show poster/background, each season
-	// poster, each episode title card), computed across ALL providers/sets since a
-	// slot maps to exactly one applied artwork. Unscored candidates are ignored;
+	// One candidate per slot (show poster/background, each season poster, each episode
+	// title card). Slots follow one style so they match: whatever is already picked
+	// here, then the franchise's style, then the set covering most of this title.
+	// Within that, and where the style has nothing to offer, the highest `score` wins. Unscored candidates are ignored;
 	// when `suggestPreselect` is off this stays empty (no chips, no pre-select).
 	interface SlotSuggestions {
 		ids: Set<number>;
@@ -251,9 +254,32 @@
 			titleCards: new Map()
 		};
 		if (!enabled) return out;
+		const posterPick = findEquivalentStagedArtworkCandidate(
+			cands.filter((c) => c.kind === 'poster'),
+			{
+				url: selectedPoster,
+				candidateId: selectedPosterCandidateId,
+				provider: selectedPosterProvider
+			}
+		);
+		const backgroundPick = findEquivalentStagedArtworkCandidate(
+			cands.filter((c) => c.kind === 'background'),
+			{
+				url: selectedBackground,
+				candidateId: selectedBackgroundCandidateId,
+				provider: selectedBackgroundProvider
+			}
+		);
+		const style = chooseStyle(cands, {
+			picked: [posterPick?.id, backgroundPick?.id, ...Object.values(childCandidateIds)],
+			franchise: data.franchiseStyles
+		});
 		// Strictly-greater keeps the first-seen candidate on a score tie (stable).
-		const better = (a: PosterCandidate | null | undefined, b: PosterCandidate) =>
-			a == null || (b.score as number) > (a.score as number);
+		const better = (a: PosterCandidate | null | undefined, b: PosterCandidate) => {
+			if (a == null) return true;
+			const match = styleTier(a, style) - styleTier(b, style);
+			return match !== 0 ? match > 0 : (b.score as number) > (a.score as number);
+		};
 		for (const c of cands) {
 			if (c.score == null) continue;
 			if (c.kind === 'poster') {
