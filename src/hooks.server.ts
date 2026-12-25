@@ -12,8 +12,10 @@ import {
 import { paraglideMiddleware } from '$lib/paraglide/server';
 import { registerServerLocaleStrategy } from '$lib/i18n/strategy.server';
 import { getAuthState } from '$lib/server/config';
+import { cleanHttpCache } from '$lib/server/http/clean-cache';
+import { rememberKnownTitles } from '$lib/server/jobs/new-titles';
 import { warnIfKeyFileInsecure } from '$lib/server/secrets/key';
-import { bypassesAuthStateLookup, classifyPath, safeRedirectTarget } from '$lib/server/auth/guard';
+import { bypassesAuthStateLookup, unauthenticatedOutcome } from '$lib/server/auth/guard';
 import { decideLocalBypass } from '$lib/server/auth/local-address';
 import { verifySessionToken } from '$lib/server/auth/session';
 import { getSessionKey, issueSessionCookie, SESSION_COOKIE } from '$lib/server/auth/server';
@@ -46,6 +48,15 @@ await materializeLegacyServerInstance();
 // not survive) but could not touch the files; drop any bytes with no index row
 // before requests or recovered jobs can write new entries.
 await reconcileThumbCacheDisk().catch(() => undefined);
+
+// Saved provider pages used to pile up forever; drop the expired ones and hand the space
+// back before requests start. Later passes only prune: compacting locks the database.
+await cleanHttpCache({ compact: true });
+const httpCachePruner = setInterval(() => void cleanHttpCache(), 24 * 60 * 60 * 1000);
+httpCachePruner.unref();
+
+// Titles already in the library are not "new"; only ones synced from here on are.
+await rememberKnownTitles(db);
 
 // Mutation previews are ephemeral and may freeze sensitive configuration. Remove
 // expired plans immediately and consumed plans after a short audit/debug window.
@@ -148,11 +159,13 @@ const handleAuth: Handle = async ({ event, resolve }) => {
 	}
 
 	// Unauthenticated — decide how to reject based on the route class.
-	const cls = classifyPath(event.url.pathname);
-	if (cls === 'api') return json({ error: 'unauthorized' }, { status: 401 });
-
-	const redirectTo = safeRedirectTarget(event.url.pathname + event.url.search) ?? '/';
-	throw redirect(303, `/login?redirectTo=${encodeURIComponent(redirectTo)}`);
+	const outcome = unauthenticatedOutcome(
+		event.url.pathname,
+		event.url.pathname + event.url.search
+	);
+	if (outcome.action === 'pass') return resolve(event);
+	if (outcome.action === 'reject') return json({ error: 'unauthorized' }, { status: 401 });
+	throw redirect(303, outcome.location);
 };
 
 // Once a restore is staged (maintenance mode), every write would be silently
