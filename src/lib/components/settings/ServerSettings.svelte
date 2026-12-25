@@ -2,6 +2,7 @@
 	import type { ComponentProps } from 'svelte';
 	import JellyfinLogin from '$lib/components/JellyfinLogin.svelte';
 	import { m } from '$lib/paraglide/messages';
+	import JellyfinHookSettings from './JellyfinHookSettings.svelte';
 	import ServerManager from './ServerManager.svelte';
 
 	type Section = { key: string; title: string; type: string };
@@ -129,3 +130,5 @@
 		</div>
 	{/if}
 </div>
+
+<JellyfinHookSettings />
