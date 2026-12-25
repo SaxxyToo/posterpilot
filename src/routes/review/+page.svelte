@@ -62,7 +62,6 @@
 	// set by hand on the server is artwork PosterPilot simply did not put there.
 	const coverageFilterLabels: Record<CoverageFilterValue, () => string> = {
 		applied_on_this_server: m.coverage_status_applied_server,
-		exported_to_kometa: m.coverage_status_exported_kometa,
 		needs_artwork: m.coverage_filter_needs_artwork,
 		unknown: m.coverage_status_unknown
 	};

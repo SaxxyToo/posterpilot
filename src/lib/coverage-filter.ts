@@ -18,15 +18,14 @@ export const COVERAGE_FILTER_PARAM = 'coverage';
 /**
  * The coverage questions a user can ask of a list.
  *
- * Not the raw status vocabulary: the first two ask about one destination,
- * `needs_artwork` asks about both at once, and `unknown` asks about the quality
- * of the evidence rather than its verdict. Notably absent is anything that reads
+ * Not the raw status vocabulary: the first two ask what PosterPilot put
+ * on the server, and `unknown` asks about the quality of the evidence rather than
+ * its verdict. Notably absent is anything that reads
  * as "has no artwork" — a title someone poster-ed by hand in Plex is uncovered
  * *by PosterPilot*, and claiming its artwork is missing would be false.
  */
 export const COVERAGE_FILTER_VALUES = [
 	'applied_on_this_server',
-	'exported_to_kometa',
 	'needs_artwork',
 	'unknown'
 ] as const;

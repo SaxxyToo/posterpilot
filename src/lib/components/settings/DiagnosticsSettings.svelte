@@ -2,12 +2,7 @@
 	import { m } from '$lib/paraglide/messages';
 
 	type ComponentType =
-		| 'server'
-		| 'tmdb'
-		| 'artwork_provider'
-		| 'kometa'
-		| 'data_path'
-		| 'backup_path';
+		'server' | 'tmdb' | 'artwork_provider' | 'kometa' | 'data_path' | 'backup_path';
 	type Health = 'healthy' | 'degraded' | 'unavailable' | 'disabled' | 'unknown';
 	type Credential = 'not_applicable' | 'valid' | 'missing' | 'rejected' | 'unknown';
 	type Timestamp = string | Date | null;
@@ -77,8 +72,6 @@
 				componentType: 'artwork_provider' as const,
 				componentKey
 			})),
-			{ serverInstanceId: null, componentType: 'kometa', componentKey: 'assets' },
-			{ serverInstanceId: null, componentType: 'kometa', componentKey: 'config' },
 			{ serverInstanceId: null, componentType: 'data_path', componentKey: 'application_data' },
 			{
 				serverInstanceId: null,
@@ -88,7 +81,8 @@
 		];
 		const known = new Set(rows.map(rowKey));
 		for (const status of statuses) {
-			if (!known.has(rowKey(status))) rows.push(status);
+			// Rows recorded before Kometa support was dropped stay in the history table.
+			if (status.componentType !== 'kometa' && !known.has(rowKey(status))) rows.push(status);
 		}
 		return rows;
 	});
@@ -105,11 +99,6 @@
 	function componentLabel(component: ComponentDefinition): string {
 		if (component.componentType === 'server') return serverName(component.componentKey);
 		if (component.componentType === 'tmdb') return m.diagnostics_component_tmdb();
-		if (component.componentType === 'kometa') {
-			return component.componentKey === 'config'
-				? m.diagnostics_component_kometa_config()
-				: m.diagnostics_component_kometa_assets();
-		}
 		if (component.componentType === 'data_path') return m.diagnostics_component_data_path();
 		if (component.componentType === 'backup_path') return m.diagnostics_component_backup_path();
 		switch (component.componentKey) {

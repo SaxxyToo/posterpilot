@@ -24,7 +24,6 @@
 	// title has no artwork, because a poster set by hand in Plex is still artwork.
 	const coverageFilterLabels: Record<CoverageFilterValue, () => string> = {
 		applied_on_this_server: m.coverage_status_applied_server,
-		exported_to_kometa: m.coverage_status_exported_kometa,
 		needs_artwork: m.coverage_filter_needs_artwork,
 		unknown: m.coverage_status_unknown
 	};
@@ -41,8 +40,6 @@
 	function isSelected(id: number): boolean {
 		return selectionMode === 'all_matching' || selected.has(id);
 	}
-	// svelte-ignore state_referenced_locally
-	let method = $state<'plex' | 'kometa' | 'both'>(data.defaultApplyMethod);
 	let jobId = $state<number | null>(null);
 
 	// Bulk-action state: in-flight guard, last error, and a confirm gate for the
@@ -365,7 +362,7 @@
 			const res = await fetch('/api/apply/preview', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ ...selectionRequest(), method, selection: 'auto' })
+				body: JSON.stringify({ ...selectionRequest(), method: 'server', selection: 'auto' })
 			});
 			if (!res.ok) {
 				const body = (await res.json().catch(() => ({}))) as { error?: string };
@@ -535,19 +532,6 @@
 		<button disabled={busy} onclick={() => bulk('/api/discover')} class="btn btn-subtle px-3 py-1">
 			{busy ? m.item_working() : m.library_find_covers()}
 		</button>
-		<select
-			bind:value={method}
-			onchange={() => {
-				confirmApply = false;
-				applyPreview = null;
-			}}
-			aria-label={m.library_apply_method_label()}
-			class="input py-1"
-		>
-			<option value="both">{m.library_method_both()}</option>
-			<option value="plex">{m.library_method_plex()}</option>
-			<option value="kometa">{m.library_method_kometa()}</option>
-		</select>
 		{#if confirmApply}
 			<!-- Two-step confirm: auto-apply writes to the live server and is hard to undo. -->
 			<span class="text-text-strong">{m.library_apply_confirm({ count: selectedCount })}</span>
@@ -558,7 +542,6 @@
 				{:else if applyPreview}
 					{m.library_preview_summary({
 						uploads: applyPreview.summary.destinations.server,
-						exports: applyPreview.summary.destinations.kometa,
 						skipped: applyPreview.summary.skipCount
 					})}
 				{/if}

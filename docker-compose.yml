@@ -21,7 +21,6 @@ services:
     environment:
       PORT: '3000'
       DATABASE_URL: file:/data/posterpilot.db
-      KOMETA_ASSETS_DIR: /kometa
       # Optional — you can also set these in the Settings UI instead:
       # SERVER_TYPE is jellyfin (default), emby, or plex.
       SERVER_TYPE: ${SERVER_TYPE:-}
@@ -53,22 +52,8 @@ services:
       # thumbnail cache TTL/size) is configurable in the Settings UI, or via the
       # APPLY_CONCURRENCY / SUGGEST_PRESELECT / INCREMENTAL_SYNC /
       # THUMB_CACHE_TTL_DAYS / THUMB_CACHE_MAX_MB env vars (all optional).
-      # Optional — Kometa manager (OFF unless KOMETA_CONFIG_PATH is set).
-      # Point it at Kometa's own config.yml (mount its config dir below).
-      # Type-safe movie/show YAML is co-located in that same dir. The metadata
-      # prefix is Kometa's runtime-visible relative path, not another host path.
-      # KOMETA_CONFIG_MODE = merge (default) or own.
-      KOMETA_CONFIG_PATH: ${KOMETA_CONFIG_PATH:-}
-      KOMETA_CONFIG_MODE: ${KOMETA_CONFIG_MODE:-}
-      KOMETA_METADATA_PATH_PREFIX: ${KOMETA_METADATA_PATH_PREFIX:-}
     volumes:
       # Persistent app state (SQLite db + settings + history). The rotating log
       # file lives at /data/logs (LOG_DIR), so this one volume covers it too.
       - ./data:/data
-      # Mount your Kometa assets/config dir here so exported YAML is picked up.
-      # Unraid example: /mnt/user/appdata/kometa/config:/kometa
-      - ./data/kometa:/kometa
-      # Optional — to sync Kometa's own config.yml, mount its config dir (rw) and
-      # set KOMETA_CONFIG_PATH above, e.g. KOMETA_CONFIG_PATH=/kometa-config/config.yml
-      # - /mnt/user/appdata/kometa/config:/kometa-config
     restart: unless-stopped

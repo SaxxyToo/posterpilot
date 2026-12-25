@@ -5,16 +5,11 @@
 	import { sortLabels } from '$lib/sort-labels';
 
 	let {
-		servers,
 		env,
-		serverLabel,
 		rankingSource,
-		kometaServerInstanceId = $bindable(),
-		kometaAssetsDir = $bindable(),
 		mediuxDelayMs = $bindable(),
 		mediuxConcurrency = $bindable(),
 		httpCacheTtlDays = $bindable(),
-		defaultApplyMethod = $bindable(),
 		providerPriority,
 		scoreWeightInputs = $bindable(),
 		scoreResolution = $bindable(),
@@ -28,22 +23,11 @@
 		funEnabled = $bindable(),
 		libraryDefaultSort = $bindable()
 	}: {
-		servers: {
-			id: string;
-			name: string;
-			type: 'plex' | 'jellyfin' | 'emby';
-			enabled: boolean;
-			disconnectedAt: string | Date | null;
-		}[];
 		env: Record<string, boolean>;
-		serverLabel: string;
 		rankingSource: { providerPriority: string; weights: string };
-		kometaServerInstanceId: string;
-		kometaAssetsDir: string;
 		mediuxDelayMs: string | number;
 		mediuxConcurrency: string | number;
 		httpCacheTtlDays: string | number;
-		defaultApplyMethod: string;
 		/** Read-only here: the canonical order control lives in Settings → Providers. */
 		providerPriority: RankingProvider[];
 		scoreWeightInputs: Record<RankingProvider, string>;
@@ -59,44 +43,6 @@
 		libraryDefaultSort: LibrarySort;
 	} = $props();
 </script>
-
-<div>
-	<label for="kometaServerInstanceId" class="mb-1 block text-sm font-medium">
-		{m.settings_kometa_server()}
-	</label>
-	<select
-		id="kometaServerInstanceId"
-		bind:value={kometaServerInstanceId}
-		disabled={env.kometaServerInstanceId}
-		class="input w-full disabled:opacity-50"
-	>
-		<option value="">{m.settings_kometa_server_choose()}</option>
-		{#each servers.filter((server) => server.type === 'plex' && server.enabled && server.disconnectedAt === null) as server (server.id)}
-			<option value={server.id}>{server.name} · Plex</option>
-		{/each}
-	</select>
-	<p class="mt-1 text-xs text-text-muted">{m.settings_kometa_server_hint()}</p>
-	{#if env.kometaServerInstanceId}<p class="mt-1 text-xs text-amber-400">
-			{m.settings_set_from_env()}
-		</p>{/if}
-</div>
-
-<div>
-	<label for="kometaAssetsDir" class="mb-1 block text-sm font-medium">
-		{m.settings_kometa_dir()}
-	</label>
-	<input
-		id="kometaAssetsDir"
-		bind:value={kometaAssetsDir}
-		disabled={env.kometaAssetsDir}
-		class="input w-full disabled:opacity-50"
-	/>
-	<p class="mt-1 text-xs text-text-muted">{m.settings_kometa_dir_hint()}</p>
-	<p class="mt-1 text-xs text-text-muted">
-		{m.settings_kometa_manager_pointer()}
-		<a href="/kometa" class="text-accent-300 underline">{m.nav_kometa()}</a>
-	</p>
-</div>
 
 <div class="grid grid-cols-3 gap-3">
 	<div>
@@ -135,25 +81,6 @@
 			class="input w-full"
 		/>
 	</div>
-</div>
-
-<div>
-	<label for="method" class="mb-1 block text-sm font-medium">
-		{m.settings_default_apply_method()}
-	</label>
-	<select
-		id="method"
-		bind:value={defaultApplyMethod}
-		disabled={env.defaultApplyMethod}
-		class="input disabled:opacity-50"
-	>
-		<option value="both">{m.settings_method_both({ server: serverLabel })}</option>
-		<option value="plex">{m.settings_method_server_only({ server: serverLabel })}</option>
-		<option value="kometa">{m.settings_method_kometa_only()}</option>
-	</select>
-	{#if env.defaultApplyMethod}<p class="mt-1 text-xs text-amber-400">
-			{m.settings_set_from_env()}
-		</p>{/if}
 </div>
 
 <div class="border-t border-border pt-4">

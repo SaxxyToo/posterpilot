@@ -111,23 +111,15 @@ export function coverageSelectionCondition(selection: CoverageSelection): SQL {
 		case 'exported_to_kometa':
 			return coveredAt('kometa');
 		case 'needs_artwork':
-			// Covered at neither destination. A negated existence test rather than a
-			// status lookup, so an item with no coverage rows at all — never applied,
-			// never exported — matches, which an equality test never could.
-			return and(
-				...COVERAGE_DESTINATIONS.map((destination) => sql`not ${coveredAt(destination)}`)
-			)!;
+			// A negated existence test rather than a status lookup, so an item with no
+			// coverage rows at all matches, which an equality test never could. An old
+			// Kometa export does not count: it never reached the server.
+			return sql`not ${coveredAt('server')}`;
 		case 'unknown':
 			return coverageExists(
-				sql.join(
-					COVERAGE_DESTINATIONS.map(
-						(destination) =>
-							sql`(covered.destination = ${destination} and covered.status in ${statusList(
-								indeterminateStatusesFor(destination)
-							)})`
-					),
-					sql` or `
-				)
+				sql`covered.destination = 'server' and covered.status in ${statusList(
+					indeterminateStatusesFor('server')
+				)}`
 			);
 	}
 }

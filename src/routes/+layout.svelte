@@ -71,7 +71,6 @@
 		{ href: '/library', label: m.nav_library() },
 		{ href: '/collections', label: m.nav_collections() },
 		{ href: '/review', label: m.nav_review() },
-		{ href: '/kometa', label: m.nav_kometa() },
 		...(data.funEnabled ? [{ href: '/fun', label: m.nav_fun() }] : []),
 		{ href: '/settings', label: m.nav_settings() }
 	]);

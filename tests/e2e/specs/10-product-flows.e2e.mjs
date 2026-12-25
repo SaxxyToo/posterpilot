@@ -224,7 +224,6 @@ test.describe
 			await imageBytes(fixtureAssetUrl(artwork.background.preview))
 		);
 		await gotoHydrated(page, `/item/${itemId}?returnTo=%2Freview`);
-		await page.getByLabel(t('library_apply_method_label')).selectOption('plex');
 		await expect(
 			page.locator('img[src*="jf-alpha-poster-primary-preview.png"]').first()
 		).toBeVisible();
@@ -241,7 +240,7 @@ test.describe
 			return (
 				url.pathname === endpoint &&
 				response.request().method() === 'POST' &&
-				response.request().postDataJSON()?.method === 'plex'
+				response.request().postDataJSON()?.method === 'server'
 			);
 		});
 		const jobResponsePromise = page.waitForResponse((response) => {
@@ -450,7 +449,6 @@ test.describe
 			page.getByRole('status').filter({ hasText: /Staged \d+ slots across 3 members/ })
 		).toBeVisible();
 
-		await page.getByLabel(t('collection_apply_destination')).selectOption('server');
 		await page.getByRole('button', { name: t('collection_apply_preview') }).click();
 		await expect(
 			page.getByRole('heading', { name: t('collection_apply_preview_title') })

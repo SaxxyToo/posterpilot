@@ -1,10 +1,8 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
 	import JobProgress from '$lib/components/JobProgress.svelte';
 	import ApplySkipReasons from '$lib/components/ApplySkipReasons.svelte';
 	import { m } from '$lib/paraglide/messages';
 
-	type ApplyMethod = 'server' | 'kometa' | 'both';
 	type Preview = {
 		planId: string | null;
 		digest: string | null;
@@ -32,18 +30,15 @@
 		members,
 		stagedCount,
 		selectionRevision,
-		defaultMethod,
 		onChanged
 	}: {
 		collectionId: string;
 		members: Array<{ id: number; title: string }>;
 		stagedCount: number;
 		selectionRevision: string;
-		defaultMethod: ApplyMethod;
 		onChanged?: () => void | Promise<void>;
 	} = $props();
 
-	let method = $state<ApplyMethod>(untrack(() => defaultMethod));
 	let preview = $state<Preview | null>(null);
 	let previewing = $state(false);
 	let confirming = $state(false);
@@ -58,12 +53,6 @@
 		if (trackedRevision && trackedRevision !== currentRevision) preview = null;
 		trackedRevision = currentRevision;
 	});
-
-	function changeMethod(next: ApplyMethod): void {
-		method = next;
-		preview = null;
-		errorCode = null;
-	}
 
 	function errorMessage(code: string): string {
 		if (code === 'plan_stale' || code === 'result_set_changed') {
@@ -95,7 +84,7 @@
 				{
 					method: 'POST',
 					headers: { 'content-type': 'application/json' },
-					body: JSON.stringify({ method })
+					body: JSON.stringify({ method: 'server' })
 				}
 			);
 			const result = await response.json().catch(() => ({}));
@@ -160,19 +149,6 @@
 	</div>
 
 	<div class="mt-4 flex flex-wrap items-end gap-3">
-		<label class="text-sm text-text-secondary">
-			{m.collection_apply_destination()}
-			<select
-				class="input mt-1 min-w-44"
-				value={method}
-				disabled={previewing || confirming}
-				onchange={(event) => changeMethod(event.currentTarget.value as ApplyMethod)}
-			>
-				<option value="server">{m.collection_apply_server()}</option>
-				<option value="kometa">Kometa</option>
-				<option value="both">{m.collection_apply_both()}</option>
-			</select>
-		</label>
 		<button
 			type="button"
 			class="btn btn-accent"

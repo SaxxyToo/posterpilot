@@ -120,12 +120,6 @@ const shots = [
 		viewport: { width: 1280, height: 620 }
 	},
 	{
-		name: 'kometa-manager',
-		path: '/kometa',
-		docs: 'kometa-config-sync',
-		viewport: { width: 1280, height: 900 }
-	},
-	{
 		name: 'setup-wizard',
 		path: '/setup',
 		docs: 'installation',

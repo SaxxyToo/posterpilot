@@ -48,7 +48,6 @@
 	} = $props();
 	let entries = $state<Entry[]>([]);
 	let cursor = $state<string | null>(null);
-	let destination = $state<'' | Destination>('');
 	let kind = $state<'' | ArtworkKind>('');
 	let loading = $state(false);
 	let failed = $state(false);
@@ -151,7 +150,6 @@
 		failed = false;
 		try {
 			const params = new URLSearchParams({ limit: '20' });
-			if (destination) params.set('destination', destination);
 			if (kind) params.set('kind', kind);
 			if (!reset && cursor) params.set('cursor', cursor);
 			const response = await fetch(`/api/items/${itemId}/revisions?${params}`);
@@ -198,14 +196,6 @@
 					{m.item_undo_item()}
 				</button>
 			{/if}
-			<label class="text-xs text-text-secondary">
-				<span class="sr-only">{m.item_history_filter_destination()}</span>
-				<select bind:value={destination} onchange={refresh} class="input py-1.5 text-xs">
-					<option value="">{m.item_history_all_destinations()}</option>
-					<option value="server">{m.item_history_server()}</option>
-					<option value="kometa">Kometa</option>
-				</select>
-			</label>
 			<label class="text-xs text-text-secondary">
 				<span class="sr-only">{m.item_history_filter_kind()}</span>
 				<select bind:value={kind} onchange={refresh} class="input py-1.5 text-xs">

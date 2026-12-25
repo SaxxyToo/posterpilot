@@ -4,7 +4,7 @@ This is a real Playwright suite against PosterPilot, not a component mock. Its w
 
 - starts the SvelteKit application on an isolated port;
 - creates a run-specific SQLite database and data directory under the operating-system temp folder;
-- starts local Jellyfin- and Plex-compatible HTTP fakes that implement the provider contracts used by setup, sync, artwork reads/writes, verification, undo, native collections, and Kometa binding;
+- starts local Jellyfin- and Plex-compatible HTTP fakes that implement the provider contracts used by setup, sync, artwork reads/writes, verification, undo, and native collections;
 - gives every invocation a unique runtime/artifact namespace, including concurrent runs;
 - gracefully removes the database, application data, one-time metadata, and fake servers when Playwright stops.
 
@@ -16,8 +16,7 @@ The Playwright projects form a dependency chain so mutable workflows stay determ
 
 1. `bootstrap`: setup, Jellyfin login, first sync, incremental sync, full rescan;
 2. `product-flows`: review/navigation, manual-match validation plus real pin clearing/audit, exact apply/verification/undo, all FUN experiments, review-only automation/webhook, backup lifecycle, and coordinated collection apply/undo with unavailable-member context;
-3. `multi-server-kometa`: named Plex connection, active-server isolation in both directions, structured Kometa preview/confirm, raw preview/confirm and backup;
-4. `authentication`: enable, API/page guard, invalid and valid login, redirect preservation, safe disable.
+3. `authentication`: enable, API/page guard, invalid and valid login, redirect preservation, safe disable.
 
 ## Run
 

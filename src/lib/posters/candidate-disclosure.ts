@@ -5,15 +5,9 @@
  * The item view renders every grid inline and the repo carries no DOM testing
  * library, so the arithmetic lives here and the component only wires it up.
  *
- * The progressive-disclosure arithmetic is reused from the Kometa migration
- * panel rather than re-derived: both surfaces reveal fixed batches over counts
- * they do not control and must clamp identically.
+ * The progressive-disclosure arithmetic lives in `$lib/disclosure`.
  */
-import {
-	disclosureState,
-	nextDisclosureLimit,
-	type DisclosureState
-} from '$lib/components/kometa-migration-view-state';
+import { disclosureState, nextDisclosureLimit, type DisclosureState } from '$lib/disclosure';
 import {
 	ARTWORK_LANGUAGE_ANY,
 	ARTWORK_LANGUAGE_UI,
@@ -204,9 +198,7 @@ export const ARTWORK_LANGUAGE_CHOICE_SAVED = 'saved';
  * language (`any`), or one ISO 639-1 code picked for this title alone.
  */
 export type ArtworkLanguageChoice =
-	| typeof ARTWORK_LANGUAGE_CHOICE_SAVED
-	| typeof ARTWORK_LANGUAGE_ANY
-	| (string & {});
+	typeof ARTWORK_LANGUAGE_CHOICE_SAVED | typeof ARTWORK_LANGUAGE_ANY | (string & {});
 
 /**
  * The policy one item view filters against.

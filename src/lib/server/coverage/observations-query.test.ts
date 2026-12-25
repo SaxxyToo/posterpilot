@@ -165,7 +165,8 @@ describe('coverage selections', () => {
 		await cover(ITEMS.show, 'server-a', 'kometa', 'exported_to_kometa');
 		// Absence is an anti-join: the unresolved item has never been observed and has
 		// no `missing` row to match, yet it is exactly what the filter is looking for.
-		expect(await select('needs_artwork')).toEqual([ITEMS.unresolved]);
+		// An old Kometa export never reached the server, so it does not count either.
+		expect(await select('needs_artwork')).toEqual([ITEMS.show, ITEMS.unresolved]);
 	});
 
 	it('counts an item whose only evidence is missing or unknown as needing artwork', async () => {
@@ -174,11 +175,11 @@ describe('coverage selections', () => {
 		expect(await select('needs_artwork')).toEqual([ITEMS.movieA, ITEMS.show, ITEMS.unresolved]);
 	});
 
-	it('matches unknown for indeterminate evidence at either destination', async () => {
+	it('matches unknown for indeterminate evidence on the server only', async () => {
 		await cover(ITEMS.movieA, 'server-a', 'server', 'recorded_unverified');
 		await cover(ITEMS.show, 'server-a', 'kometa', 'unknown');
 		await cover(ITEMS.unresolved, 'server-a', 'server', 'missing');
-		expect(await select('unknown')).toEqual([ITEMS.movieA, ITEMS.show]);
+		expect(await select('unknown')).toEqual([ITEMS.movieA]);
 	});
 
 	it('reports each destination and slot independently', async () => {

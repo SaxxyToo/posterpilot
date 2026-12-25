@@ -65,14 +65,9 @@ export default defineConfig({
 			dependencies: ['bootstrap']
 		},
 		{
-			name: 'multi-server-kometa',
-			testMatch: /20-multi-server-kometa\.e2e\.mjs/,
-			dependencies: ['product-flows']
-		},
-		{
 			name: 'authentication',
 			testMatch: /30-authentication\.e2e\.mjs/,
-			dependencies: ['multi-server-kometa']
+			dependencies: ['product-flows']
 		}
 	]
 });

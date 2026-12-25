@@ -3,7 +3,7 @@
 Self-hosted poster/artwork manager for Jellyfin, Emby & Plex — Jellyfin is
 the default and the first-class target. Browses one media server,
 resolves titles to TMDB, finds covers across providers (MediUX, Fanart.tv, TMDB,
-ThePosterDB), and applies them directly to the server and/or exports Kometa YAML.
+ThePosterDB), and applies them directly to the server.
 
 Stack: SvelteKit + Svelte 5 (runes), Bun, adapter-node, Drizzle ORM + libsql (SQLite),
 Tailwind v4 (`@theme` tokens + `@layer components` in `src/app.css`), Paraglide JS i18n

@@ -141,23 +141,10 @@
 	let embyApiKey = $state('');
 	let embyApiKeySet = $state(initialData.config.embyApiKeySet);
 	let tmdbKey = $state('');
-	let kometaAssetsDir = $state(initialData.config.kometaAssetsDir);
-	let kometaServerInstanceId = $state(
-		initialData.servers.some(
-			(server) =>
-				server.id === initialData.config.kometaServerInstanceId &&
-				server.type === 'plex' &&
-				server.enabled &&
-				server.disconnectedAt === null
-		)
-			? (initialData.config.kometaServerInstanceId ?? '')
-			: ''
-	);
 	// Number inputs can become numbers through Svelte's numeric binding.
 	let mediuxDelayMs = $state<string | number>(String(initialData.config.mediuxDelayMs));
 	let mediuxConcurrency = $state<string | number>(String(initialData.config.mediuxConcurrency));
 	let httpCacheTtlDays = $state<string | number>(String(initialData.config.httpCacheTtlDays));
-	let defaultApplyMethod = $state<string>(initialData.config.defaultApplyMethod);
 	let applyConcurrency = $state<string | number>(String(initialData.config.applyConcurrency));
 	let suggestPreselect = $state(initialData.config.suggestPreselect);
 	let jellyfinItemLock = $state(initialData.config.jellyfinItemLock);
@@ -248,11 +235,9 @@
 				plexUrl,
 				jellyfinUrl,
 				embyUrl,
-				kometaAssetsDir,
 				mediuxDelayMs: String(mediuxDelayMs),
 				mediuxConcurrency: String(mediuxConcurrency),
 				httpCacheTtlDays: String(httpCacheTtlDays),
-				defaultApplyMethod,
 				applyConcurrency: String(applyConcurrency),
 				suggestPreselect: String(suggestPreselect),
 				jellyfinItemLock: String(jellyfinItemLock),
@@ -279,7 +264,6 @@
 					}
 				}
 			};
-			if (kometaServerInstanceId) payload.kometaServerInstanceId = kometaServerInstanceId;
 			if (plexToken) payload.plexToken = plexToken;
 			if (jellyfinApiKey) payload.jellyfinApiKey = jellyfinApiKey;
 			if (embyApiKey) payload.embyApiKey = embyApiKey;
@@ -432,16 +416,11 @@
 		/>
 	{:else if tab === 'advanced'}
 		<AdvancedSettings
-			servers={data.servers}
 			{env}
-			{serverLabel}
 			rankingSource={data.ranking.source}
-			bind:kometaServerInstanceId
-			bind:kometaAssetsDir
 			bind:mediuxDelayMs
 			bind:mediuxConcurrency
 			bind:httpCacheTtlDays
-			bind:defaultApplyMethod
 			{providerPriority}
 			bind:scoreWeightInputs
 			bind:scoreResolution

@@ -194,7 +194,6 @@ const DEFAULTS = {
 	mediuxDelayMs: 2000,
 	mediuxConcurrency: 5,
 	httpCacheTtlDays: 7,
-	defaultApplyMethod: 'both' as ApplyMethod,
 	kometaConfigMode: 'merge' as KometaConfigMode,
 	// Existing single-server installations materialize to this protected id.
 	kometaServerInstanceId: 'legacy-default',
@@ -326,7 +325,6 @@ function parseSections(value: string | undefined): string[] {
 /** Resolve the effective configuration (env over persisted settings). Server-only. */
 export async function resolveConfig(): Promise<AppConfig> {
 	const persisted = await loadSettings();
-	const method = rawValue('defaultApplyMethod', persisted) as ApplyMethod | undefined;
 	const kometaAssetsDir = rawValue('kometaAssetsDir', persisted) ?? DEFAULTS.kometaAssetsDir;
 	const kometaMetadataPathPrefix = normalizeKometaMetadataPathPrefix(
 		rawValue('kometaMetadataPathPrefix', persisted) ?? DEFAULTS.kometaMetadataPathPrefix
@@ -360,10 +358,9 @@ export async function resolveConfig(): Promise<AppConfig> {
 		mediuxDelayMs: toInt(rawValue('mediuxDelayMs', persisted), DEFAULTS.mediuxDelayMs),
 		mediuxConcurrency: toInt(rawValue('mediuxConcurrency', persisted), DEFAULTS.mediuxConcurrency),
 		httpCacheTtlDays: toInt(rawValue('httpCacheTtlDays', persisted), DEFAULTS.httpCacheTtlDays),
-		defaultApplyMethod:
-			method === 'plex' || method === 'kometa' || method === 'both'
-				? method
-				: DEFAULTS.defaultApplyMethod,
+		// The media server is the only destination. A stored or environment `both`/`kometa`
+		// from an earlier version must not keep writing files nothing reads.
+		defaultApplyMethod: 'plex',
 		includedSections: parseSections(rawValue('includedSections', persisted)),
 		providerMediux: toBool(rawValue('providerMediux', persisted), DEFAULTS.providerMediux),
 		providerTmdb: toBool(rawValue('providerTmdb', persisted), DEFAULTS.providerTmdb),

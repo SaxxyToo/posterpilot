@@ -8,7 +8,7 @@
 ### Self-hosted artwork manager for Jellyfin, Emby &amp; Plex
 
 Find covers across **MediUX**, **Fanart.tv**, **TMDB** &amp; **ThePosterDB** and apply them
-to your media server or via Kometa/PMM — in a single Docker container.
+to your media server — in a single Docker container.
 
 [![CI](https://github.com/diegopeixoto/posterpilot/actions/workflows/ci.yml/badge.svg)](https://github.com/diegopeixoto/posterpilot/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/diegopeixoto/posterpilot?sort=semver)](https://github.com/diegopeixoto/posterpilot/releases)
@@ -27,12 +27,12 @@ to your media server or via Kometa/PMM — in a single Docker container.
 
 **Artwork providers**
 
-[![MediUX](https://img.shields.io/badge/MediUX-7C3AED?style=for-the-badge)](https://mediux.pro)
+[![MediUX](https://img.shields.io/badge/MediUX-7C3AED?style=for-the-badge)](https://mediux.io)
 [![Fanart.tv](https://img.shields.io/badge/Fanart.tv-FF8C00?style=for-the-badge)](https://fanart.tv)
 [![TMDB](https://img.shields.io/badge/TMDB-01B4E4?style=for-the-badge&logo=themoviedatabase&logoColor=white)](https://www.themoviedb.org)
 [![ThePosterDB](https://img.shields.io/badge/ThePosterDB-0EA5E9?style=for-the-badge)](https://theposterdb.com)
 
-🌐 Multi-language &nbsp;·&nbsp; 🖥️ Direct API &nbsp;·&nbsp; 📄 Kometa / PMM YAML &nbsp;·&nbsp; 🐳 Docker
+🌐 Multi-language &nbsp;·&nbsp; 🖥️ Direct API &nbsp;·&nbsp; 🐳 Docker
 
 </div>
 
@@ -52,7 +52,7 @@ translating guides live at
 </p>
 <p align="center">
   <img src="artwork/screenshots/artwork-preview.jpg" alt="Enlarged artwork preview — the full-size poster, its provider, and its place in the set" width="49%" />
-  <img src="artwork/screenshots/item-coverage.jpg" alt="Artwork coverage — media server and Kometa metadata reported separately per slot" width="49%" />
+  <img src="artwork/screenshots/item-coverage.jpg" alt="Artwork coverage reported per slot" width="49%" />
 </p>
 
 ## What it does
@@ -70,20 +70,15 @@ translating guides live at
    provider's inventory instead of stopping at the first page. A **preferred artwork
    language** — set globally, or switched per item — narrows TMDB results while
    keeping textless artwork available.
-3. **Apply** a chosen cover, two ways (selectable):
-   - **Media server API** — uploads the poster (and backdrop). On Jellyfin/Emby it
-     can lock the item (opt-in, `JELLYFIN_ITEM_LOCK`) and on Plex it locks the
-     field, so a metadata refresh won't overwrite it.
-   - **Kometa export** — writes `url_poster`/`url_background` YAML into a mounted
-     directory your existing Kometa instance consumes on its next run, split by
-     media type (`posterpilot-movies.yml` and `posterpilot-shows.yml`) so a movie
-     and a show sharing an id can't collide.
+3. **Apply** a chosen cover straight to the media server — poster and backdrop. On
+   Jellyfin, turn on **Save artwork into media folders** for each library so an older
+   image file next to the media can't replace it on the next scan; the dashboard warns
+   you when it is off. On Plex the field is locked, so a metadata refresh won't
+   overwrite it.
 
-   One apply writes every staged slot — show, seasons, and episodes (direct upload
-   resolves the season/episode children on the server; the Kometa export nests
-   `seasons:` / `episodes:`). A **dry-run preview** shows the planned uploads,
-   exports, and skips before a bulk apply runs, and **Revert** restores the original
-   artwork for a whole show or a single season.
+   One apply writes every staged slot — show, seasons, and episodes. A **dry-run
+   preview** shows the planned uploads and skips before a bulk apply runs, and
+   **Revert** restores the original artwork for a whole show or a single season.
 
 A guided **first-install wizard** (language → server → TMDB → providers →
 libraries → first sync) gets you running fast; Jellyfin and Emby let you **sign in
@@ -94,8 +89,7 @@ auto-generated key, or your own `APP_SECRET`). A metadata-rich item page (backdr
 hero, cast, artwork grouped into sets), a Notion-style filtered/sorted library wall
 with a per-item **ignore** list, an in-app **Activity** log, and a UI localized
 into six languages round it out. **Artwork coverage** reports what is actually in
-place per destination and per slot — a Kometa export says exactly that and never
-claims your media server is serving it — and both the library and review lists can
+place per slot, and both the library and review lists can
 be filtered by it, including **needs artwork**. Library-wide work runs as
 background jobs with live progress (SSE) right on the Dashboard — repeat syncs are
 **incremental** and bulk apply runs **concurrently** — and an update checker plus
@@ -159,41 +153,29 @@ Configuration is via environment variables (or the in-app **Settings** page).
 Core variables — see the [Configuration docs](https://diegopeixoto.github.io/posterpilot/configuration/)
 for the complete reference:
 
-| var                                                      | meaning                                                           |
-| -------------------------------------------------------- | ----------------------------------------------------------------- |
-| `SERVER_TYPE`                                            | active media server: `jellyfin` (default), `emby`, or `plex`      |
-| `JELLYFIN_URL` / `JELLYFIN_API_KEY`                      | Jellyfin server URL and API key (or sign in from the app)         |
-| `EMBY_URL` / `EMBY_API_KEY`                              | Emby server URL and API key                                       |
-| `PLEX_URL` / `PLEX_TOKEN`                                | Plex base URL and `X-Plex-Token` (or acquire via in-app login)    |
-| `PLEX_CLIENT_ID`                                         | stable per-install id for Plex PIN login / discovery (generated)  |
-| `TMDB_KEY`                                               | TMDB v3 API key **or** v4 bearer/JWT (auto-detected)              |
-| `FANART_KEY`                                             | Fanart.tv API key (enables the Fanart.tv provider)                |
-| `PROVIDER_MEDIUX` / `_TMDB` / `_FANART` / `_THEPOSTERDB` | per-provider on/off toggles                                       |
-| `DEFAULT_APPLY_METHOD`                                   | default apply method: `plex`, `kometa`, or `both` (default)       |
-| `INCLUDED_SECTIONS`                                      | library section keys to sync (empty = all movie/show libraries)   |
-| `APP_LANGUAGE`                                           | UI locale: `en` (default), `es`, `zh`, `ja`, `pt-BR`, `fr`        |
-| `KOMETA_ASSETS_DIR`                                      | where exported Kometa YAML is written (default `/kometa`)         |
-| `KOMETA_CONFIG_PATH`                                     | path to Kometa's own `config.yml` to manage (empty = feature off) |
-| `KOMETA_CONFIG_MODE`                                     | `merge` (default, surgical) or `own` (regenerate the whole file)  |
-| `KOMETA_METADATA_PATH_PREFIX`                            | Kometa-visible relative metadata prefix (default `config`)        |
-| `LOG_DIR`                                                | rotating log file folder (default `/data/logs` in Docker)         |
-| `EVENT_RETENTION`                                        | max activity-log rows kept in the db (default `2000`)             |
-| `DATABASE_URL`                                           | libsql file URL (default `file:/data/posterpilot.db` in Docker)   |
-| `PORT`                                                   | listen port (default `3000`)                                      |
+| var                                                      | meaning                                                          |
+| -------------------------------------------------------- | ---------------------------------------------------------------- |
+| `SERVER_TYPE`                                            | active media server: `jellyfin` (default), `emby`, or `plex`     |
+| `JELLYFIN_URL` / `JELLYFIN_API_KEY`                      | Jellyfin server URL and API key (or sign in from the app)        |
+| `EMBY_URL` / `EMBY_API_KEY`                              | Emby server URL and API key                                      |
+| `PLEX_URL` / `PLEX_TOKEN`                                | Plex base URL and `X-Plex-Token` (or acquire via in-app login)   |
+| `PLEX_CLIENT_ID`                                         | stable per-install id for Plex PIN login / discovery (generated) |
+| `TMDB_KEY`                                               | TMDB v3 API key **or** v4 bearer/JWT (auto-detected)             |
+| `FANART_KEY`                                             | Fanart.tv API key (enables the Fanart.tv provider)               |
+| `PROVIDER_MEDIUX` / `_TMDB` / `_FANART` / `_THEPOSTERDB` | per-provider on/off toggles                                      |
+| `INCLUDED_SECTIONS`                                      | library section keys to sync (empty = all movie/show libraries)  |
+| `APP_LANGUAGE`                                           | UI locale: `en` (default), `es`, `zh`, `ja`, `pt-BR`, `fr`       |
+| `LOG_DIR`                                                | rotating log file folder (default `/data/logs` in Docker)        |
+| `EVENT_RETENTION`                                        | max activity-log rows kept in the db (default `2000`)            |
+| `DATABASE_URL`                                           | libsql file URL (default `file:/data/posterpilot.db` in Docker)  |
+| `PORT`                                                   | listen port (default `3000`)                                     |
 
-Two volumes matter:
+One volume matters:
 
 - **`/data`** — persistent SQLite db, settings, and history. Keep this on a
   mounted volume so state survives container updates. The rotating log file
   (`posterpilot.log`, ~5 MB × 5 files) lives at `/data/logs`, so this one volume
   covers it too — no extra log mount is needed.
-- **`/kometa`** — mount your Kometa assets/config directory here so the exported
-  YAML lands where Kometa reads it.
-- _(optional)_ a **Kometa config dir** (read/write) if you want PosterPilot to
-  manage Kometa's own `config.yml` — then set `KOMETA_CONFIG_PATH` to the mounted
-  file, e.g. `/kometa-config/config.yml`. PosterPilot co-locates the type-safe
-  movie/show metadata files there; `KOMETA_METADATA_PATH_PREFIX` separately
-  describes the relative path visible inside Kometa.
 
 ### Unraid
 
@@ -209,48 +191,13 @@ Container** and paste the template URL into _Template_:
 https://raw.githubusercontent.com/diegopeixoto/posterpilot/main/unraid/posterpilot.xml
 ```
 
-It pre-fills the GHCR image, the WebUI port, the `/data` and `/kometa` volumes,
+It pre-fills the GHCR image, the WebUI port, the `/data` volume,
 and the credential fields (all optional — you can configure them in the in-app
 Settings page instead, including Jellyfin/Emby sign-in and Plex login).
-
-Plex + Kometa users: point the Kometa volume at your existing Kometa config, e.g. in
-`docker-compose.yml`:
-
-```yaml
-volumes:
-  - /mnt/user/appdata/posterpilot:/data
-  - /mnt/user/appdata/kometa/config:/kometa
-```
 
 Set your media-server and `TMDB_KEY` credentials in the container's environment
 (or leave them blank and configure via the Settings page — including Jellyfin/Emby sign-in and Plex login),
 then browse to the container on port 3000.
-
-## How Kometa consumes the export
-
-PosterPilot writes two type-safe metadata files: `posterpilot-movies.yml` uses
-TMDB movie IDs with IMDb fallback, while `posterpilot-shows.yml` uses TVDB IDs
-with IMDb fallback.
-Both contain `url_poster` / `url_background` entries and are written to
-`KOMETA_ASSETS_DIR` (or beside managed `config.yml`). Reference only the matching
-file from each Kometa library. Re-applying updates entries in place.
-
-Optionally, PosterPilot can also **manage Kometa's own `config.yml`** for you on a
-dedicated **`/kometa` manager page** (a top-level nav item, not a Settings tab) —
-structured forms for every service connector (`plex`, `tmdb`, `tautulli`, `trakt`,
-`radarr`, `sonarr`, …), per-library collections, overlays and operations, global
-settings and webhooks, plus a raw `config.yml` editor for anything else. Each
-managed library gets exactly one authoritative reference:
-`posterpilot-movies.yml` for movies or `posterpilot-shows.yml` for shows. Both are
-co-located with **`config.yml`**. Set `KOMETA_CONFIG_PATH` (and mount Kometa's
-config dir) to enable it; `KOMETA_METADATA_PATH_PREFIX` separately describes the
-relative path Kometa sees at runtime (`config` by default, `.` for bare names).
-The manager defaults to a surgical `merge` that preserves your hand-written keys
-and comments; an `own` mode (`KOMETA_CONFIG_MODE=own`) lets PosterPilot regenerate
-and fully own the file.
-Every write is previewed first and leaves a timestamped backup you can restore. See
-the [Kometa manager](https://diegopeixoto.github.io/posterpilot/kometa-config-sync/)
-docs for details.
 
 ## Health check
 
@@ -299,7 +246,7 @@ Scraping behavior is ported from the legacy Python tool `mediux-scraper-monorepo
 
 PosterPilot is an independent, community-built project. It is **not affiliated
 with, endorsed by, or sponsored by** Plex, Jellyfin, Emby, MediUX, Fanart.tv,
-TMDB, ThePosterDB, Kometa, or any other third-party service it integrates with.
+TMDB, ThePosterDB, or any other third-party service it integrates with.
 All product names, logos, and trademarks are the property of their respective
 owners and are used here for identification purposes only.
 

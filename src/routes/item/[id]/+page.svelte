@@ -66,8 +66,6 @@
 	);
 	// svelte-ignore state_referenced_locally
 	let selectedBackgroundProvider = $state<string | null>(data.item.selectedBackgroundProvider);
-	// svelte-ignore state_referenced_locally
-	let method = $state<'plex' | 'kometa' | 'both'>(data.defaultApplyMethod);
 	let busy = $state(false);
 	let jobId = $state<number | null>(null);
 	let undoJobId = $state<number | null>(null);
@@ -102,13 +100,7 @@
 		};
 		items: Array<{ skips: Array<{ code: string }> }>;
 	} | null>(null);
-	const confirmTarget = $derived(
-		method === 'both'
-			? `${m.apply_target_server()} + Kometa`
-			: method === 'kometa'
-				? 'Kometa'
-				: m.apply_target_server()
-	);
+	const confirmTarget = $derived(m.apply_target_server());
 
 	let posterUrlInput = $state('');
 	let backgroundUrlInput = $state('');
@@ -672,7 +664,11 @@
 	// One report per destination, always both, each keeping its own slots and counts.
 	// Never reduced to a single verdict here or in the markup below: a title verified
 	// on the server whose Kometa file carries only some of its slots has to say so.
-	const coverageReports = $derived(coverageBreakdown(data.coverage.slots));
+	// Rows from old Kometa exports still exist in upgraded databases; only the
+	// server's say whether artwork landed.
+	const coverageReports = $derived(
+		coverageBreakdown(data.coverage.slots).filter((report) => report.destination === 'server')
+	);
 	const occurrenceReport = $derived(coverageOccurrenceReport(data.coverage.occurrences));
 
 	const PROVIDER_LABELS: Record<string, string> = {
@@ -1249,7 +1245,7 @@
 			const res = await fetch(`/api/items/${data.item.id}/apply`, {
 				method: 'POST',
 				headers: jsonHeaders,
-				body: JSON.stringify({ method })
+				body: JSON.stringify({ method: 'server' })
 			});
 			if (!res.ok) throw new Error(String(res.status));
 			const preview = (await res.json()) as typeof applyPreview;
@@ -1743,29 +1739,23 @@
      question this page exists to answer, and the artwork history further down
      answers a different one: what we did, not what is true now.
 
-     Two panels, never one. The media server and the Kometa file are independent
-     destinations that never imply one another, so they are counted, badged and
-     explained separately — and each slot inside a panel keeps the status the
-     reconciler gave it rather than being folded into a panel-level verdict. -->
+     Each slot keeps the status the reconciler gave it rather than being folded
+     into a panel-level verdict. -->
 <section class="mt-6" aria-labelledby="artwork-coverage-title">
 	<div class="mb-3 flex flex-wrap items-end justify-between gap-3">
 		<h2 id="artwork-coverage-title" class="section-title mb-0">{m.coverage_filter_label()}</h2>
 		{#if occurrenceReport.reportable}
 			<!-- Only when the title exists more than once. With a single copy there is
 			     nothing "across servers and libraries" to report, and the panels below
-			     already say what happened to it.
-			     Split per destination and never summed: one copy applied to a server
-			     plus a different copy exported to Kometa is not "2 of 2 covered", and
-			     the slot panels below describe only the copy being viewed, so nothing
-			     else on this page would correct the overstatement. -->
+			     already say what happened to it. -->
 			<ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-secondary">
-				{#each occurrenceReport.destinations as entry (entry.destination)}
+				{#each occurrenceReport.destinations.filter((entry) => entry.destination === 'server') as entry (entry.destination)}
 					<li><span class="text-text-muted">{entry.destinationLabel}:</span> {entry.label}</li>
 				{/each}
 			</ul>
 		{/if}
 	</div>
-	<div class="grid gap-3 sm:grid-cols-2">
+	<div class="grid gap-3">
 		{#each coverageReports as report (report.destination)}
 			<div class="surface p-3">
 				<h3 class="text-xs font-semibold tracking-wide text-text-muted uppercase">
@@ -1792,8 +1782,6 @@
 					</ul>
 				{/if}
 				{#if report.note}
-					<!-- The line the whole destination split exists for: a Kometa entry is a
-					     file on disk, and nothing about writing it proves Kometa ever ran. -->
 					<p class="mt-2 text-xs text-text-muted">{report.note}</p>
 				{/if}
 			</div>
@@ -2329,23 +2317,6 @@
 		</details>
 
 		<div class="ml-auto flex items-center gap-2">
-			<select
-				bind:value={method}
-				disabled={finishingAdvance}
-				onchange={() => {
-					confirmApply = false;
-					applyPreview = null;
-					advanceAfterApply = false;
-					advanceTargetHref = null;
-					completionRetry = null;
-				}}
-				aria-label={m.library_apply_method_label()}
-				class="input py-1 text-xs"
-			>
-				<option value="both">{m.library_method_both()}</option>
-				<option value="plex">{m.library_method_plex()}</option>
-				<option value="kometa">{m.library_method_kometa()}</option>
-			</select>
 			{#if confirmApply}
 				<!-- Confirm the exact frozen destination operations. -->
 				<span class="hidden text-xs text-text-strong sm:inline"
@@ -2357,7 +2328,6 @@
 					{#if applyPreview}
 						· {m.library_preview_summary({
 							uploads: applyPreview.summary.destinations.server,
-							exports: applyPreview.summary.destinations.kometa,
 							skipped: applyPreview.summary.skipCount
 						})}
 					{/if}</span

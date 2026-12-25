@@ -773,7 +773,6 @@
 			}))}
 			{stagedCount}
 			{selectionRevision}
-			defaultMethod={data.defaultApplyMethod}
 			onChanged={() => invalidateAll()}
 		/>
 		<CollectionHistoryPanel

@@ -206,7 +206,7 @@ async function providerDefinitions(
 }
 
 function pathDefinition(
-	componentType: 'kometa' | 'data_path' | 'backup_path',
+	componentType: 'data_path' | 'backup_path',
 	componentKey: string,
 	path: string,
 	expectedType: 'file' | 'directory',
@@ -284,22 +284,6 @@ export async function runDiagnostics(
 			paths.backupsDirectory,
 			'directory',
 			lastSuccess.get(latestKey(null, 'backup_path', 'application_backups')) ?? null
-		),
-		pathDefinition(
-			'kometa',
-			'assets',
-			config.kometaAssetsDir,
-			'directory',
-			lastSuccess.get(latestKey(null, 'kometa', 'assets')) ?? null,
-			config.kometaAssetsDir.trim() !== ''
-		),
-		pathDefinition(
-			'kometa',
-			'config',
-			config.kometaConfigPath,
-			'file',
-			lastSuccess.get(latestKey(null, 'kometa', 'config')) ?? null,
-			config.kometaConfigPath.trim() !== ''
 		)
 	];
 
