@@ -281,7 +281,7 @@ export async function getSpotlightItem(
 }
 
 /**
- * Random library poster URLs for a decorative montage backdrop (e.g. the Kometa
+ * Random library poster URLs for a decorative montage backdrop (e.g. a page
  * hero). Uses the media server's own current posters; empty when the library is empty.
  */
 export async function getMontagePosters(

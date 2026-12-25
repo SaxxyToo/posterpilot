@@ -4,14 +4,9 @@ import { inspectScopeIntegrity } from '$lib/server/db/scope-integrity';
 import type { PendingRestoreResult } from '$lib/server/db/pending-restore';
 import { finalizeAppliedPendingRestore } from '$lib/server/db/pending-restore';
 import { resolveDataPaths } from '$lib/server/data-paths';
-import { resolveConfig } from '$lib/server/config';
 import { getEncryptionKey } from '$lib/server/secrets/key';
 import { createRestorePreflightRecordStore } from './restore-records';
-import {
-	inspectExternalPaths,
-	inspectRestoreDatabase,
-	inspectRestoreStorage
-} from './restore-inspection';
+import { inspectRestoreDatabase, inspectRestoreStorage } from './restore-inspection';
 import { reconcileBackupInventory, type BackupInventoryContext } from './inventory';
 
 const restoreRecords = createRestorePreflightRecordStore(db);
@@ -27,25 +22,10 @@ async function namespaceIntegrity() {
 
 async function localReadiness(paths: ReturnType<typeof resolveDataPaths>) {
 	if (!paths.databaseFile) throw new Error('restore readiness requires a local database');
-	const [database, storage, namespace, config] = await Promise.all([
+	const [database, storage, namespace] = await Promise.all([
 		inspectRestoreDatabase(paths.databaseFile, getEncryptionKey()),
 		inspectRestoreStorage(paths, 0, 0, false),
-		namespaceIntegrity(),
-		resolveConfig()
-	]);
-	const externalPaths = await inspectExternalPaths([
-		{
-			kind: 'kometa_assets',
-			path: config.kometaAssetsDir,
-			expectedType: 'directory',
-			reachable: true
-		},
-		{
-			kind: 'kometa_config',
-			path: config.kometaConfigPath,
-			expectedType: 'file',
-			reachable: true
-		}
+		namespaceIntegrity()
 	]);
 	const blocking: string[] = [];
 	if (database.status !== 'ok') blocking.push(`database_${database.status}`);
@@ -66,7 +46,7 @@ async function localReadiness(paths: ReturnType<typeof resolveDataPaths>) {
 		},
 		storage,
 		namespace,
-		externalPaths
+		externalPaths: []
 	};
 }
 

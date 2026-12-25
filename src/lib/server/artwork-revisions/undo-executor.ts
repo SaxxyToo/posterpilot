@@ -1,21 +1,8 @@
 import type { ArtworkSnapshot } from '$lib/server/db/schema';
-import {
-	kometaYamlMappingKey,
-	parseKometaDestinationKey,
-	parseKometaLegacyDestinationKey,
-	type KometaDestinationV2,
-	type KometaLegacyDestinationV1
-} from '$lib/server/kometa/destination';
 import type { MediaServer, ServerArtwork } from '$lib/server/media-server';
 import type { ApplyServerRegistry } from '$lib/server/plans/apply-server-registry';
 import { canonicalJsonDigest } from '$lib/server/plans/canonical-json';
 import { sanitizeNativeCollectionArtworkUrl } from '$lib/server/collections/native-artwork-url';
-import {
-	kometaSlotFingerprint,
-	readKometaSlot,
-	verifyKometaSlot,
-	type KometaSlotSnapshotValue
-} from '$lib/server/revisions/kometa-state';
 import {
 	sha256Bytes,
 	verifyServerArtworkRead,
@@ -33,10 +20,7 @@ import {
 } from './undo-plan';
 
 type UndoLedger = Pick<ArtworkRevisionLedger, 'createGroup' | 'recordOutcome' | 'finalizeGroup'>;
-type UndoSnapshots = Pick<
-	ArtworkSnapshotRepository,
-	'get' | 'readBytes' | 'captureServer' | 'captureValue'
->;
+type UndoSnapshots = Pick<ArtworkSnapshotRepository, 'get' | 'readBytes' | 'captureServer'>;
 
 export type ArtworkUndoExecutionStatus = 'success' | 'partial' | 'failed';
 export type ArtworkUndoOperationStatus = 'success' | 'failed' | 'skipped';
@@ -56,15 +40,10 @@ export type ArtworkUndoOperationErrorCode =
 	| 'undo_server_write_failed'
 	| 'undo_server_verify_unavailable'
 	| 'undo_server_verify_mismatch'
-	| 'undo_kometa_unavailable'
-	| 'undo_kometa_target_invalid'
-	| 'undo_kometa_write_failed'
-	| 'undo_kometa_verify_failed'
 	| 'undo_collection_snapshot_unsupported';
 
 export type ArtworkUndoExecutionErrorCode =
-	| 'invalid_undo_execution_input'
-	| 'undo_plan_digest_mismatch';
+	'invalid_undo_execution_input' | 'undo_plan_digest_mismatch';
 
 /** Locale-neutral and credentials-safe failure raised before any operation starts. */
 export class ArtworkUndoExecutionError extends Error {
@@ -74,51 +53,12 @@ export class ArtworkUndoExecutionError extends Error {
 	}
 }
 
-export interface UndoKometaMutationInput {
-	serverInstanceId: string;
-	destination: KometaDestinationV2 | KometaLegacyDestinationV1;
-	slot: UndoPlanSlot;
-	restore: KometaSlotSnapshotValue;
-	/** Safe compare-and-set identity. The mutator should reject a different live value atomically. */
-	expectedCurrent: {
-		state: 'present' | 'absent';
-		fingerprint: string | null;
-	};
-}
-
-export interface ArtworkUndoKometaPreflightTarget {
-	serverInstanceId: string;
-	destination: KometaDestinationV2 | KometaLegacyDestinationV1;
-}
-
 export interface ArtworkUndoExecutorDependencies {
 	serverRegistry: ApplyServerRegistry;
 	snapshots: UndoSnapshots;
 	ledger: UndoLedger;
 	/** Releases the apply-time lock on each restored slot; absent, nothing is unlocked. */
 	artworkLocks?: ArtworkLockManager;
-	/** Validate all Kometa guards before a mixed undo can produce a server effect. */
-	preflightKometa?(targets: readonly ArtworkUndoKometaPreflightTarget[]): Promise<void>;
-	/** null means an absent file/empty document; undefined means it could not be observed. */
-	readKometa(
-		serverInstanceId: string,
-		destination: KometaDestinationV2 | KometaLegacyDestinationV1
-	): Promise<string | null | undefined>;
-	/** Atomically restore/remove exactly one managed scalar and preserve unrelated YAML. */
-	mutateKometa(
-		input: UndoKometaMutationInput,
-		assertCommitOwned?: () => Promise<void>
-	): Promise<void>;
-	/**
-	 * Fence one exact Kometa destination from its final compare-and-set through
-	 * verification and durable outcome evidence. Runtime adapters use this to
-	 * serialize undo with migration/config writers without fencing Plex work.
-	 */
-	withKometaCommit?<T>(
-		serverInstanceId: string,
-		destination: KometaDestinationV2 | KometaLegacyDestinationV1,
-		commit: (assertOwned: () => Promise<void>) => Promise<T>
-	): Promise<T>;
 	clock?: () => Date;
 }
 
@@ -137,7 +77,7 @@ export interface ArtworkUndoOperationResult {
 	revisionId: string;
 	serverInstanceId: string;
 	target: UndoPlanTarget;
-	destination: 'server' | 'kometa';
+	destination: 'server';
 	slot: UndoPlanSlot;
 	status: ArtworkUndoOperationStatus;
 	verification: ArtworkVerification;
@@ -167,14 +107,6 @@ export interface ArtworkUndoExecutionResult {
 
 interface CurrentServerObservation {
 	artwork: ServerArtwork | null | undefined;
-	state: 'present' | 'absent' | 'unavailable';
-	fingerprint: string | null;
-	snapshotId: string | null;
-}
-
-interface CurrentKometaObservation {
-	raw: string | null | undefined;
-	value: KometaSlotSnapshotValue | null;
 	state: 'present' | 'absent' | 'unavailable';
 	fingerprint: string | null;
 	snapshotId: string | null;
@@ -212,10 +144,6 @@ const SAFE_ERROR_TEXT: Record<ArtworkUndoOperationErrorCode, string> = {
 	undo_server_write_failed: 'The media server did not complete the artwork restoration.',
 	undo_server_verify_unavailable: 'The restored server artwork could not be verified.',
 	undo_server_verify_mismatch: 'The media server does not expose the planned restored artwork.',
-	undo_kometa_unavailable: 'The Kometa metadata destination is unavailable.',
-	undo_kometa_target_invalid: 'The Kometa target in the undo plan is invalid.',
-	undo_kometa_write_failed: 'The Kometa artwork value could not be restored atomically.',
-	undo_kometa_verify_failed: 'The persisted Kometa artwork value does not match the undo plan.',
 	undo_collection_snapshot_unsupported:
 		'Collection snapshot capture is unavailable for this destination.'
 };
@@ -272,24 +200,7 @@ function snapshotMatchesOperation(
 	operation: UndoPlanOperation
 ): boolean {
 	const target = targetFields(operation.target);
-	const destination = kometaDestination(operation);
-	const metadata = snapshot.metadata;
-	const recordedDestination = metadata && typeof metadata === 'object' ? metadata : null;
-	const recordedDestinationKey =
-		destination?.version === 2
-			? recordedDestination?.kometaDestination
-			: recordedDestination?.legacyKometaDestination;
-	const explicitDestinationMatches =
-		recordedDestinationKey !== null &&
-		typeof recordedDestinationKey === 'object' &&
-		(recordedDestinationKey as Record<string, unknown>).key === destination?.key;
-	const historicalLegacyMatches =
-		destination?.version === 1 && recordedDestination?.tmdbId === destination.mappingId;
-	const destinationMatches =
-		operation.destination !== 'kometa' ||
-		(destination !== null && (explicitDestinationMatches || historicalLegacyMatches));
 	return (
-		destinationMatches &&
 		snapshot.id === operation.beforeSnapshotId &&
 		snapshot.serverInstanceId === operation.serverInstanceId &&
 		snapshot.mediaItemId === target.mediaItemId &&
@@ -314,32 +225,6 @@ function currentMatchesPlan(
 
 function arrayBuffer(bytes: Uint8Array): ArrayBuffer {
 	return Uint8Array.from(bytes).buffer;
-}
-
-function kometaSnapshotValue(snapshot: ArtworkSnapshot): KometaSlotSnapshotValue | null {
-	if (snapshot.state === 'absent') return { state: 'absent', url: null };
-	if (
-		snapshot.state !== 'present' ||
-		snapshot.value === null ||
-		typeof snapshot.value !== 'object'
-	) {
-		return null;
-	}
-	const value = snapshot.value as Record<string, unknown>;
-	if (value.state === 'present' && typeof value.url === 'string' && value.url.length > 0) {
-		return { state: 'present', url: value.url };
-	}
-	return null;
-}
-
-function kometaDestination(
-	operation: UndoPlanOperation
-): KometaDestinationV2 | KometaLegacyDestinationV1 | null {
-	if (operation.destination !== 'kometa') return null;
-	return (
-		parseKometaDestinationKey(operation.targetId) ??
-		parseKometaLegacyDestinationKey(operation.targetId)
-	);
 }
 
 function statusFromResults(results: ArtworkUndoOperationResult[]): ArtworkUndoExecutionStatus {
@@ -378,17 +263,6 @@ export function createArtworkUndoExecutor(dependencies: ArtworkUndoExecutorDepen
 		input: ExecuteArtworkUndoInput
 	): Promise<ArtworkUndoExecutionResult> {
 		assertExecutionInput(input);
-		const kometaOperations = input.payload.operations.filter(
-			(operation) => operation.destination === 'kometa'
-		);
-		if (kometaOperations.length > 0) {
-			await dependencies.preflightKometa?.(
-				kometaOperations.flatMap((operation) => {
-					const destination = kometaDestination(operation);
-					return destination ? [{ serverInstanceId: operation.serverInstanceId, destination }] : [];
-				})
-			);
-		}
 		const observedAt = checkedNow(clock);
 		const groupIds = new Map<string, Promise<string>>();
 		const serverBindings = new Map<
@@ -459,47 +333,6 @@ export function createArtworkUndoExecutor(dependencies: ArtworkUndoExecutorDepen
 			}
 		}
 
-		async function captureKometaObservation(
-			operation: UndoPlanOperation
-		): Promise<CurrentKometaObservation> {
-			let raw: string | null | undefined;
-			let value: KometaSlotSnapshotValue | null = null;
-			const destination = kometaDestination(operation);
-			try {
-				raw = destination
-					? await dependencies.readKometa(operation.serverInstanceId, destination)
-					: undefined;
-				if (raw !== undefined && destination) {
-					value = readKometaSlot(raw ?? '', kometaYamlMappingKey(destination), operation.slot);
-				}
-			} catch {
-				raw = undefined;
-			}
-			const state = raw === undefined || value === null ? 'unavailable' : value.state;
-			const fingerprint = value?.state === 'present' ? kometaSlotFingerprint(value) : null;
-			if (operation.target.kind === 'collection') {
-				return { raw, value, state, fingerprint, snapshotId: null };
-			}
-			try {
-				const snapshot = await dependencies.snapshots.captureValue({
-					serverInstanceId: operation.serverInstanceId,
-					mediaItemId: operation.target.mediaItemId,
-					destination: 'kometa',
-					slot: operation.slot,
-					state,
-					value: value?.state === 'present' ? value : undefined,
-					metadata: destination
-						? destination.version === 2
-							? { kometaDestination: destination }
-							: { legacyKometaDestination: destination }
-						: null
-				});
-				return { raw, value, state, fingerprint, snapshotId: snapshot.id };
-			} catch {
-				return { raw, value, state, fingerprint, snapshotId: null };
-			}
-		}
-
 		async function loadDesiredSnapshot(operation: UndoPlanOperation): Promise<{
 			snapshot: ArtworkSnapshot | null;
 			errorCode: ArtworkUndoOperationErrorCode | null;
@@ -526,13 +359,6 @@ export function createArtworkUndoExecutor(dependencies: ArtworkUndoExecutorDepen
 			record: OperationRecord
 		): Promise<ArtworkUndoOperationResult> {
 			const target = targetFields(operation.target);
-			const undoDestination = kometaDestination(operation);
-			const destinationProvenance =
-				undoDestination?.version === 2
-					? { kometaDestination: undoDestination }
-					: undoDestination
-						? { legacyKometaDestination: undoDestination }
-						: {};
 			const recorded = await dependencies.ledger.recordOutcome({
 				groupId,
 				serverInstanceId: operation.serverInstanceId,
@@ -551,8 +377,7 @@ export function createArtworkUndoExecutor(dependencies: ArtworkUndoExecutorDepen
 				provenance: {
 					operationId: operation.id,
 					revisionGroupId: operation.revisionGroupId,
-					snapshotState: operation.snapshot.state,
-					...destinationProvenance
+					snapshotState: operation.snapshot.state
 				},
 				priorFingerprint: record.priorFingerprint,
 				proposedFingerprint: record.proposedFingerprint,
@@ -560,7 +385,7 @@ export function createArtworkUndoExecutor(dependencies: ArtworkUndoExecutorDepen
 				verification: record.verification,
 				errorCode: record.errorCode,
 				error: record.errorCode ? SAFE_ERROR_TEXT[record.errorCode] : null,
-				...(operation.destination === 'server' && record.observedArtwork !== undefined
+				...(record.observedArtwork !== undefined
 					? {
 							slotState: {
 								currentUrl:
@@ -817,197 +642,9 @@ export function createArtworkUndoExecutor(dependencies: ArtworkUndoExecutorDepen
 			});
 		}
 
-		async function executeFencedKometaOperation(
-			operation: UndoPlanOperation,
-			groupId: string,
-			destination: KometaDestinationV2 | KometaLegacyDestinationV1,
-			assertCommitOwned: () => Promise<void>
-		): Promise<ArtworkUndoOperationResult> {
-			const recordFenced = async (entry: OperationRecord) => {
-				await assertCommitOwned();
-				return record(operation, groupId, entry);
-			};
-			await assertCommitOwned();
-			const before = await captureKometaObservation(operation);
-			const base = {
-				beforeSnapshotId: before.snapshotId,
-				afterSnapshotId: before.snapshotId,
-				priorFingerprint: before.fingerprint,
-				proposedFingerprint: operation.snapshot.fingerprint,
-				applyMethod: 'kometa_yaml'
-			};
-			if (operation.target.kind === 'collection') {
-				return recordFenced({
-					...base,
-					status: 'failed',
-					verification: 'unavailable',
-					errorCode: 'undo_collection_snapshot_unsupported'
-				});
-			}
-			if (!before.snapshotId) {
-				return recordFenced({
-					...base,
-					status: 'failed',
-					verification: 'failed',
-					errorCode: 'undo_snapshot_capture_failed'
-				});
-			}
-			if (before.state === 'unavailable' || !before.value) {
-				return recordFenced({
-					...base,
-					status: 'failed',
-					verification: 'unavailable',
-					errorCode: 'undo_kometa_unavailable'
-				});
-			}
-			if (!currentMatchesPlan(operation, before.state, before.fingerprint)) {
-				return recordFenced({
-					...base,
-					status: 'failed',
-					verification: 'mismatch',
-					errorCode: 'undo_stale_destination'
-				});
-			}
-
-			const desired = await loadDesiredSnapshot(operation);
-			if (desired.errorCode || !desired.snapshot) {
-				return recordFenced({
-					...base,
-					status: desired.errorCode === 'undo_snapshot_unavailable' ? 'skipped' : 'failed',
-					verification:
-						desired.errorCode === 'undo_snapshot_unavailable' ? 'unavailable' : 'failed',
-					errorCode: desired.errorCode ?? 'undo_snapshot_not_found'
-				});
-			}
-			const restore = kometaSnapshotValue(desired.snapshot);
-			if (
-				!restore ||
-				(restore.state === 'present' &&
-					kometaSlotFingerprint(restore) !== operation.snapshot.fingerprint)
-			) {
-				return recordFenced({
-					...base,
-					status: 'failed',
-					verification: 'failed',
-					errorCode: 'undo_snapshot_integrity_failed'
-				});
-			}
-
-			await assertCommitOwned();
-			try {
-				await dependencies.mutateKometa(
-					{
-						serverInstanceId: operation.serverInstanceId,
-						destination,
-						slot: operation.slot,
-						restore,
-						expectedCurrent: {
-							state: before.value.state,
-							fingerprint: before.fingerprint
-						}
-					},
-					assertCommitOwned
-				);
-			} catch {
-				return recordFenced({
-					...base,
-					status: 'failed',
-					verification: 'failed',
-					errorCode: 'undo_kometa_write_failed'
-				});
-			}
-
-			await assertCommitOwned();
-			const after = await captureKometaObservation(operation);
-			if (!after.snapshotId) {
-				return recordFenced({
-					...base,
-					afterSnapshotId: null,
-					status: 'failed',
-					verification: 'failed',
-					errorCode: 'undo_snapshot_capture_failed'
-				});
-			}
-			let verified: boolean;
-			try {
-				verified =
-					after.raw !== undefined &&
-					verifyKometaSlot(
-						after.raw ?? '',
-						kometaYamlMappingKey(destination),
-						operation.slot,
-						restore
-					);
-			} catch {
-				verified = false;
-			}
-			return recordFenced({
-				...base,
-				afterSnapshotId: after.snapshotId,
-				status: verified ? 'success' : 'failed',
-				verification: verified ? 'exact' : after.raw === undefined ? 'unavailable' : 'mismatch',
-				errorCode: verified ? null : 'undo_kometa_verify_failed',
-				verified
-			});
-		}
-
-		async function executeKometaOperation(
-			operation: UndoPlanOperation,
-			groupId: string
-		): Promise<ArtworkUndoOperationResult> {
-			const destination = kometaDestination(operation);
-			if (!destination) {
-				return record(operation, groupId, {
-					beforeSnapshotId: null,
-					afterSnapshotId: null,
-					priorFingerprint: null,
-					proposedFingerprint: operation.snapshot.fingerprint,
-					applyMethod: 'kometa_yaml',
-					status: 'skipped',
-					verification: 'unavailable',
-					errorCode: 'undo_kometa_target_invalid'
-				});
-			}
-			const commit = (assertOwned: () => Promise<void>) =>
-				executeFencedKometaOperation(operation, groupId, destination, assertOwned);
-			let commitStarted = false;
-			try {
-				if (dependencies.withKometaCommit) {
-					return await dependencies.withKometaCommit(
-						operation.serverInstanceId,
-						destination,
-						async (assertOwned) => {
-							commitStarted = true;
-							return commit(assertOwned);
-						}
-					);
-				}
-				commitStarted = true;
-				return await commit(async () => undefined);
-			} catch (error) {
-				// A fence rejected before the callback only when a concurrent config or
-				// migration writer invalidated the post-preflight guard. Record a safe
-				// stale outcome rather than throwing after earlier Plex operations.
-				if (commitStarted) throw error;
-				return record(operation, groupId, {
-					beforeSnapshotId: null,
-					afterSnapshotId: null,
-					priorFingerprint: operation.current.fingerprint,
-					proposedFingerprint: operation.snapshot.fingerprint,
-					applyMethod: 'kometa_yaml',
-					status: 'failed',
-					verification: 'mismatch',
-					errorCode: 'undo_stale_destination'
-				});
-			}
-		}
-
 		for (const operation of input.payload.operations) {
 			const groupId = await ensureGroup(operation.serverInstanceId);
-			const result =
-				operation.destination === 'server'
-					? await executeServerOperation(operation, groupId)
-					: await executeKometaOperation(operation, groupId);
+			const result = await executeServerOperation(operation, groupId);
 			results.push(result);
 			await input.onProgress?.(results.length, operation);
 		}

@@ -1,13 +1,12 @@
 import { hashCanonicalJson } from './canonical-json';
-import type { KometaDestinationV2 } from '$lib/server/kometa/destination';
 
 export const APPLY_PLAN_KIND = 'artwork_apply';
 export const APPLY_PLAN_VERSION = 1 as const;
 
 export type ApplyPlanSource = 'single' | 'bulk' | 'review' | 'collection' | 'cross_server';
 export type ApplySelectionMode = 'auto' | 'stored';
-export type ApplyPlanMethod = 'server' | 'kometa' | 'both';
-export type ApplyPlanDestination = 'server' | 'kometa';
+export type ApplyPlanMethod = 'server';
+export type ApplyPlanDestination = 'server';
 export type ApplySlotKind = 'poster' | 'background' | 'title_card';
 
 export interface ApplySlot {
@@ -37,11 +36,7 @@ export type ExactExternalMatch =
 	| { namespace: 'tvdb'; value: string };
 
 export type CrossServerMatchStatus =
-	| 'matched'
-	| 'not_found'
-	| 'ambiguous'
-	| 'server_not_found'
-	| 'server_disabled';
+	'matched' | 'not_found' | 'ambiguous' | 'server_not_found' | 'server_disabled';
 
 /** Frozen identifier-only resolution; titles never participate in cross-server matching. */
 export interface CrossServerMatchResolution {
@@ -137,19 +132,11 @@ export type ApplyPlanSkipCode =
 	| 'invalid_selection'
 	| 'destination_unavailable'
 	| 'unsupported_slot'
-	/** Read-only durable-v1 compatibility. New planners emit missing_kometa_identifier. */
-	| 'missing_tmdb_id'
-	| 'missing_kometa_identifier'
-	| 'kometa_migration_required'
 	| 'target_unresolved'
 	| 'capability_unknown';
 
 export interface DestinationSlotSnapshot {
 	destination: ApplyPlanDestination;
-	/** Exact typed Kometa destination. Absent only on server or durable legacy-v1 snapshots. */
-	kometaDestination?: KometaDestinationV2;
-	/** Whole exact target-file hash; absent on server, unresolved, and durable legacy-v1 snapshots. */
-	kometaFileFingerprint?: string;
 	slot: ApplySlot;
 	targetId: string | null;
 	capability: 'supported' | 'unsupported' | 'unknown';
@@ -161,10 +148,6 @@ export interface DestinationSlotSnapshot {
 export interface ApplyPlanOperation {
 	id: string;
 	destination: ApplyPlanDestination;
-	/** Exact typed Kometa destination. Absent only on server or durable legacy-v1 operations. */
-	kometaDestination?: KometaDestinationV2;
-	/** Whole exact target-file hash captured by the resolver before confirmation. */
-	kometaFileFingerprint?: string;
 	target: ApplyItemIdentity;
 	targetId: string;
 	slot: ApplySlot;
@@ -202,7 +185,6 @@ export interface ApplyPlanSummary {
 	skipCount: number;
 	destinations: {
 		server: number;
-		kometa: number;
 	};
 }
 
@@ -290,11 +272,6 @@ function compareSkips(a: ApplyPlanSkip, b: ApplyPlanSkip): number {
 	);
 }
 
-function requestedDestinations(method: ApplyPlanMethod): ApplyPlanDestination[] {
-	if (method === 'both') return ['kometa', 'server'];
-	return [method];
-}
-
 function skipForDestinationSnapshot(snapshot: DestinationSlotSnapshot): ApplyPlanSkipCode | null {
 	if (snapshot.skipCode) return snapshot.skipCode;
 	if (snapshot.capability === 'unsupported') return 'unsupported_slot';
@@ -305,10 +282,9 @@ function skipForDestinationSnapshot(snapshot: DestinationSlotSnapshot): ApplyPla
 
 function buildItem(
 	input: BuildApplyPlanItemInput,
-	method: ApplyPlanMethod,
 	selectionMode: ApplySelectionMode
 ): ApplyPlanItem {
-	const destinations = requestedDestinations(method);
+	const destination: ApplyPlanDestination = 'server';
 	const selections = [...input.selections].sort(compareSelections);
 	const selectionKeys = new Set<string>();
 	for (const selection of selections) {
@@ -322,29 +298,6 @@ function buildItem(
 	for (const snapshot of snapshots) {
 		const key = destinationSlotKey(snapshot.destination, snapshot.slot);
 		if (snapshotByKey.has(key)) throw new TypeError(`Duplicate destination slot snapshot: ${key}`);
-		if (
-			snapshot.destination === 'server' &&
-			(snapshot.kometaDestination !== undefined || snapshot.kometaFileFingerprint !== undefined)
-		) {
-			throw new TypeError('Server destination cannot carry Kometa file identity');
-		}
-		if (snapshot.destination === 'kometa') {
-			if (
-				snapshot.targetId === null &&
-				(snapshot.kometaDestination !== undefined || snapshot.kometaFileFingerprint !== undefined)
-			) {
-				throw new TypeError('Unresolved Kometa destination cannot carry file identity');
-			}
-			if (
-				snapshot.targetId !== null &&
-				(!snapshot.kometaDestination ||
-					snapshot.targetId !== snapshot.kometaDestination.key ||
-					typeof snapshot.kometaFileFingerprint !== 'string' ||
-					!/^[0-9a-f]{64}$/.test(snapshot.kometaFileFingerprint))
-			) {
-				throw new TypeError('New Kometa snapshots require an exact typed file identity');
-			}
-		}
 		snapshotByKey.set(key, snapshot);
 	}
 
@@ -359,94 +312,53 @@ function buildItem(
 			{ kind: 'background', season: null, episode: null }
 		] satisfies ApplySlot[]) {
 			if (selectionKeys.has(applySlotKey(rootSlot))) continue;
-			for (const destination of destinations) {
-				skips.push({
-					destination,
-					slot: rootSlot,
-					code: selectionMode === 'auto' ? 'no_candidate' : 'no_stored_selection',
-					parameters: {}
-				});
-			}
+			skips.push({
+				destination,
+				slot: rootSlot,
+				code: selectionMode === 'auto' ? 'no_candidate' : 'no_stored_selection',
+				parameters: {}
+			});
 		}
 
 		for (const selection of selections) {
-			for (const destination of destinations) {
-				if (
-					destination === 'kometa' &&
-					selection.slot.kind === 'background' &&
-					selection.slot.season !== null
-				) {
-					skips.push({
-						destination,
-						slot: selection.slot,
-						code: 'unsupported_slot',
-						parameters: { destination: 'kometa' }
-					});
-					continue;
-				}
-				const snapshot = snapshotByKey.get(destinationSlotKey(destination, selection.slot));
-				if (!snapshot) {
-					skips.push({
-						destination,
-						slot: selection.slot,
-						code: 'target_unresolved',
-						parameters: {}
-					});
-					continue;
-				}
-				const skipCode = skipForDestinationSnapshot(snapshot);
-				if (skipCode || snapshot.targetId === null) {
-					skips.push({
-						destination,
-						slot: selection.slot,
-						code: skipCode ?? 'target_unresolved',
-						parameters: snapshot.parameters
-					});
-					continue;
-				}
-				if (
-					destination === 'kometa' &&
-					(!snapshot.kometaDestination ||
-						!snapshot.kometaFileFingerprint ||
-						!/^[0-9a-f]{64}$/.test(snapshot.kometaFileFingerprint))
-				) {
-					throw new TypeError('New Kometa operations require a typed file destination');
-				}
-				if (
-					(destination === 'kometa' && snapshot.targetId !== snapshot.kometaDestination?.key) ||
-					(destination === 'server' &&
-						(snapshot.kometaDestination || snapshot.kometaFileFingerprint))
-				) {
-					throw new TypeError('Apply destination identity does not match its target');
-				}
-
-				const operationIdentity = {
+			const snapshot = snapshotByKey.get(destinationSlotKey(destination, selection.slot));
+			if (!snapshot) {
+				skips.push({
 					destination,
-					...(snapshot.kometaDestination ? { kometaDestination: snapshot.kometaDestination } : {}),
-					...(snapshot.kometaFileFingerprint
-						? { kometaFileFingerprint: snapshot.kometaFileFingerprint }
-						: {}),
-					serverInstanceId: input.target.serverInstanceId,
-					mediaItemId: input.target.mediaItemId,
-					targetId: snapshot.targetId,
 					slot: selection.slot,
-					selectionFingerprint: selection.fingerprint
-				};
-				operations.push({
-					id: hashCanonicalJson(operationIdentity),
-					destination,
-					...(snapshot.kometaDestination ? { kometaDestination: snapshot.kometaDestination } : {}),
-					...(snapshot.kometaFileFingerprint
-						? { kometaFileFingerprint: snapshot.kometaFileFingerprint }
-						: {}),
-					target: input.target,
-					targetId: snapshot.targetId,
-					slot: selection.slot,
-					current: snapshot.current,
-					selection,
-					expectedOverwrite: snapshot.current.url !== null || snapshot.current.fingerprint !== null
+					code: 'target_unresolved',
+					parameters: {}
 				});
+				continue;
 			}
+			const skipCode = skipForDestinationSnapshot(snapshot);
+			if (skipCode || snapshot.targetId === null) {
+				skips.push({
+					destination,
+					slot: selection.slot,
+					code: skipCode ?? 'target_unresolved',
+					parameters: snapshot.parameters
+				});
+				continue;
+			}
+			const operationIdentity = {
+				destination,
+				serverInstanceId: input.target.serverInstanceId,
+				mediaItemId: input.target.mediaItemId,
+				targetId: snapshot.targetId,
+				slot: selection.slot,
+				selectionFingerprint: selection.fingerprint
+			};
+			operations.push({
+				id: hashCanonicalJson(operationIdentity),
+				destination,
+				target: input.target,
+				targetId: snapshot.targetId,
+				slot: selection.slot,
+				current: snapshot.current,
+				selection,
+				expectedOverwrite: snapshot.current.url !== null || snapshot.current.fingerprint !== null
+			});
 		}
 	}
 
@@ -462,10 +374,6 @@ function buildItem(
 		targetUpdatedAt: input.target.updatedAt,
 		destinationSlots: snapshots.map((snapshot) => ({
 			destination: snapshot.destination,
-			...(snapshot.kometaDestination ? { kometaDestination: snapshot.kometaDestination } : {}),
-			...(snapshot.kometaFileFingerprint
-				? { kometaFileFingerprint: snapshot.kometaFileFingerprint }
-				: {}),
 			slot: snapshot.slot,
 			targetId: snapshot.targetId,
 			capability: snapshot.capability,
@@ -504,7 +412,7 @@ export function buildApplyPlanPayload(input: BuildApplyPlanInput): ApplyPlanPayl
 				a.target.serverInstanceId.localeCompare(b.target.serverInstanceId) ||
 				a.target.mediaItemId - b.target.mediaItemId
 		)
-		.map((item) => buildItem(item, input.defaults.effectiveMethod, input.defaults.selectionMode));
+		.map((item) => buildItem(item, input.defaults.selectionMode));
 
 	const serverInstanceIds = [...new Set(items.map((item) => item.target.serverInstanceId))].sort();
 	const librarySectionKeys = [
@@ -519,16 +427,7 @@ export function buildApplyPlanPayload(input: BuildApplyPlanInput): ApplyPlanPayl
 		operationCount,
 		skipCount,
 		destinations: {
-			server: items.reduce(
-				(count, item) =>
-					count + item.operations.filter((operation) => operation.destination === 'server').length,
-				0
-			),
-			kometa: items.reduce(
-				(count, item) =>
-					count + item.operations.filter((operation) => operation.destination === 'kometa').length,
-				0
-			)
+			server: operationCount
 		}
 	};
 	const sourceFingerprint = hashCanonicalJson({

@@ -40,12 +40,7 @@ import { coveredStatusesFor, statusesFor } from './store';
  * `unknown` is a question about the quality of the evidence rather than its
  * verdict.
  */
-export const COVERAGE_SELECTIONS = [
-	'applied_on_this_server',
-	'exported_to_kometa',
-	'needs_artwork',
-	'unknown'
-] as const;
+export const COVERAGE_SELECTIONS = ['applied_on_this_server', 'needs_artwork', 'unknown'] as const;
 export type CoverageSelection = (typeof COVERAGE_SELECTIONS)[number];
 
 export function isCoverageSelection(value: unknown): value is CoverageSelection {
@@ -108,8 +103,6 @@ export function coverageSelectionCondition(selection: CoverageSelection): SQL {
 	switch (selection) {
 		case 'applied_on_this_server':
 			return coveredAt('server');
-		case 'exported_to_kometa':
-			return coveredAt('kometa');
 		case 'needs_artwork':
 			// A negated existence test rather than a status lookup, so an item with no
 			// coverage rows at all matches, which an equality test never could. An old

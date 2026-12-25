@@ -2,7 +2,6 @@ import { fetchThePosterDbOriginal } from '$lib/server/posters/providers/theposte
 import { logEvent } from '$lib/server/events';
 import { redact } from '$lib/server/config/redact';
 import { env } from '$env/dynamic/private';
-import { join } from 'node:path';
 import { createArtworkApplyCoordinator } from '$lib/server/artwork-revisions/apply-coordinator';
 import { createLiveArtworkLockManager } from '$lib/server/artwork-revisions/artwork-locks-db';
 import { createArtworkRevisionLedger } from '$lib/server/artwork-revisions/ledger';
@@ -16,25 +15,14 @@ import { refreshCoverageAfter } from '$lib/server/coverage/refresh';
 import { assertCollectionApplyContextFresh } from '$lib/server/collections/apply-scope';
 import { appliedPosters } from '$lib/server/db/schema';
 import { resolveDataPaths } from '$lib/server/data-paths';
-import { resolveConfig, type AppConfig } from '$lib/server/config';
-import { withConfigLocks } from '$lib/server/kometa/config-io';
-import { LEGACY_FILENAME } from '$lib/server/kometa/destination';
-import { withKometaMigrationControlLock } from '$lib/server/kometa/migration-control-lock';
-import { assertNoPendingKometaConfigMutationWhileOwned } from '$lib/server/kometa/config-mutation-recovery';
-import { loadKometaMigrationJournalForGuard } from '$lib/server/kometa/migration-store';
-import { kometaMigrationCollisionState } from '$lib/server/kometa/migration-state';
-import { writeKometaYaml } from '$lib/server/kometa/yaml';
+import { resolveConfig } from '$lib/server/config';
 import { getActiveServerInstance } from '$lib/server/server-instances';
 import {
 	exactApplyPreviewResponse,
 	confirmApplyPlan,
 	type ConfirmApplyPlanRequest
 } from './apply-api';
-import {
-	createApplyDestinationResolver,
-	inspectKometaCollisionGuard,
-	kometaOutputDirectory
-} from './apply-destinations';
+import { createApplyDestinationResolver } from './apply-destinations';
 import {
 	executeFrozenApplyPlan,
 	type ApplyOperationExecutionResult,
@@ -58,29 +46,6 @@ import { operationPlanStore } from './operation-plan-store';
 import { resolveScopedApplyTargets } from './apply-targets';
 
 const databaseServerRegistry = createDatabaseApplyServerRegistry();
-function requestDestinationResolver(serverRegistry: ApplyServerRegistry = databaseServerRegistry) {
-	return createApplyDestinationResolver({
-		serverRegistry,
-		cacheKometaReads: true,
-		loadMigrationState: async (serverInstanceId) =>
-			kometaMigrationCollisionState(await loadKometaMigrationJournalForGuard(serverInstanceId))
-	});
-}
-
-/** Hold every in-process collision-guard source stable through one typed-file commit. */
-async function withKometaGuardLocks<T>(
-	config: AppConfig,
-	metadataFilenames: readonly string[],
-	operation: () => Promise<T>
-): Promise<T> {
-	const outputDirectory = kometaOutputDirectory(config);
-	const paths = [
-		...(config.kometaConfigPath ? [config.kometaConfigPath] : []),
-		join(outputDirectory, LEGACY_FILENAME),
-		...metadataFilenames.map((filename) => join(outputDirectory, filename))
-	];
-	return withConfigLocks(paths, operation);
-}
 
 /** Resolve the active named server used as the mutation authorization scope. */
 export async function activeApplyServerInstanceId(): Promise<string> {
@@ -98,7 +63,9 @@ export async function resolveDatabaseApplyTargets(
 
 export async function previewDatabaseArtworkApply(request: PlanArtworkApplyRequest) {
 	const planner = createDatabaseApplyPlanner({
-		resolveDestinationSlots: requestDestinationResolver()
+		resolveDestinationSlots: createApplyDestinationResolver({
+			serverRegistry: databaseServerRegistry
+		})
 	});
 	return exactApplyPreviewResponse(await planner(request));
 }
@@ -113,7 +80,9 @@ export async function confirmDatabaseArtworkApply(
 	return confirmApplyPlan(request, {
 		store: operationPlanStore,
 		loadItemData: loadDatabaseApplyPlannerItemData,
-		resolveDestinationSlots: requestDestinationResolver(),
+		resolveDestinationSlots: createApplyDestinationResolver({
+			serverRegistry: databaseServerRegistry
+		}),
 		validateContext: options.validateContext,
 		enqueue
 	});
@@ -142,7 +111,7 @@ async function recordLegacyOutcome(
 		mediaItemId: operation.target.mediaItemId,
 		candidateId: operation.selection.candidateId,
 		url: operation.selection.url,
-		method: operation.destination === 'server' ? 'server' : 'kometa',
+		method: 'server',
 		destination: operation.destination,
 		status: result.status,
 		sourceProvider: operation.selection.provider,
@@ -161,35 +130,7 @@ export async function executeDatabaseFrozenApplyJob(
 ) {
 	const config = await resolveConfig();
 	const registry = cachedRegistry(databaseServerRegistry);
-	const kometaServerIds = new Set(
-		payload.plan.items
-			.filter((item) => item.operations.some((operation) => operation.destination === 'kometa'))
-			.map((item) => item.target.serverInstanceId)
-	);
-	if (
-		kometaServerIds.size > 0 &&
-		(kometaServerIds.size !== 1 ||
-			!config.kometaServerInstanceId ||
-			!kometaServerIds.has(config.kometaServerInstanceId))
-	) {
-		throw new ApplyPlannerError(
-			'scope_mismatch',
-			'Frozen Kometa operations do not match the configured Plex server binding'
-		);
-	}
-	for (const serverInstanceId of kometaServerIds) {
-		const binding = await registry.resolve(serverInstanceId);
-		if (binding.server.type !== 'plex') {
-			throw new ApplyPlannerError('scope_mismatch', 'Kometa operations require a Plex server');
-		}
-	}
-	const resolveDestinationSlots = createApplyDestinationResolver({
-		serverRegistry: registry,
-		loadConfig: () => Promise.resolve(config),
-		cacheKometaReads: true,
-		loadMigrationState: async (serverInstanceId) =>
-			kometaMigrationCollisionState(await loadKometaMigrationJournalForGuard(serverInstanceId))
-	});
+	const resolveDestinationSlots = createApplyDestinationResolver({ serverRegistry: registry });
 	await assertApplyPlanFresh(payload.plan, {
 		loadItemData: loadDatabaseApplyPlannerItemData,
 		resolveDestinationSlots,
@@ -226,138 +167,14 @@ export async function executeDatabaseFrozenApplyJob(
 						collectionId: payload.plan.context.collectionId,
 						targetItemIds: payload.plan.scope.targetItemIds
 					}
-				: undefined,
-		kometaAssetsDirectory: kometaOutputDirectory(config)
+				: undefined
 	});
-	const preflightKometa = (operations: readonly ApplyPlanOperation[]) => {
-		const filenames = new Set<string>();
-		for (const operation of operations) {
-			const filename = operation.kometaDestination?.filename;
-			if (!filename) throw new TypeError('Kometa preflight operation is missing its typed file');
-			filenames.add(filename);
-		}
-		return withKometaGuardLocks(config, [...filenames], () =>
-			withKometaMigrationControlLock(async (assertControlLockOwned) => {
-				try {
-					await assertNoPendingKometaConfigMutationWhileOwned(assertControlLockOwned);
-				} catch {
-					throw new ApplyPlannerError(
-						'invalid_destination_snapshot',
-						'A confirmed Kometa configuration save requires recovery'
-					);
-				}
-				const liveConfig = await resolveConfig();
-				if (
-					liveConfig.kometaServerInstanceId !== config.kometaServerInstanceId ||
-					liveConfig.kometaConfigPath !== config.kometaConfigPath ||
-					liveConfig.kometaMetadataPathPrefix !== config.kometaMetadataPathPrefix ||
-					kometaOutputDirectory(liveConfig) !== kometaOutputDirectory(config)
-				) {
-					throw new ApplyPlannerError(
-						'invalid_destination_snapshot',
-						'Frozen Kometa configuration changed before execution'
-					);
-				}
-				const liveResolver = createApplyDestinationResolver({
-					// The uncached registry on purpose: this resolver exists to compare
-					// the frozen plan against *current* state, and reading bindings
-					// through the job-start cache would let the freshness check agree
-					// with itself while the user rebinds the server mid-job.
-					serverRegistry: databaseServerRegistry,
-					loadConfig: () => Promise.resolve(liveConfig),
-					cacheKometaReads: true,
-					loadMigrationState: async (serverInstanceId) =>
-						kometaMigrationCollisionState(
-							await loadKometaMigrationJournalForGuard(serverInstanceId)
-						)
-				});
-				await assertApplyPlanFresh(payload.plan, {
-					loadItemData: loadDatabaseApplyPlannerItemData,
-					resolveDestinationSlots: liveResolver,
-					validateContext:
-						payload.plan.context.source === 'collection'
-							? (plan) => assertCollectionApplyContextFresh(db, plan)
-							: undefined
-				});
-				await assertControlLockOwned();
-			})
-		);
-	};
 	const result = await executeFrozenApplyPlan(
 		payload.planId,
 		payload.digest,
 		payload.plan,
 		{
 			serverRegistry: registry,
-			preflightKometa,
-			withKometaCommit: (operations, commit) => {
-				const filenames = new Set<string>();
-				for (const operation of operations) {
-					const filename = operation.kometaDestination?.filename;
-					if (!filename) throw new TypeError('Kometa commit operation is missing its typed file');
-					filenames.add(filename);
-				}
-				if (filenames.size !== 1) {
-					throw new TypeError('One Kometa commit batch must target exactly one file');
-				}
-				return withKometaGuardLocks(config, [...filenames], () =>
-					withKometaMigrationControlLock(async (assertControlLockOwned) => {
-						try {
-							await assertNoPendingKometaConfigMutationWhileOwned(assertControlLockOwned);
-						} catch {
-							throw new ApplyPlannerError(
-								'invalid_destination_snapshot',
-								'A confirmed Kometa configuration save requires recovery'
-							);
-						}
-						return commit(async () => {
-							await assertControlLockOwned();
-						});
-					})
-				);
-			},
-			writeKometa: (items, operations = [], isCancelled, assertCommitOwned) => {
-				const filenames = new Set(items.map((item) => item.destination.filename));
-				const operationFilenames = new Set(
-					operations.map((operation) => operation.kometaDestination?.filename)
-				);
-				if (
-					filenames.size !== 1 ||
-					operationFilenames.size !== 1 ||
-					![...operationFilenames].every((filename) => filenames.has(filename!))
-				) {
-					throw new TypeError('One Kometa writer batch must target exactly one file');
-				}
-				return writeKometaYaml(kometaOutputDirectory(config), items, {
-					isCancelled,
-					assertCommitOwned,
-					validateCurrent: async (raw) => {
-						// Re-resolve mutable settings while every config path and the
-						// cross-process migration fence are held. Lease ownership is the
-						// final await before the writer's synchronous merge/rename I/O.
-						const [liveConfig, liveMigration] = await Promise.all([
-							resolveConfig(),
-							config.kometaServerInstanceId
-								? loadKometaMigrationJournalForGuard(config.kometaServerInstanceId)
-								: Promise.resolve(null)
-						]);
-						if (
-							liveConfig.kometaServerInstanceId !== config.kometaServerInstanceId ||
-							liveConfig.kometaConfigPath !== config.kometaConfigPath ||
-							liveConfig.kometaMetadataPathPrefix !== config.kometaMetadataPathPrefix ||
-							kometaOutputDirectory(liveConfig) !== kometaOutputDirectory(config)
-						) {
-							throw new Error('Frozen Kometa configuration changed before the artwork write');
-						}
-						coordinator.assertKometaGuardFresh(
-							operations,
-							inspectKometaCollisionGuard(liveConfig, kometaMigrationCollisionState(liveMigration))
-						);
-						coordinator.assertKometaFresh(operations, raw);
-						if (isCancelled?.()) throw new Error('cancelled');
-					}
-				});
-			},
 			prepareOperation: coordinator.prepareOperation,
 			executeServerOperation: coordinator.executeServerOperation,
 			recordOutcome: async (operation, operationResult, operationContext) => {

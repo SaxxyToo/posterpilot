@@ -439,7 +439,6 @@ describe('captured pre-0010 apply plan compatibility', () => {
 					fingerprint: 'captured-server'
 				})
 			},
-			writeKometa: async () => undefined,
 			executeServerOperation: async (operation) => {
 				executed.push({ targetId: operation.targetId, url: operation.selection.url });
 			}

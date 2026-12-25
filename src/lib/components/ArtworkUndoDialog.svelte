@@ -10,7 +10,7 @@
 			unavailableCount: number;
 			targetCount: number;
 			slotCount: number;
-			destinations: { server: number; kometa: number };
+			destinations: { server: number };
 			restoreStates: { present: number; absent: number; unavailable: number };
 		};
 	}
@@ -147,14 +147,6 @@
 								<span>{m.item_history_server()}</span>
 								<span class="tabular-nums text-text-muted"
 									>{preview.summary.destinations.server}</span
-								>
-							</li>
-						{/if}
-						{#if preview.summary.destinations.kometa > 0}
-							<li class="flex items-center justify-between gap-3">
-								<span>Kometa</span>
-								<span class="tabular-nums text-text-muted"
-									>{preview.summary.destinations.kometa}</span
 								>
 							</li>
 						{/if}

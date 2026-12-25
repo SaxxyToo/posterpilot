@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { serializeWrite } from '$lib/server/db/write-queue';
 import { artworkCoverage, mediaItems } from '$lib/server/db/schema';
@@ -128,10 +128,9 @@ export function statusesFor(destination: CoverageDestination): CoverageStatus[] 
 /**
  * Whether a staleness-driven sweep can actually advance this row's evidence.
  *
- * Re-observation reaches two sources: the media server's root poster and
- * background — the only slots `readArtwork` can address without per-episode
- * rating keys — and the Kometa files, which every kometa row is restamped from
- * on each rebuild. A server-destination season, episode, or title-card row
+ * Re-observation reaches only the media server's root poster and background —
+ * the slots `readArtwork` can address without per-episode rating keys. Rows from
+ * old Kometa exports are never re-derived, and a season, episode, or title-card row
  * keeps the `observedAt` its claim pinned, so treating it as repairable would
  * make every sweep and every stale-read check chase evidence that cannot move.
  * `listStale` applies the same predicate in SQL; keep the two in step.
@@ -142,7 +141,6 @@ export function isReobservableCoverage(row: {
 	season: number | null;
 	episode: number | null;
 }): boolean {
-	if (row.destination === 'kometa') return true;
 	return (
 		row.destination === 'server' &&
 		(row.kind === 'poster' || row.kind === 'background') &&
@@ -533,15 +531,10 @@ export function createCoverageStore(
 					// sweep cannot advance would sit at the head of this oldest-first queue
 					// forever, re-selected on every bounded pass while the rows behind it
 					// are never reached.
-					or(
-						eq(artworkCoverage.destination, 'kometa'),
-						and(
-							eq(artworkCoverage.destination, 'server'),
-							inArray(artworkCoverage.kind, ['poster', 'background']),
-							isNull(artworkCoverage.season),
-							isNull(artworkCoverage.episode)
-						)
-					)
+					eq(artworkCoverage.destination, 'server'),
+					inArray(artworkCoverage.kind, ['poster', 'background']),
+					isNull(artworkCoverage.season),
+					isNull(artworkCoverage.episode)
 				)
 			)
 			.orderBy(asc(artworkCoverage.observedAt))

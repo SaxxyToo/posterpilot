@@ -101,21 +101,6 @@ describe('toCoverageObservation', () => {
 		expect(toCoverageObservation(evidence, REFRESHED_AT).observedAt).toBe(REFRESHED_AT);
 	});
 
-	it('carries only the metadata filename into the client-visible detail', () => {
-		const evidence = buildCoverageEvidence(
-			occurrence,
-			'kometa',
-			{ kind: 'poster', season: null, episode: null },
-			'exported_to_kometa',
-			'kometa_typed_export',
-			{ metadataFilename: 'posterpilot-movies.yml', fingerprint: 'sha-b' }
-		);
-		const observation = toCoverageObservation(evidence, REFRESHED_AT);
-		expect(observation.evidenceDetail).toEqual({ metadataFile: 'posterpilot-movies.yml' });
-		// The fingerprint is a hash and has its own column; no URL reaches the detail.
-		expect(JSON.stringify(observation.evidenceDetail)).not.toContain('http');
-	});
-
 	it('maps a batch in order', () => {
 		const evidence = [
 			buildCoverageEvidence(
@@ -127,15 +112,15 @@ describe('toCoverageObservation', () => {
 			),
 			buildCoverageEvidence(
 				occurrence,
-				'kometa',
-				{ kind: 'poster', season: null, episode: null },
-				'exported_to_kometa',
-				'kometa_typed_export'
+				'server',
+				{ kind: 'background', season: null, episode: null },
+				'missing',
+				'server_no_revision'
 			)
 		];
-		expect(toCoverageObservations(evidence, REFRESHED_AT).map((row) => row.destination)).toEqual([
-			'server',
-			'kometa'
+		expect(toCoverageObservations(evidence, REFRESHED_AT).map((row) => row.kind)).toEqual([
+			'poster',
+			'background'
 		]);
 	});
 });

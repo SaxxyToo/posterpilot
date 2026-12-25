@@ -11,34 +11,10 @@ import {
 } from '$lib/tmdb-artwork-language';
 import { getEncryptionKey } from '$lib/server/secrets/key';
 import { decryptSecret, encryptSecret } from '$lib/server/secrets/crypto';
-import type { KometaSnapshot } from '$lib/server/kometa/config';
-import {
-	kometaLastAppliedSettingKey,
-	parseKometaLastApplied,
-	serializeKometaLastApplied,
-	type KometaSnapshotScope
-} from '$lib/server/kometa/last-applied';
-import {
-	DEFAULT_KOMETA_METADATA_PATH_PREFIX,
-	normalizeKometaMetadataPathPrefix
-} from '$lib/server/kometa/reference-path';
 import { resolveServerType, type ServerType } from './server-type';
 import { LEGACY_SERVER_INSTANCE_ID } from '$lib/server/server-instances/legacy';
-import {
-	assertKometaMigrationControlLease,
-	type KometaMigrationControlLease
-} from '$lib/server/kometa/migration-control-lock';
 
-export type { KometaSnapshot, KometaSnapshotScope };
-
-export type ApplyMethod = 'plex' | 'kometa' | 'both';
-
-/**
- * How PosterPilot relates to Kometa's `config.yml`:
- * - `merge`: surgically update only the sections it owns, preserving everything else.
- * - `own`: regenerate the whole file from PosterPilot's settings (unmanaged keys dropped).
- */
-export type KometaConfigMode = 'merge' | 'own';
+export type ApplyMethod = 'plex';
 
 /** The active media-server backend. */
 export type { ServerType };
@@ -56,19 +32,6 @@ export interface AppConfig {
 	embyUrl: string | null;
 	embyApiKey: string | null;
 	tmdbKey: string | null;
-	kometaAssetsDir: string;
-	/**
-	 * Path to Kometa's own `config.yml` that PosterPilot surgically syncs. When set,
-	 * the typed movie/show metadata files are co-located with this config; otherwise
-	 * the assets directory remains their physical output. Empty disables config sync.
-	 */
-	kometaConfigPath: string;
-	/** Relative directory prefix Kometa uses to reference the co-located metadata files. */
-	kometaMetadataPathPrefix: string;
-	/** Whether PosterPilot surgically merges (`merge`) or fully owns (`own`) config.yml. */
-	kometaConfigMode: KometaConfigMode;
-	/** Named Plex instance explicitly bound to the Kometa target. */
-	kometaServerInstanceId: string | null;
 	mediuxDelayMs: number;
 	mediuxConcurrency: number;
 	httpCacheTtlDays: number;
@@ -151,11 +114,6 @@ const ENV_MAP: Record<ConfigKey, string> = {
 	embyUrl: 'EMBY_URL',
 	embyApiKey: 'EMBY_API_KEY',
 	tmdbKey: 'TMDB_KEY',
-	kometaAssetsDir: 'KOMETA_ASSETS_DIR',
-	kometaConfigPath: 'KOMETA_CONFIG_PATH',
-	kometaMetadataPathPrefix: 'KOMETA_METADATA_PATH_PREFIX',
-	kometaConfigMode: 'KOMETA_CONFIG_MODE',
-	kometaServerInstanceId: 'KOMETA_SERVER_INSTANCE_ID',
 	mediuxDelayMs: 'MEDIUX_REQUEST_DELAY_MS',
 	mediuxConcurrency: 'MEDIUX_CONCURRENCY',
 	httpCacheTtlDays: 'HTTP_CACHE_TTL_DAYS',
@@ -189,14 +147,9 @@ const ENV_MAP: Record<ConfigKey, string> = {
 };
 
 const DEFAULTS = {
-	kometaAssetsDir: './data/kometa',
-	kometaMetadataPathPrefix: DEFAULT_KOMETA_METADATA_PATH_PREFIX,
 	mediuxDelayMs: 2000,
 	mediuxConcurrency: 5,
 	httpCacheTtlDays: 7,
-	kometaConfigMode: 'merge' as KometaConfigMode,
-	// Existing single-server installations materialize to this protected id.
-	kometaServerInstanceId: 'legacy-default',
 	// MediUX + TMDB artwork on by default (no key / key already present); the keyed/
 	// scrape providers are opt-in.
 	providerMediux: true,
@@ -231,11 +184,6 @@ const WRITABLE_KEYS: ConfigKey[] = [
 	'embyUrl',
 	'embyApiKey',
 	'tmdbKey',
-	'kometaAssetsDir',
-	'kometaConfigPath',
-	'kometaMetadataPathPrefix',
-	'kometaConfigMode',
-	'kometaServerInstanceId',
 	'mediuxDelayMs',
 	'mediuxConcurrency',
 	'httpCacheTtlDays',
@@ -325,10 +273,6 @@ function parseSections(value: string | undefined): string[] {
 /** Resolve the effective configuration (env over persisted settings). Server-only. */
 export async function resolveConfig(): Promise<AppConfig> {
 	const persisted = await loadSettings();
-	const kometaAssetsDir = rawValue('kometaAssetsDir', persisted) ?? DEFAULTS.kometaAssetsDir;
-	const kometaMetadataPathPrefix = normalizeKometaMetadataPathPrefix(
-		rawValue('kometaMetadataPathPrefix', persisted) ?? DEFAULTS.kometaMetadataPathPrefix
-	);
 	const plexUrl = rawValue('plexUrl', persisted) ?? null;
 	const plexToken = rawValue('plexToken', persisted) ?? null;
 	const jellyfinUrl = rawValue('jellyfinUrl', persisted) ?? null;
@@ -349,12 +293,6 @@ export async function resolveConfig(): Promise<AppConfig> {
 		embyUrl,
 		embyApiKey,
 		tmdbKey: rawValue('tmdbKey', persisted) ?? null,
-		kometaAssetsDir,
-		kometaConfigPath: rawValue('kometaConfigPath', persisted) ?? '',
-		kometaMetadataPathPrefix,
-		kometaConfigMode: rawValue('kometaConfigMode', persisted) === 'own' ? 'own' : 'merge',
-		kometaServerInstanceId:
-			rawValue('kometaServerInstanceId', persisted) ?? DEFAULTS.kometaServerInstanceId,
 		mediuxDelayMs: toInt(rawValue('mediuxDelayMs', persisted), DEFAULTS.mediuxDelayMs),
 		mediuxConcurrency: toInt(rawValue('mediuxConcurrency', persisted), DEFAULTS.mediuxConcurrency),
 		httpCacheTtlDays: toInt(rawValue('httpCacheTtlDays', persisted), DEFAULTS.httpCacheTtlDays),
@@ -514,18 +452,6 @@ export async function setIncludedSectionsForServer(
 	);
 }
 
-// ── Kometa config-sync selections (internal KV, not WRITABLE_KEYS) ─────────────
-//
-// These ride the same settings KV table as `cachedLibraries` but are internal,
-// non-env, non-string state — so they deliberately bypass AppConfig/ENV_MAP/
-// WRITABLE_KEYS. `ENV_MAP` is exhaustive over AppConfig, so adding these there
-// would force spurious env vars; `kometaDefaultCollections` is a map, which the
-// string-only saveSettings path can't represent.
-
-const KOMETA_MANAGED_LIBRARIES_KEY = 'kometaManagedLibraries';
-const KOMETA_DEFAULT_COLLECTIONS_KEY = 'kometaDefaultCollections';
-const KOMETA_MANAGED_SETTINGS_KEY = 'kometaManagedSettings';
-
 export type SettingsDatabaseReader = Pick<typeof db, 'select'>;
 type SettingsDatabaseWriter = Pick<typeof db, 'delete' | 'insert'>;
 
@@ -545,90 +471,9 @@ async function writeKv(
 		.onConflictDoUpdate({ target: settings.key, set: { value } });
 }
 
-function parseStringArray(raw: string | null): string[] {
-	if (!raw) return [];
-	try {
-		const arr = JSON.parse(raw);
-		return Array.isArray(arr) ? arr.map(String) : [];
-	} catch {
-		return [];
-	}
-}
-
-/** Section keys the user has marked as managed in Kometa's config. */
-export async function getKometaManagedLibraries(
-	database: SettingsDatabaseReader = db
-): Promise<string[]> {
-	return parseStringArray(await readKv(KOMETA_MANAGED_LIBRARIES_KEY, database));
-}
-
-export async function setKometaManagedLibraries(sectionKeys: string[]): Promise<void> {
-	await writeKv(KOMETA_MANAGED_LIBRARIES_KEY, JSON.stringify(sectionKeys.map(String)));
-}
-
-/** Enabled Kometa default collection sets per section key (sectionKey → names). */
-export async function getKometaDefaultCollections(): Promise<Record<string, string[]>> {
-	const raw = await readKv(KOMETA_DEFAULT_COLLECTIONS_KEY);
-	if (!raw) return {};
-	try {
-		const obj = JSON.parse(raw);
-		if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
-		const out: Record<string, string[]> = {};
-		for (const [k, v] of Object.entries(obj)) if (Array.isArray(v)) out[k] = v.map(String);
-		return out;
-	} catch {
-		return {};
-	}
-}
-
-export async function setKometaDefaultCollections(map: Record<string, string[]>): Promise<void> {
-	await writeKv(KOMETA_DEFAULT_COLLECTIONS_KEY, JSON.stringify(map));
-}
-
-/** Bounded global settings/webhooks values the user manages (id → value). */
-export async function getKometaManagedSettings(): Promise<Record<string, string>> {
-	const raw = await readKv(KOMETA_MANAGED_SETTINGS_KEY);
-	if (!raw) return {};
-	try {
-		const obj = JSON.parse(raw);
-		if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
-		const out: Record<string, string> = {};
-		for (const [k, v] of Object.entries(obj)) if (typeof v === 'string') out[k] = v;
-		return out;
-	} catch {
-		return {};
-	}
-}
-
-/** The exact-scope last-applied snapshot used to compute safe removals. */
-export async function getKometaLastApplied(
-	scope: KometaSnapshotScope,
-	database: SettingsDatabaseReader = db
-): Promise<KometaSnapshot | null> {
-	const raw = await readKv(kometaLastAppliedSettingKey(scope), database);
-	return raw === null ? null : parseKometaLastApplied(raw, scope);
-}
-
-export async function setKometaLastApplied(
-	snapshot: KometaSnapshot,
-	scope: KometaSnapshotScope
-): Promise<void> {
-	await writeKv(kometaLastAppliedSettingKey(scope), serializeKometaLastApplied(scope, snapshot));
-}
-
-export interface KometaConfigMutationStateCommit {
-	managedSettings: Record<string, string>;
-	structured?: {
-		managedLibraries: string[];
-		defaultCollections: Record<string, string[]>;
-		lastApplied: KometaSnapshot;
-		scope: KometaSnapshotScope;
-	};
-}
-
 // ── Optional authentication (internal KV, not WRITABLE_KEYS) ───────────────────
 //
-// Auth state rides the same settings KV as `cachedLibraries`/`kometa*`, kept out of
+// Auth state rides the same settings KV as `cachedLibraries`, kept out of
 // AppConfig/ENV_MAP/WRITABLE_KEYS so it never leaks through publicConfig()/saveSettings
 // and forces no spurious env vars. The one env input is AUTH_MODE, which overrides the
 // persisted mode (anti-lockout) and locks the UI control. The password hash is stored
@@ -722,25 +567,16 @@ export {
 } from '$lib/server/posters/score-weights';
 
 /** Persist UI-supplied settings. Empty string clears a key. Ignores non-writable keys. */
-export async function saveSettings(
-	values: Partial<Record<ConfigKey, string>>,
-	controlLease?: KometaMigrationControlLease
-): Promise<void> {
+export async function saveSettings(values: Partial<Record<ConfigKey, string>>): Promise<void> {
 	const entries = Object.entries(values).filter(([k]) => WRITABLE_KEYS.includes(k as ConfigKey));
 	const encKey = getEncryptionKey();
 	const persist = async (database: SettingsDatabaseWriter): Promise<void> => {
 		for (const [key, value] of entries) {
-			// `.` is the persisted representation of an explicit empty Kometa-visible
-			// prefix. A truly missing row retains the safer `config` default.
-			const normalizedValue =
-				key === 'kometaMetadataPathPrefix' && value !== undefined
-					? normalizeKometaMetadataPathPrefix(value) || '.'
-					: value;
-			if (normalizedValue === '' || normalizedValue === undefined) {
+			if (value === '' || value === undefined) {
 				await database.delete(settings).where(eq(settings.key, key));
 			} else {
 				// Secrets are encrypted at rest; everything else is stored verbatim.
-				const stored = isSecretKey(key) ? encryptSecret(normalizedValue, encKey) : normalizedValue;
+				const stored = isSecretKey(key) ? encryptSecret(value, encKey) : value;
 				await database
 					.insert(settings)
 					.values({ key, value: stored })
@@ -748,13 +584,6 @@ export async function saveSettings(
 			}
 		}
 	};
-	if (controlLease) {
-		await db.transaction(async (tx) => {
-			await assertKometaMigrationControlLease(tx, controlLease);
-			await persist(tx);
-		});
-		return;
-	}
 	await persist(db);
 }
 
@@ -771,11 +600,6 @@ export interface PublicConfig {
 	embyUrl: string | null;
 	embyApiKeySet: boolean;
 	tmdbKeySet: boolean;
-	kometaAssetsDir: string;
-	kometaConfigPath: string;
-	kometaMetadataPathPrefix: string;
-	kometaConfigMode: KometaConfigMode;
-	kometaServerInstanceId: string | null;
 	mediuxDelayMs: number;
 	mediuxConcurrency: number;
 	httpCacheTtlDays: number;
@@ -835,11 +659,6 @@ export async function publicConfig(serverInstanceId?: string): Promise<PublicCon
 		embyUrl: c.embyUrl,
 		embyApiKeySet: c.embyApiKey !== null,
 		tmdbKeySet: c.tmdbKey !== null,
-		kometaAssetsDir: c.kometaAssetsDir,
-		kometaConfigPath: c.kometaConfigPath,
-		kometaMetadataPathPrefix: c.kometaMetadataPathPrefix,
-		kometaConfigMode: c.kometaConfigMode,
-		kometaServerInstanceId: c.kometaServerInstanceId,
 		mediuxDelayMs: c.mediuxDelayMs,
 		mediuxConcurrency: c.mediuxConcurrency,
 		httpCacheTtlDays: c.httpCacheTtlDays,

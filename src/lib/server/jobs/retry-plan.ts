@@ -134,7 +134,7 @@ function buildApplyRetryPayloads(
 			context: payload.plan.context,
 			defaults: {
 				...payload.plan.defaults,
-				effectiveMethod: destination as 'server' | 'kometa',
+				effectiveMethod: destination,
 				methodSource: 'explicit'
 			},
 			items: inputs

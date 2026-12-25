@@ -6,7 +6,6 @@ import {
 } from './retry-plan';
 import { buildApplyPlanPayload } from '$lib/server/plans/apply-plan';
 import { canonicalJsonDigest } from '$lib/server/plans/canonical-json';
-import { resolveKometaDestination } from '$lib/server/kometa/destination';
 import {
 	freezeAutomationOccurrence,
 	normalizeAutomationDefinition
@@ -127,10 +126,7 @@ describe('failed-only job retry planning', () => {
 		expect(retry.outcomeIds).toEqual([7, 8]);
 	});
 
-	it('retries only the failed apply destination and never repeats its successful sibling', () => {
-		const resolvedKometa = resolveKometaDestination({ type: 'movie', tmdbId: '42' });
-		if (!resolvedKometa.ok) throw new Error('expected a Kometa destination');
-		const kometaDestination = resolvedKometa.destination;
+	it('retries only the failed apply slot and never repeats its successful sibling', () => {
 		const target = {
 			serverInstanceId: 's',
 			mediaItemId: 42,
@@ -166,6 +162,11 @@ describe('failed-only job retry planning', () => {
 			height: null,
 			fingerprint: 'selection-fingerprint'
 		};
+		const background = {
+			...selection,
+			slot: { kind: 'background' as const, season: null, episode: null },
+			fingerprint: 'background-fingerprint'
+		};
 		const emptyCurrent = {
 			url: null,
 			fingerprint: null,
@@ -177,8 +178,8 @@ describe('failed-only job retry planning', () => {
 			plannedAt: '2026-07-11T00:00:00.000Z',
 			context: { source: 'single' },
 			defaults: {
-				configuredMethod: 'both',
-				effectiveMethod: 'both',
+				configuredMethod: 'server',
+				effectiveMethod: 'server',
 				methodSource: 'explicit',
 				selectionMode: 'stored',
 				scoring: {
@@ -200,7 +201,7 @@ describe('failed-only job retry planning', () => {
 						candidateCount: 0,
 						fingerprint: 'discovery'
 					},
-					selections: [selection],
+					selections: [selection, background],
 					destinationSlots: [
 						{
 							destination: 'server',
@@ -212,11 +213,9 @@ describe('failed-only job retry planning', () => {
 							parameters: {}
 						},
 						{
-							destination: 'kometa',
-							slot: selection.slot,
-							targetId: kometaDestination.key,
-							kometaDestination,
-							kometaFileFingerprint: '0'.repeat(64),
+							destination: 'server',
+							slot: background.slot,
+							targetId: 'source-42',
 							capability: 'supported',
 							current: emptyCurrent,
 							skipCode: null,
@@ -227,8 +226,8 @@ describe('failed-only job retry planning', () => {
 				}
 			]
 		});
-		const serverOperation = plan.items[0].operations.find(
-			(operation) => operation.destination === 'server'
+		const posterOperation = plan.items[0].operations.find(
+			(operation) => operation.slot.kind === 'poster'
 		)!;
 		const [retry] = buildRetryPayloads(
 			88,
@@ -243,7 +242,7 @@ describe('failed-only job retry planning', () => {
 					...outcome(90, 42, 'failed'),
 					destination: 'server',
 					kind: 'poster',
-					result: { operationId: serverOperation.id }
+					result: { operationId: posterOperation.id }
 				}
 			],
 			'2026-07-11T00:10:00.000Z'
@@ -252,7 +251,7 @@ describe('failed-only job retry planning', () => {
 		if (retry.payload.kind !== 'apply') throw new Error('expected apply retry');
 		expect(retry.payload.plan.defaults.effectiveMethod).toBe('server');
 		expect(retry.payload.plan.summary.operationCount).toBe(1);
-		expect(retry.payload.plan.items[0].operations[0].destination).toBe('server');
+		expect(retry.payload.plan.items[0].operations[0].slot.kind).toBe('poster');
 		expect(canonicalJsonDigest(retry.payload.plan).digest).toBe(retry.payload.digest);
 	});
 });

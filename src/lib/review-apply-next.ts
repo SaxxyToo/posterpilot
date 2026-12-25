@@ -14,11 +14,11 @@ export function canConfirmApplyAndNext(
 	preview: {
 		planId: string | null;
 		digest: string | null;
-		summary: { skipCount: number; destinations: { server: number; kometa: number } };
+		summary: { skipCount: number; destinations: { server: number } };
 	} | null
 ): boolean {
 	if (!preview?.planId || !preview.digest || preview.summary.skipCount > 0) return false;
-	return preview.summary.destinations.server + preview.summary.destinations.kometa > 0;
+	return preview.summary.destinations.server > 0;
 }
 
 export function canRetryApplyNextCompletion(code: string | null): boolean {

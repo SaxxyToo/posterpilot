@@ -31,7 +31,7 @@ describe('Apply and next client decisions', () => {
 		const preview = {
 			planId: 'plan-a',
 			digest: 'digest-a',
-			summary: { skipCount: 0, destinations: { server: 1, kometa: 0 } }
+			summary: { skipCount: 0, destinations: { server: 1 } }
 		};
 		expect(canConfirmApplyAndNext(preview)).toBe(true);
 		expect(
@@ -40,7 +40,7 @@ describe('Apply and next client decisions', () => {
 		expect(
 			canConfirmApplyAndNext({
 				...preview,
-				summary: { skipCount: 0, destinations: { server: 0, kometa: 0 } }
+				summary: { skipCount: 0, destinations: { server: 0 } }
 			})
 		).toBe(false);
 	});
@@ -55,21 +55,20 @@ describe('Apply and next client decisions', () => {
 });
 
 describe('One-click apply decision', () => {
-	const preview = (skipCount: number, server: number, kometa: number) => ({
+	const preview = (skipCount: number, server: number) => ({
 		planId: 'plan-1',
 		digest: 'digest-1',
-		summary: { skipCount, destinations: { server, kometa } }
+		summary: { skipCount, destinations: { server } }
 	});
 
 	it('auto-confirms only a warning-free plan with at least one write', () => {
-		expect(shouldAutoConfirmApply(preview(0, 1, 0))).toBe(true);
-		expect(shouldAutoConfirmApply(preview(0, 0, 1))).toBe(true);
+		expect(shouldAutoConfirmApply(preview(0, 1))).toBe(true);
 	});
 
 	it('keeps the dialog when anything is skipped or nothing would be written', () => {
-		expect(shouldAutoConfirmApply(preview(1, 1, 0))).toBe(false);
-		expect(shouldAutoConfirmApply(preview(0, 0, 0))).toBe(false);
-		expect(shouldAutoConfirmApply({ ...preview(0, 1, 0), digest: null })).toBe(false);
+		expect(shouldAutoConfirmApply(preview(1, 1))).toBe(false);
+		expect(shouldAutoConfirmApply(preview(0, 0))).toBe(false);
+		expect(shouldAutoConfirmApply({ ...preview(0, 1), digest: null })).toBe(false);
 		expect(shouldAutoConfirmApply(null)).toBe(false);
 	});
 });

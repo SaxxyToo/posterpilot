@@ -1,11 +1,11 @@
 /**
  * When coverage is re-derived, and from what.
  *
- * The projection is a cache over three sources it does not own: the immutable
- * revision ledger, the current per-slot server observation, and the Kometa files
- * on disk. This module gathers those, hands them to the pure reconcilers, and
+ * The projection is a cache over two sources it does not own: the immutable
+ * revision ledger and the current per-slot server observation. This module
+ * gathers those, hands them to the pure reconciler, and
  * writes the result through the store. It mutates nothing else — no server
- * artwork, no YAML, no manual match, and above all no `reviewedAt`. Workflow
+ * artwork, no manual match, and above all no `reviewedAt`. Workflow
  * completion is the user's statement about their own queue; destination evidence
  * is ours about the world, and reconciling one must never edit the other.
  *
@@ -13,8 +13,7 @@
  *
  * Refreshing is scoped and replacing, not incremental. `replace()` drops the
  * scope's previous rows in the same transaction that writes the new ones, so a
- * slot that stopped being observed — an undone apply, a Kometa entry a user
- * deleted by hand — disappears instead of lingering as evidence forever.
+ * slot that stopped being observed — an undone apply — disappears instead of lingering as evidence forever.
  *
  * A refresh never fails its trigger. An apply that succeeded and then could not
  * update a cache is still a successful apply, so every call site goes through
@@ -23,45 +22,17 @@
  * stale read repairs.
  */
 
-import { join } from 'node:path';
 import { and, eq, inArray, isNull, type SQL } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import type * as schema from '$lib/server/db/schema';
-import {
-	artworkRevisions,
-	artworkSlotStates,
-	artworkSnapshots,
-	mediaItems
-} from '$lib/server/db/schema';
+import { artworkRevisions, artworkSlotStates, mediaItems } from '$lib/server/db/schema';
 import { db } from '$lib/server/db';
 import { logEvent } from '$lib/server/events';
-import { resolveConfig } from '$lib/server/config';
-import { readConfig } from '$lib/server/kometa/config-io';
-import {
-	isCanonicalKometaNumericId,
-	isKometaLegacyDestinationV1,
-	kometaYamlMappingKey,
-	resolveKometaDestination,
-	LEGACY_FILENAME,
-	type KometaLegacyDestinationV1,
-	type KometaMetadataFilename
-} from '$lib/server/kometa/destination';
 import { observeServerArtworkForCoverage } from './observe-server';
-import { recordedKometaDestination } from '$lib/server/kometa/recorded-destination';
-import { kometaOutputDirectory } from '$lib/server/plans/apply-destinations';
 import { applySlotKey, type ApplySlot } from '$lib/server/plans/apply-plan';
-import { readKometaSlot } from '$lib/server/revisions/kometa-state';
 import type { CoverageDestination } from '$lib/artwork-coverage';
 import { toCoverageOccurrence, type CoverageOccurrence } from './occurrences';
 import { coverageSlot, toCoverageObservations } from './observations';
-import {
-	reconcileKometaCoverage,
-	type KometaCoverageRequest,
-	type KometaEntryEvidence,
-	type KometaFileEvidence,
-	type KometaLegacyFileEvidence,
-	type UnassignedLegacyEntry
-} from './reconcile-kometa';
 import {
 	reconcileServerCoverage,
 	type ServerCoverageRequest,
@@ -95,15 +66,9 @@ export interface CoverageRefreshResult {
 /**
  * Why coverage was re-derived. Locale-neutral and stable: it lands in the event
  * log, where a support bundle has to distinguish "the apply path never ran a
- * refresh" from "it ran and the Kometa directory was unreadable".
+ * refresh" from "it ran and failed".
  */
-export type CoverageRefreshTrigger =
-	| 'sync'
-	| 'apply'
-	| 'undo'
-	| 'kometa_migration'
-	| 'kometa_config'
-	| 'stale_read';
+export type CoverageRefreshTrigger = 'sync' | 'apply' | 'undo' | 'stale_read';
 
 /**
  * How old an item's evidence may be before a read re-observes it.
@@ -124,16 +89,6 @@ type CoverageRefreshStore = Pick<CoverageStore, 'replace' | 'listStale' | 'getIt
 export interface CoverageRefreshDependencies {
 	database: CoverageRefreshDatabase;
 	store: CoverageRefreshStore;
-	/**
-	 * The directory the typed and legacy metadata files live in, or `null` when
-	 * the installation has no resolvable Kometa output. Null suppresses the Kometa
-	 * pass entirely rather than replacing its rows with an empty set — we would be
-	 * deleting evidence because we could not look, which is the same mistake as
-	 * reporting `missing` for an unreadable file.
-	 */
-	loadKometaDirectory: () => Promise<string | null>;
-	/** Reads a metadata file, returning `null` when it does not exist. May throw. */
-	readMetadataFile: (path: string) => string | null;
 	/**
 	 * Re-reads artwork from the media server for these occurrences, refreshing the
 	 * slot-state fingerprints the server pass reconciles from.
@@ -175,26 +130,14 @@ interface OccurrenceRow {
 	imdbId: string | null;
 }
 
-/** One occurrence plus the identifiers only the Kometa pass needs. */
-interface RefreshOccurrence extends CoverageOccurrence {
-	type: 'movie' | 'show';
-	tvdbId: string | null;
-	imdbId: string | null;
-}
-
-function toRefreshOccurrence(row: OccurrenceRow): RefreshOccurrence {
-	return {
-		...toCoverageOccurrence({
-			serverInstanceId: row.itemServerInstanceId,
-			mediaItemId: row.mediaItemId,
-			librarySectionKey: row.sectionKey,
-			mediaType: row.mediaType,
-			tmdbId: row.tmdbId
-		}),
-		type: row.type,
-		tvdbId: row.tvdbId,
-		imdbId: row.imdbId
-	};
+function toRefreshOccurrence(row: OccurrenceRow): CoverageOccurrence {
+	return toCoverageOccurrence({
+		serverInstanceId: row.itemServerInstanceId,
+		mediaItemId: row.mediaItemId,
+		librarySectionKey: row.sectionKey,
+		mediaType: row.mediaType,
+		tmdbId: row.tmdbId
+	});
 }
 
 /**
@@ -262,137 +205,8 @@ function scopeConditions(scope: CoverageRefreshScope): SQL[] {
 	return conditions;
 }
 
-/**
- * The legacy destination an occurrence can prove is its own.
- *
- * Only a destination a released writer explicitly persisted counts, and only if
- * every revision that recorded one agrees. Two disagreeing records mean the
- * pre-split file lost the distinction between them, and guessing is exactly what
- * turns an ambiguous entry into a wrong badge.
- */
-function agreedLegacyDestination(
-	records: readonly (KometaLegacyDestinationV1 | null)[]
-): KometaLegacyDestinationV1 | null {
-	const recorded = records.filter((entry): entry is KometaLegacyDestinationV1 => entry !== null);
-	if (recorded.length === 0) return null;
-	const [first] = recorded;
-	return recorded.every((entry) => entry.key === first.key) ? first : null;
-}
-
-/**
- * The bare numeric key a legacy shared file would use for this title, or `null`.
- *
- * Speculative by nature — it is the key an entry *would* have, not one anything
- * recorded — so it is built from the id directly rather than through
- * `kometaYamlMappingKey`, which exists to render destinations that were actually
- * resolved or retained.
- *
- * Canonical-strict on purpose: the reconciler decides whether an entry under
- * this key is ambiguous by testing the same id with
- * `isCanonicalKometaNumericId`, so drafting under a coerced key the decide side
- * rejects (`'0105'` → 105, `'0x10'` → 16) would read an entry the reconciler
- * then reports as never drafted — `missing` for a title whose entry exists.
- */
-function legacyCandidateKey(tmdbId: string | number | null | undefined): number | null {
-	if (tmdbId === null || tmdbId === undefined) return null;
-	const id = String(tmdbId).trim();
-	return isCanonicalKometaNumericId(id) ? Number(id) : null;
-}
-
-/**
- * Count, per legacy mapping id, the occurrences whose own revisions retain it.
- *
- * "Exactly one claimant" is a server-wide invariant — the shared file predates
- * typed destinations, so two copies of a title in different libraries contest
- * the same YAML line. The accumulation mirrors `refreshKometaScope`'s
- * per-occurrence one (one recorded destination per newly seen slot, then
- * `agreedLegacyDestination` across them) so the server-wide count and the
- * scoped requests cannot classify the same revisions differently.
- */
-function countLegacyClaimants(
-	rows: readonly {
-		mediaItemId: number;
-		kind: string;
-		season: number | null;
-		episode: number | null;
-		provenance: Record<string, unknown> | null;
-		snapshotMetadata: Record<string, unknown> | null;
-	}[]
-): Map<string, number> {
-	const seenSlots = new Map<number, Set<string>>();
-	const records = new Map<number, (KometaLegacyDestinationV1 | null)[]>();
-	for (const row of rows) {
-		const slot = coverageSlot(row);
-		if (!slot) continue;
-		let seen = seenSlots.get(row.mediaItemId);
-		if (!seen) {
-			seen = new Set();
-			seenSlots.set(row.mediaItemId, seen);
-		}
-		const slotKey = applySlotKey(slot);
-		if (seen.has(slotKey)) continue;
-		seen.add(slotKey);
-		const recorded = recordedKometaDestination(row.provenance, row.snapshotMetadata);
-		let bucket = records.get(row.mediaItemId);
-		if (!bucket) {
-			bucket = [];
-			records.set(row.mediaItemId, bucket);
-		}
-		bucket.push(recorded?.version === 1 ? recorded : null);
-	}
-	const counts = new Map<string, number>();
-	for (const bucket of records.values()) {
-		const agreed = agreedLegacyDestination(bucket);
-		if (!agreed || !isKometaLegacyDestinationV1(agreed)) continue;
-		counts.set(agreed.mappingId, (counts.get(agreed.mappingId) ?? 0) + 1);
-	}
-	return counts;
-}
-
-/** Entries are keyed by mapping id, not by occurrence: two copies of one title share a YAML line. */
-class EntryDrafts {
-	private readonly drafts = new Map<string, { mappingKey: string | number; slots: SlotSet }>();
-
-	add(mappingKey: string | number, slots: readonly ApplySlot[]): void {
-		const key = String(mappingKey);
-		let draft = this.drafts.get(key);
-		if (!draft) {
-			draft = { mappingKey, slots: new SlotSet() };
-			this.drafts.set(key, draft);
-		}
-		for (const slot of slots) draft.slots.add(slot);
-	}
-
-	get size(): number {
-		return this.drafts.size;
-	}
-
-	/**
-	 * Read every drafted slot out of one file's text.
-	 *
-	 * A throw here is file-level, not slot-level: `readKometaSlot` validates the
-	 * whole managed metadata tree before resolving a path, so a duplicate logical
-	 * key or a non-scalar slot anywhere makes every read of that file fail the
-	 * same way. Reporting the file unreadable is therefore the honest answer, and
-	 * it produces `unknown` rather than marking a fully exported library uncovered.
-	 */
-	read(raw: string): KometaEntryEvidence[] | null {
-		try {
-			return [...this.drafts.values()].map((draft) => ({
-				mappingKey: draft.mappingKey,
-				slots: draft.slots.values().map((slot) => ({
-					slot,
-					url: readKometaSlot(raw, draft.mappingKey, slot).url
-				}))
-			}));
-		} catch {
-			return null;
-		}
-	}
-}
-
 export function createCoverageRefresher(dependencies: CoverageRefreshDependencies) {
-	const { database, store, loadKometaDirectory, readMetadataFile } = dependencies;
+	const { database, store } = dependencies;
 	const clock = dependencies.clock ?? (() => new Date());
 
 	/**
@@ -455,7 +269,7 @@ export function createCoverageRefresher(dependencies: CoverageRefreshDependencie
 				)
 		]);
 
-		const occurrences = new Map<number, RefreshOccurrence>();
+		const occurrences = new Map<number, CoverageOccurrence>();
 		const slots = new Map<number, SlotSet>();
 		const slotsFor = (row: OccurrenceRow): SlotSet => {
 			if (!occurrences.has(row.mediaItemId)) {
@@ -535,242 +349,10 @@ export function createCoverageRefresher(dependencies: CoverageRefreshDependencie
 		return { destination: 'server', occurrences: requests.length, deleted, written };
 	}
 
-	/**
-	 * Reconcile Kometa coverage for one scope.
-	 *
-	 * Requests come from this server's own Kometa revisions rather than from every
-	 * item: a Kometa export is something *we* wrote for a specific occurrence, and
-	 * an item we never exported has nothing in a metadata file to find. The files
-	 * are then read for exactly those mapping ids.
-	 */
-	async function refreshKometaScope(
-		scope: CoverageRefreshScope
-	): Promise<CoverageRefreshResult | null> {
-		const directory = await loadKometaDirectory();
-		if (!directory) return null;
-
-		const revisionRows = await database
-			.select({
-				...occurrenceColumns,
-				kind: artworkRevisions.kind,
-				season: artworkRevisions.season,
-				episode: artworkRevisions.episode,
-				provenance: artworkRevisions.provenance,
-				snapshotMetadata: artworkSnapshots.metadata
-			})
-			.from(artworkRevisions)
-			.innerJoin(mediaItems, eq(mediaItems.id, artworkRevisions.mediaItemId))
-			.leftJoin(artworkSnapshots, eq(artworkSnapshots.id, artworkRevisions.afterSnapshotId))
-			.where(
-				and(
-					eq(artworkRevisions.serverInstanceId, scope.serverInstanceId),
-					eq(artworkRevisions.destination, 'kometa'),
-					isNull(artworkRevisions.mediaCollectionId),
-					...scopeConditions(scope)
-				)
-			);
-
-		const occurrences = new Map<number, RefreshOccurrence>();
-		const slots = new Map<number, SlotSet>();
-		const legacyRecords = new Map<number, (KometaLegacyDestinationV1 | null)[]>();
-		for (const row of revisionRows) {
-			if (!occurrences.has(row.mediaItemId)) {
-				occurrences.set(row.mediaItemId, toRefreshOccurrence(row));
-				legacyRecords.set(row.mediaItemId, []);
-			}
-			let set = slots.get(row.mediaItemId);
-			if (!set) {
-				set = new SlotSet();
-				slots.set(row.mediaItemId, set);
-			}
-			if (!set.add(row)) continue;
-			const recorded = recordedKometaDestination(row.provenance, row.snapshotMetadata);
-			legacyRecords.get(row.mediaItemId)!.push(recorded?.version === 1 ? recorded : null);
-		}
-
-		const requests: KometaCoverageRequest[] = [];
-		const typedDrafts = new Map<KometaMetadataFilename, EntryDrafts>();
-		const legacyDrafts = new EntryDrafts();
-		for (const [mediaItemId, set] of slots) {
-			const occurrence = occurrences.get(mediaItemId);
-			if (!occurrence || set.size === 0) continue;
-			const resolved = resolveKometaDestination({
-				type: occurrence.type,
-				tmdbId: occurrence.tmdbId,
-				tvdbId: occurrence.tvdbId,
-				imdbId: occurrence.imdbId
-			});
-			const legacyDestination = agreedLegacyDestination(legacyRecords.get(mediaItemId) ?? []);
-			const slotValues = set.values();
-			requests.push({
-				occurrenceKey: occurrence.occurrenceKey,
-				serverInstanceId: occurrence.serverInstanceId,
-				mediaItemId: occurrence.mediaItemId,
-				identityKey: occurrence.identityKey,
-				destination: resolved.ok
-					? { state: 'resolved', destination: resolved.destination }
-					: { state: 'unidentified' },
-				legacyDestination,
-				tmdbId: occurrence.tmdbId,
-				slots: slotValues
-			});
-			if (resolved.ok) {
-				const filename = resolved.destination.filename;
-				let drafts = typedDrafts.get(filename);
-				if (!drafts) {
-					drafts = new EntryDrafts();
-					typedDrafts.set(filename, drafts);
-				}
-				drafts.add(kometaYamlMappingKey(resolved.destination), slotValues);
-			}
-			const candidateKey = legacyCandidateKey(occurrence.tmdbId);
-			if (legacyDestination) {
-				legacyDrafts.add(kometaYamlMappingKey(legacyDestination), slotValues);
-			} else if (candidateKey !== null) {
-				// No revision retained a legacy destination for this occurrence, so this
-				// key cannot be proven ours. Draft it anyway: the shared file predates
-				// typed mapping and is keyed by bare TMDB number, so an entry under this
-				// id may well exist, and the reconciler is what decides — it answers
-				// `ambiguous_identity`, leaving coverage unknown and reporting the entry
-				// without attributing it to a movie or a show. Not reading would report
-				// the file absent instead, which can only be read as "checked, nothing
-				// exported" — a claim this evidence does not support.
-				legacyDrafts.add(candidateKey, slotValues);
-			}
-		}
-
-		// "Exactly one claimant" is a server-wide question, but this pass only
-		// loaded its own scope's revisions. Whenever a scoped occurrence retains a
-		// legacy destination, count claimants across the whole server, or an apply
-		// or stale read of one copy would confidently attribute a key its twin in
-		// another library still contests. Skipped entirely when nothing in scope
-		// retains a legacy id — the normal post-migration state.
-		let legacyClaimantCounts: ReadonlyMap<string, number> | undefined;
-		const scoped = Boolean(scope.librarySectionKey || scope.mediaItemIds);
-		if (scoped && requests.some((request) => request.legacyDestination)) {
-			const claimantRows = await database
-				.select({
-					mediaItemId: mediaItems.id,
-					kind: artworkRevisions.kind,
-					season: artworkRevisions.season,
-					episode: artworkRevisions.episode,
-					provenance: artworkRevisions.provenance,
-					snapshotMetadata: artworkSnapshots.metadata
-				})
-				.from(artworkRevisions)
-				.innerJoin(mediaItems, eq(mediaItems.id, artworkRevisions.mediaItemId))
-				.leftJoin(artworkSnapshots, eq(artworkSnapshots.id, artworkRevisions.afterSnapshotId))
-				.where(
-					and(
-						eq(artworkRevisions.serverInstanceId, scope.serverInstanceId),
-						eq(artworkRevisions.destination, 'kometa'),
-						isNull(artworkRevisions.mediaCollectionId),
-						...scopeConditions({ serverInstanceId: scope.serverInstanceId })
-					)
-				);
-			legacyClaimantCounts = countLegacyClaimants(claimantRows);
-		}
-
-		const observedAt = clock();
-		const files: KometaFileEvidence[] = [];
-		for (const [filename, drafts] of typedDrafts) {
-			files.push(readFile(directory, filename, drafts));
-		}
-		const legacyFile = readLegacyFile(directory, legacyDrafts);
-
-		const { coverage, unassignedLegacyEntries } = reconcileKometaCoverage({
-			requests,
-			files,
-			legacyFile,
-			legacyClaimantCounts,
-			observedAt
-		});
-		await reportUnassignedLegacyEntries(scope.serverInstanceId, unassignedLegacyEntries);
-		const { deleted, written } = await store.replace(
-			{ ...scope, destination: 'kometa' },
-			toCoverageObservations(coverage, observedAt)
-		);
-		return { destination: 'kometa', occurrences: requests.length, deleted, written };
-	}
-
-	function readFile(
-		directory: string,
-		filename: KometaMetadataFilename,
-		drafts: EntryDrafts
-	): KometaFileEvidence {
-		let raw: string | null;
-		try {
-			raw = readMetadataFile(join(directory, filename));
-		} catch {
-			return { filename, state: 'unreadable' };
-		}
-		// A file that does not exist is a reliable observation that nothing is
-		// exported there; a file we failed to read is not.
-		if (raw === null) return { filename, state: 'absent' };
-		const entries = drafts.read(raw);
-		return entries === null
-			? { filename, state: 'unreadable' }
-			: { filename, state: 'parsed', entries };
-	}
-
-	function readLegacyFile(directory: string, drafts: EntryDrafts): KometaLegacyFileEvidence {
-		// Nothing retained a legacy destination, so no entry in the shared file can
-		// be proven to be ours and reading it could only produce guesses.
-		if (drafts.size === 0) return { state: 'absent' };
-		let raw: string | null;
-		try {
-			raw = readMetadataFile(join(directory, LEGACY_FILENAME));
-		} catch {
-			return { state: 'unreadable' };
-		}
-		if (raw === null) return { state: 'absent' };
-		const entries = drafts.read(raw);
-		return entries === null ? { state: 'unreadable' } : { state: 'parsed', entries };
-	}
-
-	/**
-	 * Name the legacy entries that could be ours but cannot be proven to be.
-	 *
-	 * They are deliberately never folded into a title's coverage, so without this
-	 * they would vanish silently — and "the migration screen says nothing and the
-	 * poster is unexplained" is the failure mode the whole legacy branch exists to
-	 * avoid. Mapping keys are numeric ids, never URLs or paths.
-	 */
-	async function reportUnassignedLegacyEntries(
-		serverInstanceId: string,
-		entries: readonly UnassignedLegacyEntry[]
-	): Promise<void> {
-		if (entries.length === 0) return;
-		await logEvent('warn', 'coverage', 'Legacy Kometa entries could not be attributed', {
-			serverInstanceId,
-			code: 'coverage_legacy_entries_unassigned',
-			count: entries.length,
-			entries: entries.slice(0, 20)
-		});
-	}
-
-	async function refreshServerCoverage(
-		scope: CoverageRefreshScope
-	): Promise<CoverageRefreshResult[]> {
+	async function refreshCoverage(scope: CoverageRefreshScope): Promise<CoverageRefreshResult[]> {
 		const results: CoverageRefreshResult[] = [];
 		for (const chunk of scopeChunks(scope)) results.push(await refreshServerScope(chunk));
 		return results;
-	}
-
-	async function refreshKometaCoverage(
-		scope: CoverageRefreshScope
-	): Promise<CoverageRefreshResult[]> {
-		const results: CoverageRefreshResult[] = [];
-		for (const chunk of scopeChunks(scope)) {
-			const result = await refreshKometaScope(chunk);
-			if (result) results.push(result);
-		}
-		return results;
-	}
-
-	/** Rebuild both destinations for a scope. They never imply one another. */
-	async function refreshCoverage(scope: CoverageRefreshScope): Promise<CoverageRefreshResult[]> {
-		return [...(await refreshServerCoverage(scope)), ...(await refreshKometaCoverage(scope))];
 	}
 
 	/**
@@ -904,8 +486,6 @@ export function createCoverageRefresher(dependencies: CoverageRefreshDependencie
 	}
 
 	return {
-		refreshServerCoverage,
-		refreshKometaCoverage,
 		refreshCoverage,
 		refreshStaleCoverage,
 		readItemCoverage,
@@ -916,12 +496,10 @@ export function createCoverageRefresher(dependencies: CoverageRefreshDependencie
 
 export type CoverageRefresher = ReturnType<typeof createCoverageRefresher>;
 
-/** The singleton every job, apply, undo, migration, and read path refreshes through. */
+/** The singleton every job, apply, undo, and read path refreshes through. */
 export const coverageRefresher = createCoverageRefresher({
 	database: db,
 	store: coverageStore,
-	loadKometaDirectory: async () => kometaOutputDirectory(await resolveConfig()) || null,
-	readMetadataFile: readConfig,
 	observeServerArtwork: observeServerArtworkForCoverage
 });
 

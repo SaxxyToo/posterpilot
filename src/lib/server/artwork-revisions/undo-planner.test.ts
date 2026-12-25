@@ -3,12 +3,6 @@ import { drizzle } from 'drizzle-orm/libsql';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as schema from '$lib/server/db/schema';
 import type { MediaServer, ServerArtwork } from '$lib/server/media-server';
-import {
-	LEGACY_FILENAME,
-	legacyKometaDestinationKey,
-	resolveKometaDestination,
-	type KometaLegacyDestinationV1
-} from '$lib/server/kometa/destination';
 import type { ApplyServerRegistry } from '$lib/server/plans/apply-server-registry';
 import { hashCanonicalJson } from '$lib/server/plans/canonical-json';
 import { sha256Bytes } from '$lib/server/revisions/verification';
@@ -16,7 +10,6 @@ import {
 	ArtworkUndoPlannerError,
 	confirmArtworkUndoPlan,
 	createArtworkUndoPlanner,
-	type ArtworkUndoPlannerDependencies,
 	type UndoOperationPlanStore,
 	type UndoStoredOperationPlan
 } from './undo-planner';
@@ -25,22 +18,6 @@ import { UNDO_PLAN_KIND, type UndoPlanPayloadV1, type UndoPlanScope } from './un
 const PLANNED_AT = new Date('2026-07-11T12:00:00.000Z');
 const CREATED_AT = new Date('2026-07-11T11:00:00.000Z');
 const PRESENT_SHA = sha256Bytes(Uint8Array.of(1, 2, 3));
-
-function movieDestination(mappingId: string) {
-	const result = resolveKometaDestination({ type: 'movie', tmdbId: mappingId });
-	if (!result.ok) throw new Error('test Kometa destination must resolve');
-	return result.destination;
-}
-
-function legacyDestination(mappingId: string): KometaLegacyDestinationV1 {
-	return {
-		version: 1,
-		filename: LEGACY_FILENAME,
-		namespace: 'tmdb',
-		mappingId,
-		key: legacyKometaDestinationKey(mappingId)
-	};
-}
 
 let client: Client;
 let database: ReturnType<typeof drizzle<typeof schema>>;
@@ -237,18 +214,7 @@ async function addRevision(input: AddRevisionInput) {
 		input.snapshotValue === undefined && destination === 'kometa' && snapshotState === 'present'
 			? { state: 'present', url: 'https://secret.invalid/prior.jpg?token=never-public' }
 			: input.snapshotValue;
-	const destinationIdentity = (() => {
-		if (destination !== 'kometa') return null;
-		return movieDestination(String(100 + (mediaItemId ?? 1)));
-	})();
-	const snapshotMetadata =
-		input.snapshotMetadata === undefined && destinationIdentity
-			? { kometaDestination: destinationIdentity }
-			: input.snapshotMetadata;
-	const revisionProvenance =
-		input.revisionProvenance === undefined && destinationIdentity
-			? { kometaDestination: destinationIdentity }
-			: input.revisionProvenance;
+	const { snapshotMetadata, revisionProvenance } = input;
 	await execute(
 		`INSERT INTO artwork_snapshots
 		 (id, server_instance_id, media_item_id, media_collection_id, destination, kind, season, episode, state, sha256, storage_path, value, metadata)
@@ -350,23 +316,15 @@ function planner(
 	options: {
 		server?: ReturnType<typeof testServer>;
 		bindingId?: string;
-		readKometa?: ArtworkUndoPlannerDependencies['readKometa'];
 		store?: MemoryPlanStore;
 	} = {}
 ) {
 	const server = options.server ?? testServer();
 	const bound = registryFor(server.server, options.bindingId);
 	const store = options.store ?? new MemoryPlanStore();
-	const readKometa =
-		options.readKometa ??
-		vi.fn(
-			async () =>
-				'metadata:\n  101:\n    url_poster: https://live.invalid/current.jpg?token=secret\n'
-		);
 	const dependencies = {
 		database,
 		serverRegistry: bound.registry,
-		readKometa,
 		planStore: store,
 		clock: () => new Date(PLANNED_AT)
 	};
@@ -375,7 +333,6 @@ function planner(
 		dependencies,
 		server,
 		resolve: bound.resolve,
-		readKometa,
 		store
 	};
 }
@@ -431,8 +388,8 @@ describe('artwork undo planner scopes', () => {
 	it.each([
 		[
 			'revision',
-			{ kind: 'revision', serverInstanceId: 'server-a', revisionId: 'rev-root-kometa' },
-			['rev-root-kometa']
+			{ kind: 'revision', serverInstanceId: 'server-a', revisionId: 'rev-season' },
+			['rev-season']
 		],
 		[
 			'slot',
@@ -442,7 +399,7 @@ describe('artwork undo planner scopes', () => {
 				target: { kind: 'item', mediaItemId: 1 },
 				slot: { kind: 'poster', season: null, episode: null }
 			},
-			['rev-root-server', 'rev-root-kometa']
+			['rev-root-server']
 		],
 		[
 			'season',
@@ -452,7 +409,7 @@ describe('artwork undo planner scopes', () => {
 		[
 			'item',
 			{ kind: 'item', serverInstanceId: 'server-a', mediaItemId: 1 },
-			['rev-root-server', 'rev-season', 'rev-episode', 'rev-root-kometa']
+			['rev-root-server', 'rev-season', 'rev-episode']
 		],
 		[
 			'destination',
@@ -467,7 +424,7 @@ describe('artwork undo planner scopes', () => {
 		[
 			'group',
 			{ kind: 'group', serverInstanceId: 'server-a', revisionGroupId: 'group-main' },
-			['rev-root-server', 'rev-season', 'rev-episode', 'rev-root-kometa', 'rev-other-item']
+			['rev-root-server', 'rev-season', 'rev-episode', 'rev-other-item']
 		]
 	] as Array<[string, UndoPlanScope, string[]]>)(
 		'queries and materializes the exact %s scope',
@@ -480,6 +437,19 @@ describe('artwork undo planner scopes', () => {
 			expect(preview.scope).toEqual(scope);
 		}
 	);
+});
+
+describe('Kometa exports recorded by earlier versions', () => {
+	it('are never offered for undo', async () => {
+		await seedScopedRevisions();
+		const { createPreview, server } = planner();
+		await expect(
+			createPreview({
+				scope: { kind: 'revision', serverInstanceId: 'server-a', revisionId: 'rev-root-kometa' }
+			})
+		).rejects.toMatchObject({ code: 'undo_scope_not_found' });
+		expect(server.server.readArtwork).not.toHaveBeenCalled();
+	});
 });
 
 describe('live destination materialization', () => {
@@ -553,138 +523,6 @@ describe('live destination materialization', () => {
 		expect(
 			payload.operations.every((operation) => operation.current.fingerprint?.length === 64)
 		).toBe(true);
-	});
-
-	it('reads and fingerprints the exact Kometa slot without exposing its raw URL', async () => {
-		await addItem(1);
-		await addRevision({ id: 'rev-kometa', destination: 'kometa' });
-		const readKometa = vi.fn(
-			async () =>
-				'metadata:\n  101:\n    url_poster: https://host.invalid/current.jpg?token=ultra-secret\n'
-		);
-		const runtime = planner({ readKometa });
-		const preview = await runtime.createPreview({
-			scope: { kind: 'revision', serverInstanceId: 'server-a', revisionId: 'rev-kometa' }
-		});
-
-		expect(readKometa).toHaveBeenCalledWith('server-a', movieDestination('101'));
-		expect(preview.operations[0]).toMatchObject({
-			destination: 'kometa',
-			kometaDestination: movieDestination('101'),
-			current: { state: 'present' },
-			snapshot: { state: 'present', restorable: true }
-		});
-		const payload = runtime.store.plans[0].payload as UndoPlanPayloadV1;
-		expect(payload.operations[0]).toMatchObject({
-			targetId: movieDestination('101').key,
-			current: { state: 'present', fingerprint: expect.stringMatching(/^[a-f0-9]{64}$/) },
-			snapshot: { state: 'present', fingerprint: expect.stringMatching(/^[a-f0-9]{64}$/) }
-		});
-		expect(JSON.stringify(preview)).not.toMatch(/https?:|token|ultra-secret/i);
-		expect(JSON.stringify(payload)).not.toMatch(/https?:|token|ultra-secret/i);
-	});
-
-	it('uses the recorded typed destination after the media item TMDB id changes', async () => {
-		await addItem(1, 'server-a', { tmdbId: '101' });
-		const recorded = movieDestination('101');
-		await addRevision({
-			id: 'rev-recorded-destination',
-			destination: 'kometa',
-			snapshotMetadata: { kometaDestination: recorded },
-			revisionProvenance: { kometaDestination: recorded }
-		});
-		await execute("UPDATE media_items SET tmdb_id = '999' WHERE id = 1");
-		const readKometa = vi.fn(
-			async () => 'metadata:\n  101:\n    url_poster: https://host.invalid/current-recorded.jpg\n'
-		);
-		const runtime = planner({ readKometa });
-
-		const preview = await runtime.createPreview({
-			scope: {
-				kind: 'revision',
-				serverInstanceId: 'server-a',
-				revisionId: 'rev-recorded-destination'
-			}
-		});
-
-		expect(readKometa).toHaveBeenCalledWith('server-a', recorded);
-		expect(preview.operations[0]).toMatchObject({
-			kometaDestination: recorded,
-			current: { state: 'present' },
-			snapshot: { state: 'present', restorable: true }
-		});
-		const payload = runtime.store.plans[0].payload as UndoPlanPayloadV1;
-		expect(payload.operations[0].targetId).toBe(recorded.key);
-		expect(payload.operations[0].targetId).not.toBe(movieDestination('999').key);
-	});
-
-	it('marks an unproven legacy Kometa revision unavailable without reading a guessed file', async () => {
-		await addItem(1);
-		await addRevision({
-			id: 'rev-legacy-unproven',
-			destination: 'kometa',
-			snapshotMetadata: null,
-			revisionProvenance: null
-		});
-		const readKometa = vi.fn();
-		const runtime = planner({ readKometa });
-
-		const preview = await runtime.createPreview({
-			scope: {
-				kind: 'revision',
-				serverInstanceId: 'server-a',
-				revisionId: 'rev-legacy-unproven'
-			}
-		});
-
-		expect(readKometa).not.toHaveBeenCalled();
-		expect(preview.operations[0]).toMatchObject({
-			destination: 'kometa',
-			current: { state: 'unavailable' },
-			snapshot: { state: 'unavailable', restorable: false }
-		});
-		expect(preview.operations[0]).not.toHaveProperty('kometaDestination');
-		const payload = runtime.store.plans[0].payload as UndoPlanPayloadV1;
-		expect(payload.operations[0]).toMatchObject({
-			targetId: 'kometa:unsafe:rev-legacy-unproven',
-			current: { state: 'unavailable' },
-			snapshot: { state: 'unavailable', restorable: false }
-		});
-	});
-
-	it('recovers the exact released legacy destination from historical snapshot metadata', async () => {
-		await addItem(1);
-		const recorded = legacyDestination('101');
-		await addRevision({
-			id: 'rev-legacy-proven',
-			destination: 'kometa',
-			// This is the shape shipped before split destinations: the hard-coded
-			// filename lived in code and only the exact TMDB id was retained.
-			snapshotMetadata: { tmdbId: recorded.mappingId },
-			revisionProvenance: null
-		});
-		const readKometa = vi.fn(
-			async () => 'metadata:\n  101:\n    url_poster: https://host.invalid/legacy-current.jpg\n'
-		);
-		const runtime = planner({ readKometa });
-
-		const preview = await runtime.createPreview({
-			scope: {
-				kind: 'revision',
-				serverInstanceId: 'server-a',
-				revisionId: 'rev-legacy-proven'
-			}
-		});
-
-		expect(readKometa).toHaveBeenCalledWith('server-a', recorded);
-		expect(preview.operations[0]).toMatchObject({
-			kometaDestination: recorded,
-			current: { state: 'present' },
-			snapshot: { state: 'present', restorable: true }
-		});
-		const payload = runtime.store.plans[0].payload as UndoPlanPayloadV1;
-		expect(payload.operations[0].targetId).toBe(recorded.key);
-		expect(payload.operations[0].targetId).toContain(LEGACY_FILENAME);
 	});
 
 	it('classifies genuine absence and unavailable reads/snapshots independently', async () => {
@@ -938,37 +776,6 @@ describe('artwork undo confirmation freshness', () => {
 		).rejects.toMatchObject({ code: 'plan_stale', recordId: 'rev-live-change' });
 		expect(runtime.store.consumeCalls).toBe(0);
 		expect(runtime.store.plans[0].consumedAt).toBeNull();
-	});
-
-	it('re-reads the exact Kometa slot and rejects an external YAML change', async () => {
-		await addItem(1);
-		await addRevision({ id: 'rev-kometa-change', destination: 'kometa' });
-		let url = 'https://host.invalid/first.jpg?token=private-one';
-		const runtime = planner({
-			readKometa: vi.fn(async () => `metadata:\n  101:\n    url_poster: ${url}\n`)
-		});
-		const preview = await runtime.createPreview({
-			scope: {
-				kind: 'revision',
-				serverInstanceId: 'server-a',
-				revisionId: 'rev-kometa-change'
-			}
-		});
-		url = 'https://host.invalid/second.jpg?token=private-two';
-
-		await expect(
-			confirmArtworkUndoPlan(
-				{
-					planId: preview.planId,
-					digest: preview.digest,
-					serverInstanceId: 'server-a'
-				},
-				runtime.dependencies
-			)
-		).rejects.toMatchObject({ code: 'plan_stale', recordId: 'rev-kometa-change' });
-		expect(runtime.readKometa).toHaveBeenCalledTimes(2);
-		expect(runtime.store.consumeCalls).toBe(0);
-		expect(JSON.stringify(runtime.store.plans[0].payload)).not.toMatch(/private-one|private-two/);
 	});
 
 	it('rejects a child id remapped for the same season number', async () => {

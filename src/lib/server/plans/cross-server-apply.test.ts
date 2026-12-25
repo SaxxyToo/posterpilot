@@ -287,10 +287,7 @@ function crossFixture(destinationIds = ['server-b', 'server-c']) {
 				selections.map((selection) => ({
 					destination,
 					slot: selection.slot,
-					targetId:
-						destination === 'server'
-							? target.item.identity.sourceId
-							: `kometa:${target.item.identity.tmdbId}`,
+					targetId: target.item.identity.sourceId,
 					capability: 'supported' as const,
 					current: {
 						url: target.item.currentSlots[0]?.url ?? null,
@@ -443,8 +440,7 @@ describe('cross-server preview, confirmation, and execution', () => {
 						if (serverInstanceId === 'server-c') throw new Error('server unavailable');
 						return { serverInstanceId, server, fingerprint: 'binding-b' };
 					})
-				},
-				writeKometa: vi.fn()
+				}
 			}
 		);
 
@@ -495,8 +491,7 @@ describe('cross-server preview, confirmation, and execution', () => {
 						server,
 						fingerprint: 'binding-b'
 					}))
-				},
-				writeKometa: vi.fn()
+				}
 			}
 		);
 

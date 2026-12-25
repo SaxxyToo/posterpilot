@@ -109,7 +109,6 @@ function runtime(): NativeArtworkRuntime {
 	const plannerDependencies = {
 		database: db,
 		serverRegistry,
-		readKometa: async () => undefined,
 		planStore: operationPlanStore
 	};
 	const undo = createNativeCollectionUndo({
@@ -117,11 +116,7 @@ function runtime(): NativeArtworkRuntime {
 		executor: createArtworkUndoExecutor({
 			serverRegistry,
 			snapshots,
-			ledger,
-			readKometa: async () => undefined,
-			mutateKometa: async () => {
-				throw new Error('native_collection_kometa_unsupported');
-			}
+			ledger
 		}),
 		planStore: operationPlanStore,
 		async assertCollection(serverInstanceId, mediaCollectionId) {

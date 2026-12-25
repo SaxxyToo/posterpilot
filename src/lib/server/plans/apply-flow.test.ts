@@ -1,15 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createClient } from '@libsql/client';
-import { drizzle } from 'drizzle-orm/libsql';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 
 // The flow uses a purpose-built lifecycle store; keep this pure test `$env`-free.
 vi.mock('$lib/server/db', () => ({ db: {} }));
 import { DEFAULT_SCORE_WEIGHTS } from '$lib/server/posters/score';
-import * as schema from '$lib/server/db/schema';
-import { createKometaMigrationControlLock } from '$lib/server/kometa/migration-control-lock';
 import { selectAutomaticArtwork } from '$lib/server/posters/automatic-selection';
 import {
 	RemoteArtworkDownloadError,
@@ -43,60 +36,8 @@ import {
 	type OperationPlan,
 	type OperationPlanExpectations
 } from './operation-plan-store';
-import { resolveKometaDestination } from '$lib/server/kometa/destination';
 
 const NOW = new Date('2026-07-10T12:00:00.000Z');
-
-function deferred() {
-	let resolve!: () => void;
-	const promise = new Promise<void>((done) => {
-		resolve = done;
-	});
-	return { promise, resolve };
-}
-
-async function independentKometaControlLocks() {
-	const directory = mkdtempSync(join(tmpdir(), 'posterpilot-apply-control-lock-'));
-	const url = `file:${join(directory, 'shared.db')}`;
-	const applyClient = createClient({ url });
-	const journalClient = createClient({ url });
-	await applyClient.execute(
-		`CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)`
-	);
-	const applyDatabase = drizzle(applyClient, { schema });
-	const journalDatabase = drizzle(journalClient, { schema });
-	return {
-		apply: createKometaMigrationControlLock(applyDatabase, {
-			leaseMs: 2_000,
-			pollIntervalMs: 5,
-			owner: () => 'apply-process'
-		}),
-		journal: createKometaMigrationControlLock(journalDatabase, {
-			leaseMs: 2_000,
-			pollIntervalMs: 5,
-			owner: () => 'journal-process'
-		}),
-		close() {
-			applyClient.close();
-			journalClient.close();
-			rmSync(directory, { recursive: true, force: true });
-		}
-	};
-}
-
-function asApplyCommitFence(
-	lock: Awaited<ReturnType<typeof independentKometaControlLocks>>['apply']
-): NonNullable<ApplyPlanExecutorDependencies['withKometaCommit']> {
-	return (operations, commit) =>
-		lock(async (assertControlLockOwned) => {
-			expect(
-				new Set(operations.map((operation) => operation.kometaDestination?.filename)).size
-			).toBe(1);
-			return commit(async () => {
-				await assertControlLockOwned();
-			});
-		});
-}
 
 function data(mediaItemId: number): ApplyPlannerItemData {
 	const identity = {
@@ -219,7 +160,6 @@ function testStore() {
 
 function setup() {
 	const items = [data(1), data(2)];
-	const kometaFileFingerprints = { movie: 'movie-file-v1', show: 'show-file-v1' };
 	const byRef = new Map(items.map((item) => [`server-a:${item.item.identity.mediaItemId}`, item]));
 	const store = testStore();
 	const loadItemData = async (ref: ApplyItemRef) =>
@@ -234,46 +174,19 @@ function setup() {
 				const current = target.item.currentSlots.find(
 					(state) => applySlotKey(state.slot) === applySlotKey(selection.slot)
 				);
-				const kometa =
-					destination === 'kometa'
-						? resolveKometaDestination({
-								type: target.item.identity.type,
-								tmdbId: target.item.identity.tmdbId,
-								tvdbId: target.item.identity.tvdbId,
-								imdbId: target.item.identity.imdbId
-							})
-						: null;
 				return {
 					destination,
-					...(kometa?.ok
-						? {
-								kometaDestination: kometa.destination,
-								kometaFileFingerprint: hashCanonicalJson({
-									exists: true,
-									content: kometaFileFingerprints[target.item.identity.type]
-								})
-							}
-						: {}),
 					slot: selection.slot,
-					targetId:
-						destination === 'server'
-							? `${destination}-${target.item.identity.mediaItemId}-${applySlotKey(selection.slot)}`
-							: kometa?.ok
-								? kometa.destination.key
-								: null,
+					targetId: `${destination}-${target.item.identity.mediaItemId}-${applySlotKey(selection.slot)}`,
 					capability: 'supported' as const,
 					current: {
 						url: current?.url ?? null,
 						fingerprint: current?.fingerprint ?? null,
 						artworkVersion: current?.artworkVersion ?? null,
 						observedAt: current?.observedAt ?? null,
-						destinationFingerprint:
-							destination === 'kometa'
-								? `kometa-state-${target.item.identity.mediaItemId}-${kometaFileFingerprints[target.item.identity.type]}`
-								: `server-state-${target.item.identity.mediaItemId}`
+						destinationFingerprint: `server-state-${target.item.identity.mediaItemId}`
 					},
-					skipCode:
-						destination === 'kometa' && !kometa?.ok ? ('missing_kometa_identifier' as const) : null,
+					skipCode: null,
 					parameters: {}
 				};
 			})
@@ -281,7 +194,7 @@ function setup() {
 	const planner = createApplyPlanner({
 		loadItemData,
 		loadDefaults: async () => ({
-			defaultMethod: 'both',
+			defaultMethod: 'plex',
 			providerPriority: ['mediux'],
 			scoreWeights: DEFAULT_SCORE_WEIGHTS
 		}),
@@ -312,8 +225,7 @@ function setup() {
 		planner,
 		store,
 		loadItemData,
-		resolveDestinationSlots,
-		kometaFileFingerprints
+		resolveDestinationSlots
 	};
 }
 
@@ -350,24 +262,6 @@ function asLegacyRevisionlessPlan(payload: ApplyPlanPayloadV1): ApplyPlanPayload
 	return legacy;
 }
 
-function rehashApplyPlanSources(payload: ApplyPlanPayloadV1): void {
-	for (const item of payload.items) {
-		item.sourceFingerprint = hashCanonicalJson({
-			target: item.target,
-			selectionFrom: item.selectionFrom,
-			selectionFingerprint: item.selectionFingerprint,
-			currentStateFingerprint: item.currentStateFingerprint,
-			operations: item.operations.map((operation) => operation.id),
-			skips: item.skips
-		});
-	}
-	payload.sourceFingerprint = hashCanonicalJson({
-		context: payload.context,
-		defaults: payload.defaults,
-		items: payload.items.map((item) => item.sourceFingerprint)
-	});
-}
-
 describe('frozen apply flow', () => {
 	it('accepts a revisionless v1 payload only while the migrated selection revision is zero', async () => {
 		const fixture = setup();
@@ -397,109 +291,21 @@ describe('frozen apply flow', () => {
 		).rejects.toMatchObject({ code: 'plan_stale' });
 	});
 
-	it('rejects a durable v1 Kometa mutation without a typed destination', async () => {
+	it('rejects a frozen Kometa operation from an earlier version', async () => {
 		const fixture = setup();
 		const preview = await fixture.planner({
 			context: { source: 'single' },
 			targets: [{ serverInstanceId: 'server-a', mediaItemId: 1 }],
 			selectionMode: 'auto',
-			method: 'kometa'
+			method: 'server'
 		});
-		const unsafeLegacy = structuredClone(preview.payload);
-		for (const item of unsafeLegacy.items) {
-			for (const snapshot of item.destinationSlots) {
-				Reflect.deleteProperty(snapshot, 'kometaDestination');
-				Reflect.deleteProperty(snapshot, 'kometaFileFingerprint');
-			}
-			for (const operation of item.operations) {
-				Reflect.deleteProperty(operation, 'kometaDestination');
-				Reflect.deleteProperty(operation, 'kometaFileFingerprint');
-			}
-		}
+		const legacy = structuredClone(preview.payload);
+		Object.assign(legacy.items[0].destinationSlots[0], { destination: 'kometa' });
+		Object.assign(legacy.items[0].operations[0], { destination: 'kometa' });
 
-		expect(() => assertApplyPlanPayload(unsafeLegacy)).toThrowError(
+		expect(() => assertApplyPlanPayload(legacy)).toThrowError(
 			expect.objectContaining({ code: 'invalid_plan' })
 		);
-	});
-
-	it('keeps a durable v1 untyped Kometa snapshot readable when it cannot mutate', async () => {
-		const fixture = setup();
-		const preview = await fixture.planner({
-			context: { source: 'single' },
-			targets: [{ serverInstanceId: 'server-a', mediaItemId: 1 }],
-			selectionMode: 'auto',
-			method: 'both'
-		});
-		const durableV1 = structuredClone(preview.payload);
-		for (const item of durableV1.items) {
-			item.operations = item.operations.filter((operation) => operation.destination === 'server');
-			for (const snapshot of item.destinationSlots) {
-				if (snapshot.destination !== 'kometa') continue;
-				Reflect.deleteProperty(snapshot, 'kometaDestination');
-				Reflect.deleteProperty(snapshot, 'kometaFileFingerprint');
-				snapshot.targetId = '1';
-				snapshot.capability = 'unsupported';
-				snapshot.skipCode = 'unsupported_slot';
-				item.skips.push({
-					destination: 'kometa',
-					slot: snapshot.slot,
-					code: 'unsupported_slot',
-					parameters: {}
-				});
-			}
-			item.currentStateFingerprint = hashCanonicalJson({
-				targetUpdatedAt: item.target.updatedAt,
-				destinationSlots: item.destinationSlots.map((snapshot) => ({
-					destination: snapshot.destination,
-					slot: snapshot.slot,
-					targetId: snapshot.targetId,
-					capability: snapshot.capability,
-					current: snapshot.current,
-					skipCode: snapshot.skipCode
-				}))
-			});
-		}
-		durableV1.summary = {
-			itemCount: durableV1.items.length,
-			actionableItemCount: durableV1.items.filter((item) => item.operations.length > 0).length,
-			operationCount: durableV1.items.flatMap((item) => item.operations).length,
-			skipCount: durableV1.items.flatMap((item) => item.skips).length,
-			destinations: {
-				server: durableV1.items
-					.flatMap((item) => item.operations)
-					.filter((operation) => operation.destination === 'server').length,
-				kometa: 0
-			}
-		};
-		rehashApplyPlanSources(durableV1);
-
-		expect(() => assertApplyPlanPayload(durableV1)).not.toThrow();
-	});
-
-	it('stales only when the exact typed Kometa file fingerprint changes', async () => {
-		const fixture = setup();
-		const preview = await fixture.planner({
-			context: { source: 'single' },
-			targets: [{ serverInstanceId: 'server-a', mediaItemId: 1 }],
-			selectionMode: 'auto',
-			method: 'kometa'
-		});
-
-		fixture.kometaFileFingerprints.show = 'show-file-v2';
-		await expect(
-			assertApplyPlanFresh(preview.payload, {
-				loadItemData: fixture.loadItemData,
-				resolveDestinationSlots: fixture.resolveDestinationSlots
-			})
-		).resolves.toBeUndefined();
-
-		fixture.kometaFileFingerprints.movie = 'movie-file-v2';
-		await expect(
-			assertApplyPlanFresh(preview.payload, {
-				loadItemData: fixture.loadItemData,
-				resolveDestinationSlots: fixture.resolveDestinationSlots
-			})
-		).rejects.toMatchObject({ code: 'plan_stale' });
 	});
 
 	it('executes exactly the per-item/per-slot operations returned by preview', async () => {
@@ -515,15 +321,15 @@ describe('frozen apply flow', () => {
 				{ serverInstanceId: 'server-a', mediaItemId: 2 }
 			],
 			selectionMode: 'auto',
-			method: 'both'
+			method: 'server'
 		});
 		const response = exactApplyPreviewResponse(preview);
 		expect(response.planId).toBe('plan-1');
 		expect(JSON.stringify(response)).not.toContain('server-secret');
 		expect(response.summary).toMatchObject({
 			itemCount: 2,
-			operationCount: 8,
-			destinations: { server: 4, kometa: 4 }
+			operationCount: 4,
+			destinations: { server: 4 }
 		});
 
 		let queued: FrozenApplyJobPayload | null = null;
@@ -543,7 +349,6 @@ describe('frozen apply flow', () => {
 
 		const applyPosterUrl = vi.fn(async () => undefined);
 		const applyBackgroundUrl = vi.fn(async () => undefined);
-		const writeKometa = vi.fn<ApplyPlanExecutorDependencies['writeKometa']>(async () => undefined);
 		const result = await executeFrozenApplyPlan(queued!.planId, queued!.digest, queued!.plan, {
 			serverRegistry: {
 				resolve: async () => ({
@@ -574,8 +379,7 @@ describe('frozen apply flow', () => {
 						lockField: vi.fn()
 					}
 				})
-			},
-			writeKometa
+			}
 		});
 
 		const planned = response.items.flatMap((item) => item.operations);
@@ -584,8 +388,6 @@ describe('frozen apply flow', () => {
 				.filter((operation) => operation.target.mediaItemId === 1)
 				.map((operation) => operation.selection.url)
 		).toEqual([
-			'https://image.tmdb.org/t/p/original/flow-background.jpg',
-			'https://image.tmdb.org/t/p/original/flow-poster.jpg',
 			'https://image.tmdb.org/t/p/original/flow-background.jpg',
 			'https://image.tmdb.org/t/p/original/flow-poster.jpg'
 		]);
@@ -605,178 +407,7 @@ describe('frozen apply flow', () => {
 				)
 				.map((operation) => [operation.targetId, operation.selection.url])
 		);
-		expect(writeKometa).toHaveBeenCalledTimes(1);
-		expect(writeKometa.mock.calls[0]?.[0]).toHaveLength(2);
-		expect(writeKometa.mock.calls[0]?.[1]).toHaveLength(4);
-		expect(writeKometa.mock.calls[0]?.[0][0]).toMatchObject({
-			destination: {
-				mediaKind: 'movie',
-				namespace: 'tmdb',
-				filename: 'posterpilot-movies.yml'
-			},
-			posterUrl: 'https://image.tmdb.org/t/p/original/flow-poster.jpg',
-			backgroundUrl: 'https://image.tmdb.org/t/p/original/flow-background.jpg'
-		});
-		expect(result.summary).toMatchObject({ operationCount: 8, succeeded: 8, failed: 0 });
-	});
-
-	it.each(['pending config checkpoint', 'corrupt config checkpoint', 'invalid Kometa guard'])(
-		'blocks a mixed plan before every server effect when preflight reports %s',
-		async (failure) => {
-			const fixture = setup();
-			const preview = await fixture.planner({
-				context: { source: 'single' },
-				targets: [{ serverInstanceId: 'server-a', mediaItemId: 1 }],
-				selectionMode: 'auto',
-				method: 'both'
-			});
-			const resolveServer = vi.fn();
-			const prepareOperation = vi.fn();
-			const executeServerOperation = vi.fn();
-			const writeKometa = vi.fn();
-			const recordOutcome = vi.fn();
-			const progress = vi.fn();
-			const preflightKometa = vi.fn<NonNullable<ApplyPlanExecutorDependencies['preflightKometa']>>(
-				async (_operations) => {
-					throw new Error(failure);
-				}
-			);
-
-			await expect(
-				executeFrozenApplyPlan(
-					preview.plan!.id,
-					preview.plan!.digest,
-					preview.payload,
-					{
-						serverRegistry: { resolve: resolveServer },
-						preflightKometa,
-						prepareOperation,
-						executeServerOperation,
-						writeKometa,
-						recordOutcome
-					},
-					{ progress }
-				)
-			).rejects.toThrow(failure);
-			expect(preflightKometa).toHaveBeenCalledOnce();
-			expect(preflightKometa.mock.calls[0]?.[0]).toHaveLength(2);
-			expect(resolveServer).not.toHaveBeenCalled();
-			expect(prepareOperation).not.toHaveBeenCalled();
-			expect(executeServerOperation).not.toHaveBeenCalled();
-			expect(writeKometa).not.toHaveBeenCalled();
-			expect(recordOutcome).not.toHaveBeenCalled();
-			expect(progress).not.toHaveBeenCalled();
-		}
-	);
-
-	it('turns a post-preflight fence race into failed Kometa outcomes after server success', async () => {
-		const fixture = setup();
-		const preview = await fixture.planner({
-			context: { source: 'single' },
-			targets: [{ serverInstanceId: 'server-a', mediaItemId: 1 }],
-			selectionMode: 'auto',
-			method: 'both'
-		});
-		const executeServerOperation = vi.fn(async () => undefined);
-		const writeKometa = vi.fn();
-		const recordOutcome = vi.fn(async (_operation, result) => result);
-
-		const result = await executeFrozenApplyPlan(
-			preview.plan!.id,
-			preview.plan!.digest,
-			preview.payload,
-			{
-				serverRegistry: {
-					resolve: async () => ({
-						serverInstanceId: 'server-a',
-						fingerprint: 'server-fingerprint',
-						server: { type: 'plex' } as never
-					})
-				},
-				preflightKometa: vi.fn(async () => undefined),
-				withKometaCommit: vi.fn(async () => {
-					throw new Error('concurrent Kometa guard change');
-				}),
-				writeKometa,
-				prepareOperation: vi.fn(async () => undefined),
-				executeServerOperation,
-				recordOutcome
-			}
-		);
-
-		expect(executeServerOperation).toHaveBeenCalledTimes(2);
-		expect(writeKometa).not.toHaveBeenCalled();
-		expect(result.summary).toMatchObject({ succeeded: 2, failed: 2 });
-		expect(
-			result.items[0].operations.filter((operation) => operation.destination === 'kometa')
-		).toEqual(
-			expect.arrayContaining([
-				expect.objectContaining({ status: 'failed', error: 'concurrent Kometa guard change' })
-			])
-		);
-		expect(recordOutcome).toHaveBeenCalledTimes(4);
-	});
-
-	it('keeps direct-server operations actionable when a show has no Kometa identifier', async () => {
-		const fixture = setup();
-		fixture.items[0].item.identity.type = 'show';
-		fixture.items[0].item.identity.mediaType = 'tv';
-		fixture.items[0].item.identity.tvdbId = null;
-		fixture.items[0].item.identity.imdbId = null;
-		for (const candidate of fixture.items[0].candidates) candidate.resolvedMediaType = 'tv';
-		const preview = await fixture.planner({
-			context: { source: 'single' },
-			targets: [{ serverInstanceId: 'server-a', mediaItemId: 1 }],
-			selectionMode: 'auto',
-			method: 'both'
-		});
-		const applyPosterUrl = vi.fn(async () => undefined);
-		const applyBackgroundUrl = vi.fn(async () => undefined);
-		const writeKometa = vi.fn();
-
-		expect(preview.payload.items[0].operations.map((operation) => operation.destination)).toEqual([
-			'server',
-			'server'
-		]);
-		expect(preview.payload.items[0].skips).toEqual(
-			expect.arrayContaining([
-				expect.objectContaining({
-					destination: 'kometa',
-					code: 'missing_kometa_identifier'
-				})
-			])
-		);
-		const durableV1Skip = structuredClone(preview.payload);
-		for (const item of durableV1Skip.items) {
-			for (const skip of item.skips) {
-				if (skip.code === 'missing_kometa_identifier') skip.code = 'missing_tmdb_id';
-			}
-		}
-		rehashApplyPlanSources(durableV1Skip);
-		expect(() => assertApplyPlanPayload(durableV1Skip)).not.toThrow();
-
-		const result = await executeFrozenApplyPlan(
-			preview.plan!.id,
-			preview.plan!.digest,
-			preview.payload,
-			{
-				serverRegistry: {
-					resolve: async () => ({
-						serverInstanceId: 'server-a',
-						fingerprint: 'server-fingerprint',
-						server: {
-							type: 'plex',
-							applyPosterUrl,
-							applyBackgroundUrl
-						} as never
-					})
-				},
-				writeKometa
-			}
-		);
-
-		expect(writeKometa).not.toHaveBeenCalled();
-		expect(result.summary).toMatchObject({ operationCount: 2, succeeded: 2, failed: 0 });
+		expect(result.summary).toMatchObject({ operationCount: 4, succeeded: 4, failed: 0 });
 	});
 
 	it('delegates coordinated server mutations without invoking the URL fallback', async () => {
@@ -791,9 +422,6 @@ describe('frozen apply flow', () => {
 		const applyBackgroundUrl = vi.fn(async () => undefined);
 		const prepareOperation = vi.fn(async () => undefined);
 		const executeServerOperation = vi.fn(async () => undefined);
-		const preflightKometa = vi.fn(async () => {
-			throw new Error('Plex-only plans must not enter the Kometa fence');
-		});
 
 		const result = await executeFrozenApplyPlan(
 			preview.plan!.id,
@@ -813,8 +441,6 @@ describe('frozen apply flow', () => {
 						} as never
 					})
 				},
-				preflightKometa,
-				writeKometa: vi.fn(),
 				prepareOperation,
 				executeServerOperation
 			}
@@ -824,7 +450,6 @@ describe('frozen apply flow', () => {
 		expect(executeServerOperation).toHaveBeenCalledTimes(2);
 		expect(applyPosterUrl).not.toHaveBeenCalled();
 		expect(applyBackgroundUrl).not.toHaveBeenCalled();
-		expect(preflightKometa).not.toHaveBeenCalled();
 		expect(result.summary).toMatchObject({ operationCount: 2, succeeded: 2, failed: 0 });
 	});
 
@@ -834,12 +459,12 @@ describe('frozen apply flow', () => {
 			context: { source: 'single' },
 			targets: [{ serverInstanceId: 'server-a', mediaItemId: 1 }],
 			selectionMode: 'auto',
-			method: 'both'
+			method: 'server'
 		});
 		const isCancelled = vi.fn(() => false);
 		const prepareOperation = vi.fn<NonNullable<ApplyPlanExecutorDependencies['prepareOperation']>>(
 			async (operation, context) => {
-				if (operation.destination === 'server') expect(context.isCancelled).toBe(isCancelled);
+				expect(context.isCancelled).toBe(isCancelled);
 			}
 		);
 		const executeServerOperation = vi.fn<
@@ -849,13 +474,8 @@ describe('frozen apply flow', () => {
 		});
 		const recordOutcome = vi.fn<NonNullable<ApplyPlanExecutorDependencies['recordOutcome']>>(
 			async (operation, result, context) => {
-				if (operation.destination === 'server') expect(context.isCancelled).toBe(isCancelled);
+				expect(context.isCancelled).toBe(isCancelled);
 				return result;
-			}
-		);
-		const writeKometa = vi.fn<ApplyPlanExecutorDependencies['writeKometa']>(
-			async (_items, _operations, cancellationGuard) => {
-				expect(cancellationGuard).toBe(isCancelled);
 			}
 		);
 
@@ -871,7 +491,6 @@ describe('frozen apply flow', () => {
 						server: { type: 'plex' } as never
 					})
 				},
-				writeKometa,
 				prepareOperation,
 				executeServerOperation,
 				recordOutcome
@@ -880,7 +499,6 @@ describe('frozen apply flow', () => {
 		);
 
 		expect(executeServerOperation).toHaveBeenCalledTimes(2);
-		expect(writeKometa).toHaveBeenCalledOnce();
 	});
 
 	it('reports server-only progress as each item completes', async () => {
@@ -913,7 +531,6 @@ describe('frozen apply flow', () => {
 						server: { type: 'plex' } as never
 					})
 				},
-				writeKometa: vi.fn(),
 				prepareOperation: vi.fn(async () => undefined),
 				executeServerOperation: vi.fn(async () => {
 					executedOperations++;
@@ -944,7 +561,7 @@ describe('frozen apply flow', () => {
 			context: { source: 'single' },
 			targets: [{ serverInstanceId: 'server-a', mediaItemId: 1 }],
 			selectionMode: 'auto',
-			method: 'both'
+			method: 'server'
 		});
 		const progress = vi.fn(async () => undefined);
 
@@ -953,8 +570,7 @@ describe('frozen apply flow', () => {
 			canonicalJsonDigest(preview.payload).digest,
 			preview.payload,
 			{
-				serverRegistry: { resolve: vi.fn() },
-				writeKometa: vi.fn()
+				serverRegistry: { resolve: vi.fn() }
 			},
 			{ progress }
 		);
@@ -966,59 +582,6 @@ describe('frozen apply flow', () => {
 		expect(progress).toHaveBeenCalledOnce();
 		expect(progress).toHaveBeenCalledWith(1, preview.payload.items[0]);
 		expect(countApplyPlanProgressUnits(preview.payload)).toBe(1);
-	});
-
-	it('reports mixed server phases before the shared Kometa batch and Kometa phases after it', async () => {
-		const fixture = setup();
-		const preview = await fixture.planner({
-			context: { source: 'bulk', resultSetFingerprint: 'mixed-phase-progress' },
-			targets: [
-				{ serverInstanceId: 'server-a', mediaItemId: 1 },
-				{ serverInstanceId: 'server-a', mediaItemId: 2 }
-			],
-			selectionMode: 'auto',
-			method: 'both'
-		});
-		const progress: Array<{ processed: number; mediaItemId: number }> = [];
-		const writeKometa = vi.fn<ApplyPlanExecutorDependencies['writeKometa']>(async (items) => {
-			expect(items).toHaveLength(2);
-			expect(progress).toEqual([
-				{ processed: 1, mediaItemId: 1 },
-				{ processed: 2, mediaItemId: 2 }
-			]);
-		});
-
-		await executeFrozenApplyPlan(
-			preview.plan!.id,
-			preview.plan!.digest,
-			preview.payload,
-			{
-				serverRegistry: {
-					resolve: async () => ({
-						serverInstanceId: 'server-a',
-						fingerprint: 'server-fingerprint',
-						server: { type: 'plex' } as never
-					})
-				},
-				writeKometa,
-				prepareOperation: vi.fn(async () => undefined),
-				executeServerOperation: vi.fn(async () => undefined)
-			},
-			{
-				progress: async (processed, item) => {
-					progress.push({ processed, mediaItemId: item.target.mediaItemId });
-				}
-			}
-		);
-
-		expect(writeKometa).toHaveBeenCalledOnce();
-		expect(progress).toEqual([
-			{ processed: 1, mediaItemId: 1 },
-			{ processed: 2, mediaItemId: 2 },
-			{ processed: 3, mediaItemId: 1 },
-			{ processed: 4, mediaItemId: 2 }
-		]);
-		expect(countApplyPlanProgressUnits(preview.payload)).toBe(4);
 	});
 
 	it('does not mutate the server when cancelled during operation preparation', async () => {
@@ -1054,7 +617,6 @@ describe('frozen apply flow', () => {
 						} as never
 					})
 				},
-				writeKometa: vi.fn(),
 				prepareOperation,
 				executeServerOperation
 			},
@@ -1072,270 +634,6 @@ describe('frozen apply flow', () => {
 				expect.objectContaining({ status: 'failed', error: 'cancelled' })
 			])
 		);
-	});
-
-	it.each([
-		['between Kometa operation preparations', 1],
-		['immediately before the Kometa write', 2]
-	] as const)('does not write a Kometa batch when cancelled %s', async (_boundary, cancelAfter) => {
-		const fixture = setup();
-		const preview = await fixture.planner({
-			context: { source: 'single' },
-			targets: [{ serverInstanceId: 'server-a', mediaItemId: 1 }],
-			selectionMode: 'auto',
-			method: 'kometa'
-		});
-		let cancelled = false;
-		const prepareOperation = vi.fn(async () => {
-			await Promise.resolve();
-			if (prepareOperation.mock.calls.length === cancelAfter) cancelled = true;
-		});
-		const writeKometa = vi.fn<ApplyPlanExecutorDependencies['writeKometa']>(async () => undefined);
-
-		const result = await executeFrozenApplyPlan(
-			preview.plan!.id,
-			preview.plan!.digest,
-			preview.payload,
-			{
-				serverRegistry: { resolve: vi.fn() },
-				writeKometa,
-				prepareOperation
-			},
-			{ isCancelled: () => cancelled }
-		);
-
-		expect(prepareOperation).toHaveBeenCalledTimes(cancelAfter);
-		expect(writeKometa).not.toHaveBeenCalled();
-		expect(result.summary).toMatchObject({ operationCount: 2, succeeded: 0, failed: 2 });
-		expect(result.items[0].operations).toEqual(
-			expect.arrayContaining([
-				expect.objectContaining({ status: 'failed', error: 'cancelled' }),
-				expect.objectContaining({ status: 'failed', error: 'cancelled' })
-			])
-		);
-	});
-
-	it('keeps a Kometa writer from committing when cancellation arrives during its final await', async () => {
-		const fixture = setup();
-		const preview = await fixture.planner({
-			context: { source: 'single' },
-			targets: [{ serverInstanceId: 'server-a', mediaItemId: 1 }],
-			selectionMode: 'auto',
-			method: 'kometa'
-		});
-		let cancelled = false;
-		let committed = false;
-		const writeKometa = vi.fn<ApplyPlanExecutorDependencies['writeKometa']>(
-			async (_items, _operations, isCancelled) => {
-				await Promise.resolve();
-				cancelled = true;
-				if (isCancelled?.()) throw new Error('cancelled');
-				committed = true;
-			}
-		);
-
-		const result = await executeFrozenApplyPlan(
-			preview.plan!.id,
-			preview.plan!.digest,
-			preview.payload,
-			{
-				serverRegistry: { resolve: vi.fn() },
-				writeKometa,
-				prepareOperation: vi.fn(async () => undefined)
-			},
-			{ isCancelled: () => cancelled }
-		);
-
-		expect(writeKometa).toHaveBeenCalledOnce();
-		expect(committed).toBe(false);
-		expect(result.summary).toMatchObject({ succeeded: 0, failed: 2 });
-		expect(result.items[0].operations).toEqual(
-			expect.arrayContaining([
-				expect.objectContaining({ status: 'failed', error: 'cancelled' }),
-				expect.objectContaining({ status: 'failed', error: 'cancelled' })
-			])
-		);
-	});
-
-	it('keeps a later migration journal outside the typed write until success evidence is durable', async () => {
-		const fixture = setup();
-		const preview = await fixture.planner({
-			context: { source: 'single' },
-			targets: [{ serverInstanceId: 'server-a', mediaItemId: 1 }],
-			selectionMode: 'auto',
-			method: 'kometa'
-		});
-		const locks = await independentKometaControlLocks();
-		const recordEntered = deferred();
-		const releaseRecord = deferred();
-		const events: string[] = [];
-		let recordCount = 0;
-		try {
-			const applying = executeFrozenApplyPlan(
-				preview.plan!.id,
-				preview.plan!.digest,
-				preview.payload,
-				{
-					serverRegistry: { resolve: vi.fn() },
-					withKometaCommit: asApplyCommitFence(locks.apply),
-					prepareOperation: vi.fn(async () => {
-						events.push('apply:prepare');
-					}),
-					writeKometa: vi.fn(async (_items, _operations, _isCancelled, assertOwned) => {
-						await assertOwned?.();
-						events.push('apply:write');
-					}),
-					recordOutcome: vi.fn(async (_operation, result) => {
-						recordCount++;
-						events.push(`apply:record:${recordCount}`);
-						if (recordCount === 1) {
-							recordEntered.resolve();
-							await releaseRecord.promise;
-						}
-						return result;
-					})
-				}
-			);
-			await recordEntered.promise;
-
-			let journalEntered = false;
-			const journal = locks.journal(async () => {
-				journalEntered = true;
-				events.push('journal:installed');
-			});
-			await new Promise((resolve) => setTimeout(resolve, 30));
-			expect(journalEntered).toBe(false);
-
-			releaseRecord.resolve();
-			const [result] = await Promise.all([applying, journal]);
-			expect(result.summary).toMatchObject({ succeeded: 2, failed: 0 });
-			expect(events).toEqual([
-				'apply:prepare',
-				'apply:prepare',
-				'apply:write',
-				'apply:record:1',
-				'apply:record:2',
-				'journal:installed'
-			]);
-		} finally {
-			releaseRecord.resolve();
-			locks.close();
-		}
-	});
-
-	it('waits for an installed migration journal and then fails the typed write closed', async () => {
-		const fixture = setup();
-		const preview = await fixture.planner({
-			context: { source: 'single' },
-			targets: [{ serverInstanceId: 'server-a', mediaItemId: 1 }],
-			selectionMode: 'auto',
-			method: 'kometa'
-		});
-		const locks = await independentKometaControlLocks();
-		const journalEntered = deferred();
-		const releaseJournal = deferred();
-		let journalInstalled = false;
-		let wrote = false;
-		const prepareOperation = vi.fn(async () => undefined);
-		const recordOutcome = vi.fn(async (_operation, result) => result);
-		try {
-			const journal = locks.journal(async () => {
-				journalInstalled = true;
-				journalEntered.resolve();
-				await releaseJournal.promise;
-			});
-			await journalEntered.promise;
-
-			const applying = executeFrozenApplyPlan(
-				preview.plan!.id,
-				preview.plan!.digest,
-				preview.payload,
-				{
-					serverRegistry: { resolve: vi.fn() },
-					withKometaCommit: asApplyCommitFence(locks.apply),
-					prepareOperation,
-					writeKometa: vi.fn(async (_items, _operations, _isCancelled, assertOwned) => {
-						await assertOwned?.();
-						if (journalInstalled) {
-							throw new Error('Kometa migration is in progress');
-						}
-						wrote = true;
-					}),
-					recordOutcome
-				}
-			);
-			await new Promise((resolve) => setTimeout(resolve, 30));
-			expect(prepareOperation).not.toHaveBeenCalled();
-			expect(recordOutcome).not.toHaveBeenCalled();
-			expect(wrote).toBe(false);
-
-			releaseJournal.resolve();
-			await journal;
-			const result = await applying;
-			expect(wrote).toBe(false);
-			expect(result.summary).toMatchObject({ succeeded: 0, failed: 2 });
-			expect(result.items[0].operations).toEqual(
-				expect.arrayContaining([
-					expect.objectContaining({ status: 'failed', error: 'Kometa migration is in progress' }),
-					expect.objectContaining({ status: 'failed', error: 'Kometa migration is in progress' })
-				])
-			);
-			expect(recordOutcome).toHaveBeenCalledTimes(2);
-		} finally {
-			releaseJournal.resolve();
-			locks.close();
-		}
-	});
-
-	it('isolates an atomic failure in one typed file from the other file batch', async () => {
-		const fixture = setup();
-		fixture.items[1].item.identity.type = 'show';
-		fixture.items[1].item.identity.mediaType = 'tv';
-		fixture.items[1].item.identity.tvdbId = '1';
-		for (const candidate of fixture.items[1].candidates) {
-			candidate.resolvedMediaType = 'tv';
-		}
-		const preview = await fixture.planner({
-			context: { source: 'bulk', resultSetFingerprint: 'typed-files' },
-			targets: [
-				{ serverInstanceId: 'server-a', mediaItemId: 1 },
-				{ serverInstanceId: 'server-a', mediaItemId: 2 }
-			],
-			selectionMode: 'auto',
-			method: 'kometa'
-		});
-		const writeKometa = vi.fn<ApplyPlanExecutorDependencies['writeKometa']>(async (items) => {
-			if (items[0]?.destination.filename === 'posterpilot-shows.yml') {
-				throw new Error('show file unavailable');
-			}
-		});
-
-		const result = await executeFrozenApplyPlan(
-			preview.plan!.id,
-			preview.plan!.digest,
-			preview.payload,
-			{
-				serverRegistry: { resolve: vi.fn() },
-				writeKometa
-			}
-		);
-
-		expect(writeKometa).toHaveBeenCalledTimes(2);
-		expect(writeKometa.mock.calls.map(([items]) => items[0]?.destination.filename)).toEqual([
-			'posterpilot-movies.yml',
-			'posterpilot-shows.yml'
-		]);
-		expect(preview.payload.items.map((item) => item.operations[0]?.targetId)).toEqual([
-			'kometa:v2:movie:tmdb:1:posterpilot-movies.yml',
-			'kometa:v2:show:tvdb:1:posterpilot-shows.yml'
-		]);
-		expect(result.items[0].operations.every((operation) => operation.status === 'success')).toBe(
-			true
-		);
-		expect(result.items[1].operations.every((operation) => operation.status === 'failed')).toBe(
-			true
-		);
-		expect(result.summary).toMatchObject({ succeeded: 2, failed: 2 });
 	});
 
 	it.each([
@@ -1398,7 +696,6 @@ describe('frozen apply flow', () => {
 							}
 						})
 					},
-					writeKometa: vi.fn(),
 					prepareOperation
 				}
 			);
@@ -1468,8 +765,7 @@ describe('frozen apply flow', () => {
 							lockField: vi.fn()
 						}
 					})
-				},
-				writeKometa: vi.fn()
+				}
 			}
 		);
 

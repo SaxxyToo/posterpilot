@@ -1,19 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ArtworkRevisionGroup, ArtworkSnapshot } from '$lib/server/db/schema';
-import {
-	LEGACY_FILENAME,
-	kometaYamlMappingKey,
-	legacyKometaDestinationKey,
-	resolveKometaDestination
-} from '$lib/server/kometa/destination';
 import type { MediaServer, ServerArtwork, ServerType } from '$lib/server/media-server';
 import { canonicalJsonDigest } from '$lib/server/plans/canonical-json';
-import {
-	kometaSlotFingerprint,
-	readKometaSlot,
-	restoreKometaSlot,
-	type KometaSlotSnapshotValue
-} from '$lib/server/revisions/kometa-state';
 import { sha256Bytes } from '$lib/server/revisions/verification';
 import {
 	createArtworkLockManager,
@@ -23,8 +11,7 @@ import {
 import {
 	ArtworkUndoExecutionError,
 	createArtworkUndoExecutor,
-	type ArtworkUndoExecutorDependencies,
-	type UndoKometaMutationInput
+	type ArtworkUndoExecutorDependencies
 } from './undo-executor';
 import {
 	buildUndoPlan,
@@ -37,19 +24,6 @@ import {
 const NOW = new Date('2026-07-11T12:00:00.000Z');
 const ROOT_POSTER = { kind: 'poster', season: null, episode: null } as const;
 const ROOT_BACKGROUND = { kind: 'background', season: null, episode: null } as const;
-const MOVIE_DESTINATION = (() => {
-	const result = resolveKometaDestination({ type: 'movie', tmdbId: '100' });
-	if (!result.ok) throw new Error('test destination must resolve');
-	return result.destination;
-})();
-const LEGACY_DESTINATION = {
-	version: 1,
-	filename: LEGACY_FILENAME,
-	namespace: 'tmdb',
-	mappingId: '100',
-	key: legacyKometaDestinationKey('100')
-} as const;
-
 function data(...values: number[]): ArrayBuffer {
 	return Uint8Array.from(values).buffer;
 }
@@ -92,7 +66,7 @@ function serverHarness(input: {
 		current = input.afterPoster ?? artwork([...new Uint8Array(bytes)], 'poster-written');
 	});
 	const applyBackgroundBytes = vi.fn(async (_id: string, bytes: ArrayBuffer) => {
-		if (input.backgroundFails) throw new Error('/private/kometa/config.yml');
+		if (input.backgroundFails) throw new Error('/private/media/config.yml');
 		current =
 			input.afterBackground ??
 			artwork([...new Uint8Array(bytes)], 'background-written', 'background');
@@ -168,7 +142,6 @@ interface SnapshotHarness {
 	repository: ArtworkUndoExecutorDependencies['snapshots'];
 	rows: Map<string, ArtworkSnapshot>;
 	captureServer: ReturnType<typeof vi.fn>;
-	captureValue: ReturnType<typeof vi.fn>;
 }
 
 function snapshotHarness(
@@ -201,21 +174,6 @@ function snapshotHarness(
 			return row;
 		}
 	);
-	const captureValue = vi.fn(
-		async (input: Parameters<ArtworkUndoExecutorDependencies['snapshots']['captureValue']>[0]) => {
-			const row = snapshot(`captured-value-${++id}`, {
-				destination: 'kometa',
-				kind: input.slot.kind,
-				season: input.slot.season,
-				episode: input.slot.episode,
-				state: input.state,
-				value: input.value ?? null,
-				metadata: input.metadata ?? null
-			});
-			rows.set(row.id, row);
-			return row;
-		}
-	);
 	return {
 		repository: {
 			get: vi.fn(async (snapshotId: string) => rows.get(snapshotId) ?? null),
@@ -224,12 +182,10 @@ function snapshotHarness(
 				if (!stored) throw new Error(`/private/snapshots/${row.id}`);
 				return Buffer.from(stored);
 			}),
-			captureServer,
-			captureValue
+			captureServer
 		},
 		rows,
-		captureServer,
-		captureValue
+		captureServer
 	};
 }
 
@@ -281,7 +237,6 @@ function ledgerHarness(): LedgerHarness {
 
 interface CandidateInput {
 	revisionId: string;
-	destination?: 'server' | 'kometa';
 	target?: UndoPlanCandidate['target'];
 	targetId?: string;
 	slot?: UndoPlanSlot;
@@ -297,7 +252,7 @@ function candidate(input: CandidateInput): UndoPlanCandidate {
 		revisionCreatedAt: '2026-07-11T11:00:00.000Z',
 		serverInstanceId: 'server-1',
 		target: input.target ?? { kind: 'item', mediaItemId: 1 },
-		destination: input.destination ?? 'server',
+		destination: 'server',
 		targetId: input.targetId ?? 'server-target-1',
 		slot: input.slot ?? ROOT_POSTER,
 		beforeSnapshotId: input.beforeSnapshotId,
@@ -324,71 +279,6 @@ function builtPlan(candidates: UndoPlanCandidate[]) {
 	});
 }
 
-function defaultKometa() {
-	let raw = 'metadata: {}\n';
-	return {
-		read: vi.fn(async () => raw),
-		mutate: vi.fn(async (input: UndoKometaMutationInput) => {
-			const mappingKey = kometaYamlMappingKey(input.destination);
-			const current = readKometaSlot(raw, mappingKey, input.slot);
-			const fingerprint = current.state === 'present' ? kometaSlotFingerprint(current) : null;
-			if (
-				current.state !== input.expectedCurrent.state ||
-				fingerprint !== input.expectedCurrent.fingerprint
-			) {
-				throw new Error('stale');
-			}
-			raw = restoreKometaSlot(raw, mappingKey, input.slot, input.restore);
-		}),
-		setRaw(value: string) {
-			raw = value;
-		},
-		getRaw() {
-			return raw;
-		}
-	};
-}
-
-function kometaUndoFixture(label: string) {
-	const current = {
-		state: 'present',
-		url: `https://images.invalid/${label}-current.jpg`
-	} as const;
-	const restore = {
-		state: 'present',
-		url: `https://images.invalid/${label}-prior.jpg`
-	} as const;
-	const desired = snapshot(`snapshot-kometa-${label}`, {
-		destination: 'kometa',
-		kind: 'poster',
-		state: 'present',
-		value: restore,
-		metadata: { kometaDestination: MOVIE_DESTINATION }
-	});
-	const snapshots = snapshotHarness([{ row: desired }]);
-	const kometa = defaultKometa();
-	kometa.setRaw(`metadata:\n  100:\n    url_poster: ${current.url}\n`);
-	const plan = builtPlan([
-		candidate({
-			revisionId: `revision-kometa-${label}`,
-			destination: 'kometa',
-			targetId: MOVIE_DESTINATION.key,
-			beforeSnapshotId: desired.id,
-			current: {
-				state: 'present',
-				fingerprint: kometaSlotFingerprint(current),
-				artworkVersion: null
-			},
-			snapshot: {
-				state: 'present',
-				fingerprint: kometaSlotFingerprint(restore),
-				restorable: true
-			}
-		})
-	]);
-	return { current, restore, desired, snapshots, kometa, plan };
-}
-
 const LOCKED_POSTER = {
 	serverInstanceId: 'server-1',
 	targetId: 'server-target-1',
@@ -405,14 +295,10 @@ function executorHarness(input: {
 	server?: MediaServer;
 	snapshots: SnapshotHarness;
 	ledger?: LedgerHarness;
-	kometa?: ReturnType<typeof defaultKometa>;
-	preflightKometa?: ArtworkUndoExecutorDependencies['preflightKometa'];
-	withKometaCommit?: ArtworkUndoExecutorDependencies['withKometaCommit'];
 	artworkLocks?: ArtworkUndoExecutorDependencies['artworkLocks'];
 	serverUnavailable?: boolean;
 }) {
 	const ledger = input.ledger ?? ledgerHarness();
-	const kometa = input.kometa ?? defaultKometa();
 	const executor = createArtworkUndoExecutor({
 		serverRegistry: {
 			resolve: vi.fn(async () => {
@@ -422,14 +308,10 @@ function executorHarness(input: {
 		},
 		snapshots: input.snapshots.repository,
 		ledger: ledger.ledger,
-		preflightKometa: input.preflightKometa,
-		readKometa: kometa.read,
-		mutateKometa: kometa.mutate,
-		withKometaCommit: input.withKometaCommit,
 		artworkLocks: input.artworkLocks,
 		clock: () => NOW
 	});
-	return { executor, ledger, kometa };
+	return { executor, ledger };
 }
 
 async function execute(
@@ -467,15 +349,9 @@ describe('server artwork undo execution', () => {
 				snapshot: { state: 'present', fingerprint: sha256Bytes(old), restorable: true }
 			})
 		]);
-		const preflightKometa = vi.fn(async () => {
-			throw new Error('Plex-only plans must not enter the Kometa fence');
-		});
-		const withKometaCommit = vi.fn();
 		const harness = executorHarness({
 			server: server.server,
-			snapshots,
-			preflightKometa,
-			withKometaCommit: withKometaCommit as ArtworkUndoExecutorDependencies['withKometaCommit']
+			snapshots
 		});
 
 		const result = await execute(harness.executor, plan);
@@ -504,8 +380,6 @@ describe('server artwork undo execution', () => {
 		});
 		expect(harness.ledger.createGroup).toHaveBeenCalledTimes(1);
 		expect(harness.ledger.finalizeGroup).toHaveBeenCalledTimes(1);
-		expect(preflightKometa).not.toHaveBeenCalled();
-		expect(withKometaCommit).not.toHaveBeenCalled();
 		const publicResult = JSON.stringify(result);
 		expect(publicResult).not.toMatch(/https?:|\/private\/|storagePath|bytes|url/i);
 	});
@@ -671,192 +545,6 @@ describe('server artwork undo execution', () => {
 		expect(server.lockField).not.toHaveBeenCalled();
 	});
 
-	it.each(['pending config checkpoint', 'corrupt config checkpoint', 'invalid Kometa guard'])(
-		'blocks a mixed undo before every Plex effect when preflight reports %s',
-		async (failure) => {
-			const restoreBytes = Uint8Array.from([9, 8, 7]);
-			const currentArtwork = artwork([1, 2, 3], 'mixed-current');
-			const serverDesired = snapshot('snapshot-mixed-server', {
-				destination: 'server',
-				kind: 'poster',
-				state: 'present',
-				sha256: sha256Bytes(restoreBytes),
-				storagePath: '/private/snapshots/mixed-server',
-				contentType: 'image/jpeg',
-				sizeBytes: restoreBytes.byteLength
-			});
-			const kometaCurrent = {
-				state: 'present',
-				url: 'https://images.invalid/mixed-current.jpg'
-			} as const;
-			const kometaRestore = {
-				state: 'present',
-				url: 'https://images.invalid/mixed-prior.jpg'
-			} as const;
-			const kometaDesired = snapshot('snapshot-mixed-kometa', {
-				destination: 'kometa',
-				kind: 'poster',
-				state: 'present',
-				value: kometaRestore,
-				metadata: { kometaDestination: MOVIE_DESTINATION }
-			});
-			const snapshots = snapshotHarness([
-				{ row: serverDesired, bytes: restoreBytes },
-				{ row: kometaDesired }
-			]);
-			const server = serverHarness({ current: currentArtwork });
-			const kometa = defaultKometa();
-			kometa.setRaw(`metadata:\n  100:\n    url_poster: ${kometaCurrent.url}\n`);
-			const plan = builtPlan([
-				candidate({
-					revisionId: 'revision-mixed-server',
-					beforeSnapshotId: serverDesired.id,
-					current: {
-						state: 'present',
-						fingerprint: sha256Bytes(currentArtwork.data),
-						artworkVersion: 5
-					},
-					snapshot: {
-						state: 'present',
-						fingerprint: sha256Bytes(restoreBytes),
-						restorable: true
-					}
-				}),
-				candidate({
-					revisionId: 'revision-mixed-kometa',
-					destination: 'kometa',
-					targetId: MOVIE_DESTINATION.key,
-					beforeSnapshotId: kometaDesired.id,
-					current: {
-						state: 'present',
-						fingerprint: kometaSlotFingerprint(kometaCurrent),
-						artworkVersion: null
-					},
-					snapshot: {
-						state: 'present',
-						fingerprint: kometaSlotFingerprint(kometaRestore),
-						restorable: true
-					}
-				})
-			]);
-			const preflightKometa = vi.fn(async () => {
-				throw new Error(failure);
-			});
-			const harness = executorHarness({
-				server: server.server,
-				snapshots,
-				kometa,
-				preflightKometa
-			});
-
-			await expect(execute(harness.executor, plan)).rejects.toThrow(failure);
-			expect(preflightKometa).toHaveBeenCalledWith([
-				{ serverInstanceId: 'server-1', destination: MOVIE_DESTINATION }
-			]);
-			expect(server.server.readArtwork).not.toHaveBeenCalled();
-			expect(server.applyPosterBytes).not.toHaveBeenCalled();
-			expect(kometa.read).not.toHaveBeenCalled();
-			expect(kometa.mutate).not.toHaveBeenCalled();
-			expect(harness.ledger.createGroup).not.toHaveBeenCalled();
-			expect(harness.ledger.records).toHaveLength(0);
-			expect(harness.ledger.finalizeGroup).not.toHaveBeenCalled();
-		}
-	);
-
-	it('records a stale Kometa outcome instead of throwing when the fence changes after preflight', async () => {
-		const restoreBytes = Uint8Array.from([7, 8, 9]);
-		const currentArtwork = artwork([1, 2, 3], 'mixed-race-current');
-		const serverDesired = snapshot('snapshot-mixed-race-server', {
-			destination: 'server',
-			kind: 'poster',
-			state: 'present',
-			sha256: sha256Bytes(restoreBytes),
-			storagePath: '/private/snapshots/mixed-race-server',
-			contentType: 'image/jpeg',
-			sizeBytes: restoreBytes.byteLength
-		});
-		const kometaCurrent = {
-			state: 'present',
-			url: 'https://images.invalid/mixed-race-current.jpg'
-		} as const;
-		const kometaRestore = {
-			state: 'present',
-			url: 'https://images.invalid/mixed-race-prior.jpg'
-		} as const;
-		const kometaDesired = snapshot('snapshot-mixed-race-kometa', {
-			destination: 'kometa',
-			kind: 'poster',
-			state: 'present',
-			value: kometaRestore,
-			metadata: { kometaDestination: MOVIE_DESTINATION }
-		});
-		const snapshots = snapshotHarness([
-			{ row: serverDesired, bytes: restoreBytes },
-			{ row: kometaDesired }
-		]);
-		const server = serverHarness({ current: currentArtwork });
-		const kometa = defaultKometa();
-		kometa.setRaw(`metadata:\n  100:\n    url_poster: ${kometaCurrent.url}\n`);
-		const plan = builtPlan([
-			candidate({
-				revisionId: 'revision-mixed-race-server',
-				beforeSnapshotId: serverDesired.id,
-				current: {
-					state: 'present',
-					fingerprint: sha256Bytes(currentArtwork.data),
-					artworkVersion: 5
-				},
-				snapshot: {
-					state: 'present',
-					fingerprint: sha256Bytes(restoreBytes),
-					restorable: true
-				}
-			}),
-			candidate({
-				revisionId: 'revision-mixed-race-kometa',
-				destination: 'kometa',
-				targetId: MOVIE_DESTINATION.key,
-				beforeSnapshotId: kometaDesired.id,
-				current: {
-					state: 'present',
-					fingerprint: kometaSlotFingerprint(kometaCurrent),
-					artworkVersion: null
-				},
-				snapshot: {
-					state: 'present',
-					fingerprint: kometaSlotFingerprint(kometaRestore),
-					restorable: true
-				}
-			})
-		]);
-		const harness = executorHarness({
-			server: server.server,
-			snapshots,
-			kometa,
-			preflightKometa: vi.fn(async () => undefined),
-			withKometaCommit: vi.fn(async () => {
-				throw new Error('concurrent guard change');
-			})
-		});
-
-		const result = await execute(harness.executor, plan);
-
-		expect(server.applyPosterBytes).toHaveBeenCalledOnce();
-		expect(kometa.mutate).not.toHaveBeenCalled();
-		expect(result.status).toBe('partial');
-		expect(result.operations).toEqual(
-			expect.arrayContaining([
-				expect.objectContaining({ destination: 'server', status: 'success' }),
-				expect.objectContaining({
-					destination: 'kometa',
-					status: 'failed',
-					errorCode: 'undo_stale_destination'
-				})
-			])
-		);
-		expect(harness.ledger.records).toHaveLength(2);
-	});
-
 	it('accepts a provider transcode only as best-effort verification', async () => {
 		const old = Uint8Array.from([9, 9, 9]);
 		const current = artwork([1, 1, 1], 'before');
@@ -1003,232 +691,6 @@ describe('server artwork undo execution', () => {
 			errorCode: 'undo_snapshot_unavailable'
 		});
 		expect(server.applyPosterBytes).not.toHaveBeenCalled();
-	});
-});
-
-describe('Kometa undo execution', () => {
-	it('restores a released pre-split revision recorded only with snapshot tmdbId metadata', async () => {
-		const current = {
-			state: 'present',
-			url: 'https://images.invalid/legacy-current.jpg'
-		} as const;
-		const restore = {
-			state: 'present',
-			url: 'https://images.invalid/legacy-prior.jpg'
-		} as const;
-		const desired = snapshot('snapshot-kometa-historical', {
-			destination: 'kometa',
-			kind: 'poster',
-			state: 'present',
-			value: restore,
-			metadata: { tmdbId: LEGACY_DESTINATION.mappingId }
-		});
-		const snapshots = snapshotHarness([{ row: desired }]);
-		const kometa = defaultKometa();
-		kometa.setRaw('metadata:\n  100:\n    url_poster: https://images.invalid/legacy-current.jpg\n');
-		const plan = builtPlan([
-			candidate({
-				revisionId: 'revision-kometa-historical',
-				destination: 'kometa',
-				targetId: LEGACY_DESTINATION.key,
-				beforeSnapshotId: desired.id,
-				current: {
-					state: 'present',
-					fingerprint: kometaSlotFingerprint(current),
-					artworkVersion: null
-				},
-				snapshot: {
-					state: 'present',
-					fingerprint: kometaSlotFingerprint(restore),
-					restorable: true
-				}
-			})
-		]);
-		const harness = executorHarness({ snapshots, kometa });
-
-		const result = await execute(harness.executor, plan);
-
-		expect(result.operations[0]).toMatchObject({ status: 'success', verification: 'exact' });
-		expect(kometa.mutate).toHaveBeenCalledWith(
-			expect.objectContaining({ destination: LEGACY_DESTINATION }),
-			expect.any(Function)
-		);
-		expect(readKometaSlot(kometa.getRaw(), 100, ROOT_POSTER)).toEqual(restore);
-		expect(harness.ledger.records[0]).toMatchObject({
-			outcome: 'success',
-			provenance: { legacyKometaDestination: LEGACY_DESTINATION }
-		});
-	});
-
-	it.each([
-		{
-			label: 'present value',
-			restore: { state: 'present', url: 'https://images.invalid/original.jpg' } as const,
-			snapshotState: 'present' as const
-		},
-		{
-			label: 'absent value',
-			restore: { state: 'absent', url: null } as const,
-			snapshotState: 'absent' as const
-		}
-	])('restores a $label while preserving comments and sibling entries', async (testCase) => {
-		const current: KometaSlotSnapshotValue = {
-			state: 'present',
-			url: 'https://images.invalid/current.jpg'
-		};
-		const desired = snapshot(`snapshot-kometa-${testCase.snapshotState}`, {
-			destination: 'kometa',
-			kind: 'poster',
-			state: testCase.snapshotState,
-			value: testCase.snapshotState === 'present' ? testCase.restore : null,
-			metadata: { kometaDestination: MOVIE_DESTINATION }
-		});
-		const snapshots = snapshotHarness([{ row: desired }]);
-		const server = serverHarness({ current: artwork([1]) });
-		const kometa = defaultKometa();
-		kometa.setRaw(
-			'# keep this comment\nmetadata:\n  100:\n    title: Keep title\n    url_poster: https://images.invalid/current.jpg\n  200:\n    url_poster: https://images.invalid/sibling.jpg\n'
-		);
-		const plan = builtPlan([
-			candidate({
-				revisionId: `revision-kometa-${testCase.snapshotState}`,
-				destination: 'kometa',
-				targetId: MOVIE_DESTINATION.key,
-				beforeSnapshotId: desired.id,
-				current: {
-					state: 'present',
-					fingerprint: kometaSlotFingerprint(current),
-					artworkVersion: null
-				},
-				snapshot:
-					testCase.snapshotState === 'present'
-						? {
-								state: 'present',
-								fingerprint: kometaSlotFingerprint(testCase.restore),
-								restorable: true
-							}
-						: { state: 'absent', fingerprint: null, restorable: true }
-			})
-		]);
-		const harness = executorHarness({ server: server.server, snapshots, kometa });
-
-		const result = await execute(harness.executor, plan);
-
-		expect(result.operations[0]).toMatchObject({ status: 'success', verification: 'exact' });
-		expect(readKometaSlot(kometa.getRaw(), '100', ROOT_POSTER)).toEqual(testCase.restore);
-		expect(readKometaSlot(kometa.getRaw(), '200', ROOT_POSTER)).toEqual({
-			state: 'present',
-			url: 'https://images.invalid/sibling.jpg'
-		});
-		expect(kometa.getRaw()).toContain('# keep this comment');
-		expect(kometa.getRaw()).toContain('title: Keep title');
-		expect(harness.ledger.records[0]).toMatchObject({
-			action: 'undo',
-			destination: 'kometa',
-			outcome: 'success',
-			verification: 'exact',
-			provenance: { kometaDestination: MOVIE_DESTINATION }
-		});
-	});
-
-	it('keeps the Kometa commit fence through mutation, verification, and outcome evidence', async () => {
-		const fixture = kometaUndoFixture('fenced-outcome');
-		const events: string[] = [];
-		let fenced = false;
-		const originalRead = fixture.kometa.read.getMockImplementation()!;
-		const originalMutate = fixture.kometa.mutate.getMockImplementation()!;
-		fixture.kometa.read.mockImplementation(async (...args) => {
-			expect(fenced).toBe(true);
-			events.push('read');
-			return originalRead(...args);
-		});
-		fixture.kometa.mutate.mockImplementation(async (...args) => {
-			expect(fenced).toBe(true);
-			events.push('mutate');
-			return originalMutate(...args);
-		});
-		const ledger = ledgerHarness();
-		const withKometaCommit: ArtworkUndoExecutorDependencies['withKometaCommit'] = async (
-			_serverInstanceId,
-			_destination,
-			commit
-		) => {
-			fenced = true;
-			events.push('enter');
-			try {
-				const result = await commit(async () => {
-					expect(fenced).toBe(true);
-				});
-				expect(ledger.records).toHaveLength(1);
-				events.push('outcome');
-				return result;
-			} finally {
-				events.push('exit');
-				fenced = false;
-			}
-		};
-		const harness = executorHarness({
-			snapshots: fixture.snapshots,
-			kometa: fixture.kometa,
-			ledger,
-			withKometaCommit
-		});
-
-		const result = await execute(harness.executor, fixture.plan);
-
-		expect(result.operations[0]).toMatchObject({ status: 'success', verification: 'exact' });
-		expect(events).toEqual(['enter', 'read', 'mutate', 'read', 'outcome', 'exit']);
-	});
-
-	it('does not mutate or record an outcome after the Kometa control lease is lost', async () => {
-		const fixture = kometaUndoFixture('lease-lost');
-		const ledger = ledgerHarness();
-		const withKometaCommit: ArtworkUndoExecutorDependencies['withKometaCommit'] = async (
-			_serverInstanceId,
-			_destination,
-			commit
-		) => commit(async () => Promise.reject(new Error('lease lost')));
-		const harness = executorHarness({
-			snapshots: fixture.snapshots,
-			kometa: fixture.kometa,
-			ledger,
-			withKometaCommit
-		});
-
-		await expect(execute(harness.executor, fixture.plan)).rejects.toThrow('lease lost');
-		expect(fixture.kometa.mutate).not.toHaveBeenCalled();
-		expect(ledger.records).toHaveLength(0);
-		expect(ledger.finalizeGroup).not.toHaveBeenCalled();
-	});
-
-	it('skips an unproven legacy target without reading, mutating, or capturing YAML', async () => {
-		const snapshots = snapshotHarness([]);
-		const plan = builtPlan([
-			candidate({
-				revisionId: 'revision-legacy-unproven',
-				destination: 'kometa',
-				targetId: 'kometa:unsafe:revision-legacy-unproven',
-				beforeSnapshotId: 'snapshot-legacy-unproven',
-				current: { state: 'unavailable', fingerprint: null, artworkVersion: null },
-				snapshot: { state: 'unavailable', fingerprint: null, restorable: false }
-			})
-		]);
-		const harness = executorHarness({ snapshots });
-
-		const result = await execute(harness.executor, plan);
-
-		expect(result.operations[0]).toMatchObject({
-			status: 'skipped',
-			verification: 'unavailable',
-			errorCode: 'undo_kometa_target_invalid'
-		});
-		expect(harness.kometa.read).not.toHaveBeenCalled();
-		expect(harness.kometa.mutate).not.toHaveBeenCalled();
-		expect(snapshots.captureValue).not.toHaveBeenCalled();
-		expect(harness.ledger.records[0]).toMatchObject({
-			outcome: 'skipped',
-			errorCode: 'undo_kometa_target_invalid'
-		});
 	});
 });
 

@@ -21,7 +21,6 @@ import {
 	type ResolveApplyDestinationsInput
 } from './apply-planner';
 import { equivalentProviderArtworkUrls } from '$lib/server/tmdb/artwork-url';
-import { isKometaDestinationV2 } from '$lib/server/kometa/destination';
 
 export type ApplyPlanValidationErrorCode = 'invalid_plan' | 'plan_stale' | 'plan_scope_mismatch';
 
@@ -63,9 +62,6 @@ const APPLY_PLAN_SKIP_CODES = new Set<ApplyPlanSkipCode>([
 	'invalid_selection',
 	'destination_unavailable',
 	'unsupported_slot',
-	'missing_tmdb_id',
-	'missing_kometa_identifier',
-	'kometa_migration_required',
 	'target_unresolved',
 	'capability_unknown'
 ]);
@@ -422,7 +418,7 @@ export function assertApplyPlanPayload(payload: ApplyPlanPayloadV1): void {
 		!payload.defaults ||
 		!payload.scope ||
 		!payload.summary ||
-		!['server', 'kometa', 'both'].includes(payload.defaults.effectiveMethod) ||
+		payload.defaults.effectiveMethod !== 'server' ||
 		!['auto', 'stored'].includes(payload.defaults.selectionMode) ||
 		!Array.isArray(payload.scope.serverInstanceIds) ||
 		!Array.isArray(payload.scope.librarySectionKeys) ||
@@ -434,17 +430,11 @@ export function assertApplyPlanPayload(payload: ApplyPlanPayloadV1): void {
 		failInvalid('Invalid apply plan timestamp');
 	}
 
-	const expectedDestinations =
-		payload.defaults.effectiveMethod === 'both'
-			? new Set(['server', 'kometa'])
-			: new Set([payload.defaults.effectiveMethod]);
 	const operationIds = new Set<string>();
 	const itemKeys = new Set<string>();
 	let operationCount = 0;
 	let skipCount = 0;
 	let actionableItemCount = 0;
-	let serverCount = 0;
-	let kometaCount = 0;
 	const revisionFormats = new Set(
 		payload.items.map((item) => Object.hasOwn(item?.selectionFrom ?? {}, 'selectionRevision'))
 	);
@@ -500,41 +490,13 @@ export function assertApplyPlanPayload(payload: ApplyPlanPayloadV1): void {
 		for (const snapshot of item.destinationSlots) {
 			if (
 				!snapshot ||
-				!['server', 'kometa'].includes(snapshot.destination) ||
+				snapshot.destination !== 'server' ||
 				!validSlot(snapshot.slot) ||
 				(snapshot.skipCode !== null && !validSkipCode(snapshot.skipCode)) ||
 				(snapshot.targetId !== null &&
 					(typeof snapshot.targetId !== 'string' || snapshot.targetId.length === 0))
 			) {
 				failInvalid('Invalid frozen apply destination snapshot');
-			}
-			if (snapshot.destination === 'server') {
-				if (
-					snapshot.kometaDestination !== undefined ||
-					snapshot.kometaFileFingerprint !== undefined
-				) {
-					failInvalid('Server destination carries a Kometa identity');
-				}
-			} else if (snapshot.targetId !== null) {
-				const carriesTypedIdentity =
-					snapshot.kometaDestination !== undefined || snapshot.kometaFileFingerprint !== undefined;
-				if (
-					carriesTypedIdentity &&
-					(!isKometaDestinationV2(snapshot.kometaDestination) ||
-						snapshot.targetId !== snapshot.kometaDestination.key ||
-						typeof snapshot.kometaFileFingerprint !== 'string' ||
-						!/^[0-9a-f]{64}$/.test(snapshot.kometaFileFingerprint))
-				) {
-					failInvalid('Kometa destination snapshot is not typed');
-				}
-				// Durable V1 plans may contain a non-actionable, untyped Kometa
-				// snapshot. Keep it readable, but the operation validation below
-				// still rejects every untyped Kometa mutation.
-			} else if (
-				snapshot.kometaDestination !== undefined ||
-				snapshot.kometaFileFingerprint !== undefined
-			) {
-				failInvalid('Unavailable Kometa destination carries a typed target');
 			}
 			const key = `${snapshot.destination}:${applySlotKey(snapshot.slot)}`;
 			if (destinationSlotsByKey.has(key)) {
@@ -562,23 +524,8 @@ export function assertApplyPlanPayload(payload: ApplyPlanPayloadV1): void {
 			) {
 				failInvalid('Invalid frozen apply operation');
 			}
-			if (!expectedDestinations.has(operation.destination)) {
+			if (operation.destination !== 'server') {
 				failInvalid('Frozen operation targets an unrequested destination');
-			}
-			if (operation.destination === 'kometa') {
-				if (
-					!isKometaDestinationV2(operation.kometaDestination) ||
-					operation.targetId !== operation.kometaDestination.key ||
-					typeof operation.kometaFileFingerprint !== 'string' ||
-					!/^[0-9a-f]{64}$/.test(operation.kometaFileFingerprint)
-				) {
-					failInvalid('Frozen Kometa operation is missing its typed destination');
-				}
-			} else if (
-				operation.kometaDestination !== undefined ||
-				operation.kometaFileFingerprint !== undefined
-			) {
-				failInvalid('Frozen server operation carries a Kometa destination');
 			}
 			if (!same(operation.target, item.target) || !validSlot(operation.slot)) {
 				failInvalid('Frozen operation target or slot does not match its item');
@@ -596,23 +543,11 @@ export function assertApplyPlanPayload(payload: ApplyPlanPayloadV1): void {
 			const destinationSnapshot = destinationSlotsByKey.get(
 				`${operation.destination}:${applySlotKey(operation.slot)}`
 			);
-			if (
-				!destinationSnapshot ||
-				destinationSnapshot.targetId !== operation.targetId ||
-				(destinationSnapshot.kometaDestination === undefined &&
-				operation.kometaDestination === undefined
-					? false
-					: !same(destinationSnapshot.kometaDestination, operation.kometaDestination)) ||
-				destinationSnapshot.kometaFileFingerprint !== operation.kometaFileFingerprint
-			) {
+			if (!destinationSnapshot || destinationSnapshot.targetId !== operation.targetId) {
 				failInvalid('Frozen operation does not match its destination snapshot');
 			}
 			const expectedId = hashCanonicalJson({
 				destination: operation.destination,
-				...(operation.kometaDestination ? { kometaDestination: operation.kometaDestination } : {}),
-				...(operation.kometaFileFingerprint
-					? { kometaFileFingerprint: operation.kometaFileFingerprint }
-					: {}),
 				serverInstanceId: operation.target.serverInstanceId,
 				mediaItemId: operation.target.mediaItemId,
 				targetId: operation.targetId,
@@ -623,8 +558,6 @@ export function assertApplyPlanPayload(payload: ApplyPlanPayloadV1): void {
 				failInvalid('Invalid or duplicate frozen operation identity');
 			}
 			operationIds.add(operation.id);
-			if (operation.destination === 'server') serverCount++;
-			else kometaCount++;
 		}
 
 		const selectionFingerprint = hashCanonicalJson({
@@ -639,10 +572,6 @@ export function assertApplyPlanPayload(payload: ApplyPlanPayloadV1): void {
 			targetUpdatedAt: item.target.updatedAt,
 			destinationSlots: item.destinationSlots.map((snapshot) => ({
 				destination: snapshot.destination,
-				...(snapshot.kometaDestination ? { kometaDestination: snapshot.kometaDestination } : {}),
-				...(snapshot.kometaFileFingerprint
-					? { kometaFileFingerprint: snapshot.kometaFileFingerprint }
-					: {}),
 				slot: snapshot.slot,
 				targetId: snapshot.targetId,
 				capability: snapshot.capability,
@@ -686,8 +615,7 @@ export function assertApplyPlanPayload(payload: ApplyPlanPayloadV1): void {
 		payload.summary.actionableItemCount !== actionableItemCount ||
 		payload.summary.operationCount !== operationCount ||
 		payload.summary.skipCount !== skipCount ||
-		payload.summary.destinations.server !== serverCount ||
-		payload.summary.destinations.kometa !== kometaCount
+		payload.summary.destinations.server !== operationCount
 	) {
 		failInvalid('Frozen apply summary does not match its operations');
 	}
@@ -865,10 +793,6 @@ export async function assertApplyPlanFresh(
 		}
 
 		const itemSkipped = plannedIgnored || plannedRemoved;
-		const destinations =
-			payload.defaults.effectiveMethod === 'both'
-				? (['server', 'kometa'] as const)
-				: [payload.defaults.effectiveMethod];
 		const snapshots =
 			itemSkipped || selections.length === 0
 				? []
@@ -877,7 +801,7 @@ export async function assertApplyPlanFresh(
 						target,
 						selectionFrom,
 						selections,
-						destinations: [...destinations]
+						destinations: ['server']
 					});
 		if (!same(sortedDestinations(snapshots), plannedItem.destinationSlots)) {
 			failStale('Frozen apply destination snapshots changed');

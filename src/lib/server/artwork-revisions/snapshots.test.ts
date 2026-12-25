@@ -180,23 +180,23 @@ describe('ArtworkSnapshotRepository', () => {
 		);
 	});
 
-	it('captures exact structured Kometa values, including absence and unavailable reads', async () => {
+	it('captures exact structured values, including absence and unavailable reads', async () => {
 		const present = await repository.captureValue({
 			...ROOT_POSTER,
-			destination: 'kometa',
+			destination: 'server',
 			state: 'present',
 			value: { poster: 'https://images.invalid/poster.jpg' },
 			metadata: { source: 'posterpilot.yml' }
 		});
 		const absent = await repository.captureValue({
 			...ROOT_POSTER,
-			destination: 'kometa',
+			destination: 'server',
 			slot: { kind: 'background', season: null, episode: null },
 			state: 'absent'
 		});
 		const unavailable = await repository.captureValue({
 			...ROOT_POSTER,
-			destination: 'kometa',
+			destination: 'server',
 			slot: { kind: 'title_card', season: 1, episode: 3 },
 			state: 'unavailable'
 		});
@@ -234,7 +234,7 @@ describe('ArtworkSnapshotRepository', () => {
 	it('converges concurrent original captures on the unique database winner', async () => {
 		const scope = {
 			...ROOT_POSTER,
-			destination: 'kometa' as const,
+			destination: 'server' as const,
 			slot: { kind: 'background' as const, season: null, episode: null }
 		};
 		const [first, second] = await Promise.all([
@@ -247,7 +247,7 @@ describe('ArtworkSnapshotRepository', () => {
 		const originals = (await database.select().from(artworkSnapshots)).filter(
 			(row) =>
 				row.isOriginal &&
-				row.destination === 'kometa' &&
+				row.destination === 'server' &&
 				row.kind === 'background' &&
 				row.season === null &&
 				row.episode === null

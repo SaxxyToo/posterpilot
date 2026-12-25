@@ -35,8 +35,6 @@ import {
 	type PlannerStoredSelection
 } from './apply-planner';
 import { applySlotKey, type ApplyPlanDestination, type ApplySlot } from './apply-plan';
-import { resolveKometaDestination } from '$lib/server/kometa/destination';
-import { hashCanonicalJson } from './canonical-json';
 
 const PLANNED_AT = new Date('2026-07-10T12:00:00.000Z');
 let planId = 0;
@@ -196,48 +194,19 @@ function createTestPlanner(items: ApplyPlannerItemData[]) {
 					const current = target.item.currentSlots.find(
 						(state) => applySlotKey(state.slot) === applySlotKey(selection.slot)
 					);
-					const kometa =
-						destination === 'kometa'
-							? resolveKometaDestination({
-									type: target.item.identity.type,
-									tmdbId: target.item.identity.tmdbId,
-									tvdbId: target.item.identity.tvdbId,
-									imdbId: target.item.identity.imdbId
-								})
-							: null;
 					return {
 						destination,
-						...(kometa?.ok
-							? {
-									kometaDestination: kometa.destination,
-									kometaFileFingerprint: hashCanonicalJson({
-										exists: false,
-										content: null
-									})
-								}
-							: {}),
 						slot: selection.slot,
-						targetId:
-							destination === 'server'
-								? `${target.item.identity.sourceId}:${applySlotKey(selection.slot)}`
-								: kometa?.ok
-									? kometa.destination.key
-									: null,
+						targetId: `${target.item.identity.sourceId}:${applySlotKey(selection.slot)}`,
 						capability: 'supported' as const,
 						current: {
 							url: current?.url ?? null,
 							fingerprint: current?.fingerprint ?? null,
 							artworkVersion: current?.artworkVersion ?? null,
 							observedAt: current?.observedAt ?? null,
-							destinationFingerprint:
-								destination === 'kometa'
-									? `kometa-file-${target.item.identity.serverInstanceId}`
-									: null
+							destinationFingerprint: null
 						},
-						skipCode:
-							destination === 'kometa' && !kometa?.ok
-								? ('missing_kometa_identifier' as const)
-								: null,
+						skipCode: null,
 						parameters: {}
 					};
 				})
@@ -271,7 +240,7 @@ describe('unified apply planner', () => {
 			context: { source: 'single' },
 			targets: [{ serverInstanceId: 'server-a', mediaItemId: 1 }],
 			selectionMode: 'auto',
-			method: 'both'
+			method: 'server'
 		});
 
 		expect(preview.plan).toMatchObject({
@@ -287,16 +256,16 @@ describe('unified apply planner', () => {
 			context: { source: 'single' },
 			defaults: {
 				configuredMethod: 'server',
-				effectiveMethod: 'both',
+				effectiveMethod: 'server',
 				methodSource: 'explicit',
 				selectionMode: 'auto'
 			},
 			summary: {
 				itemCount: 1,
 				actionableItemCount: 1,
-				operationCount: 4,
+				operationCount: 2,
 				skipCount: 0,
-				destinations: { server: 2, kometa: 2 }
+				destinations: { server: 2 }
 			}
 		});
 		const item = preview.payload.items[0];
@@ -306,8 +275,6 @@ describe('unified apply planner', () => {
 			candidateCount: 2
 		});
 		expect(item.operations.map((operation) => operation.targetId)).toEqual([
-			'kometa:v2:movie:tmdb:1:posterpilot-movies.yml',
-			'kometa:v2:movie:tmdb:1:posterpilot-movies.yml',
 			'source-server-a-1:background:root:root',
 			'source-server-a-1:poster:root:root'
 		]);
@@ -325,7 +292,7 @@ describe('unified apply planner', () => {
 		expect((await store.load(preview.plan!.id))?.payload).toEqual(preview.payload);
 	});
 
-	it('canonicalizes legacy TMDB staging before both destination operations and plan digest', async () => {
+	it('canonicalizes legacy TMDB staging before the operation and plan digest', async () => {
 		const data = itemData('server-a', 17);
 		const legacyUrl = 'https://image.tmdb.org/t/p/w500/legacy-poster.jpg';
 		data.candidates = [
@@ -355,7 +322,7 @@ describe('unified apply planner', () => {
 			context: { source: 'single' },
 			targets: [{ serverInstanceId: 'server-a', mediaItemId: 17 }],
 			selectionMode: 'stored',
-			method: 'both'
+			method: 'server'
 		});
 		const canonicalUrl = 'https://image.tmdb.org/t/p/original/legacy-poster.jpg';
 		expect(first.payload.items[0].selections).toEqual([
@@ -365,11 +332,7 @@ describe('unified apply planner', () => {
 				url: canonicalUrl
 			})
 		]);
-		expect(first.payload.items[0].operations).toHaveLength(2);
-		expect(first.payload.items[0].operations.map((operation) => operation.destination)).toEqual([
-			'kometa',
-			'server'
-		]);
+		expect(first.payload.items[0].operations).toHaveLength(1);
 		expect(
 			first.payload.items[0].operations.every(
 				(operation) => operation.selection.url === canonicalUrl
@@ -382,7 +345,7 @@ describe('unified apply planner', () => {
 			context: { source: 'single' },
 			targets: [{ serverInstanceId: 'server-a', mediaItemId: 17 }],
 			selectionMode: 'stored',
-			method: 'both'
+			method: 'server'
 		});
 		expect(second.payload).toEqual(first.payload);
 		expect(second.plan?.digest).toBe(first.plan?.digest);
@@ -637,7 +600,7 @@ describe('unified apply planner', () => {
 			context: { source: 'single' },
 			targets: [{ serverInstanceId: 'server-a', mediaItemId: 12 }],
 			selectionMode: 'auto',
-			method: 'both'
+			method: 'server'
 		});
 
 		expect(preview.plan).toBeNull();
@@ -645,8 +608,8 @@ describe('unified apply planner', () => {
 			itemCount: 1,
 			actionableItemCount: 0,
 			operationCount: 0,
-			skipCount: 4,
-			destinations: { server: 0, kometa: 0 }
+			skipCount: 2,
+			destinations: { server: 0 }
 		});
 		expect(resolveDestinationSlots).not.toHaveBeenCalled();
 		expect(await db.select().from(operationPlans)).toEqual([]);

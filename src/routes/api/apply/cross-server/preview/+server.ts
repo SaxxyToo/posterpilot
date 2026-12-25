@@ -10,7 +10,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		destinationServerInstanceIds?: string[];
 		match?: { namespace?: 'tmdb' | 'imdb' | 'tvdb'; value?: string };
 		selection?: 'auto' | 'stored';
-		method?: 'plex' | 'server' | 'kometa' | 'both';
+		method?: 'plex' | 'server';
 	};
 	if (
 		!body.sourceItem?.serverInstanceId ||

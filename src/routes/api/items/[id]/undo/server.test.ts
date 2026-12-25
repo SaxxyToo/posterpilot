@@ -41,7 +41,7 @@ describe('/api/items/[id]/undo exact preview and confirmation', () => {
 				unavailableCount: 0,
 				targetCount: 1,
 				slotCount: 1,
-				destinations: { server: 1, kometa: 0 },
+				destinations: { server: 1 },
 				restoreStates: { present: 1, absent: 0, unavailable: 0 }
 			}
 		});
@@ -82,9 +82,9 @@ describe('/api/items/[id]/undo exact preview and confirmation', () => {
 			})
 		).toEqual({ kind: 'slot', slot: { kind: 'title_card', season: 2, episode: 4 } });
 		expect(parseActiveItemUndoScope({ season: 0 })).toEqual({ kind: 'season', season: 0 });
-		expect(parseActiveItemUndoScope({ scope: 'destination', destination: 'kometa' })).toEqual({
+		expect(parseActiveItemUndoScope({ scope: 'destination', destination: 'server' })).toEqual({
 			kind: 'destination',
-			destination: 'kometa'
+			destination: 'server'
 		});
 		expect(parseActiveItemUndoScope({ scope: 'group', groupId: 'group-1' })).toEqual({
 			kind: 'group',

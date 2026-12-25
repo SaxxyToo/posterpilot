@@ -20,7 +20,6 @@ const scenarioFile = fileURLToPath(
 );
 const dataDirectory = mkdtempSync(join(tmpdir(), 'posterpilot-e2e-'));
 const databaseFile = join(dataDirectory, 'posterpilot.db');
-const kometaDirectory = join(dataDirectory, 'kometa');
 
 const runtime = {
 	appUrl: `http://127.0.0.1:${appPort}`,
@@ -28,10 +27,7 @@ const runtime = {
 	fakePlexUrl: `http://127.0.0.1:${plexPort}`,
 	fakeMediuxUrl: 'https://api.mediux.pro/e2e-assets',
 	dataDirectory,
-	databaseFile,
-	kometaDirectory,
-	kometaConfigPath: join(kometaDirectory, 'config.yml'),
-	kometaAssetsDirectory: join(kometaDirectory, 'assets')
+	databaseFile
 };
 let fakeServers;
 try {
@@ -80,11 +76,6 @@ const isolatedPosterPilotEnvironment = Object.fromEntries(
 		'EMBY_URL',
 		'EMBY_API_KEY',
 		'TMDB_KEY',
-		'KOMETA_ASSETS_DIR',
-		'KOMETA_CONFIG_PATH',
-		'KOMETA_CONFIG_MODE',
-		'KOMETA_METADATA_PATH_PREFIX',
-		'KOMETA_SERVER_INSTANCE_ID',
 		'MEDIUX_REQUEST_DELAY_MS',
 		'MEDIUX_CONCURRENCY',
 		'HTTP_CACHE_TTL_DAYS',

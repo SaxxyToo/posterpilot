@@ -258,7 +258,7 @@ test.describe
 		expect(previewResponse.ok()).toBeTruthy();
 		const preview = await previewResponse.json();
 		expect(preview).toMatchObject({
-			summary: { destinations: { server: 2, kometa: 0 }, skipCount: 0 }
+			summary: { destinations: { server: 2 }, skipCount: 0 }
 		});
 		const plannedUrls = preview.items
 			.flatMap((item) => item.operations)

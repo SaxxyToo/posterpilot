@@ -29,7 +29,6 @@
 	import { m } from '$lib/paraglide/messages';
 	import CoverageBadge from '$lib/components/CoverageBadge.svelte';
 	import JobProgress from '$lib/components/JobProgress.svelte';
-	import ApplySkipReasons from '$lib/components/ApplySkipReasons.svelte';
 	import ManualTmdbMatch from '$lib/components/ManualTmdbMatch.svelte';
 	import ArtworkTimeline from '$lib/components/ArtworkTimeline.svelte';
 	import ArtworkUndoDialog from '$lib/components/ArtworkUndoDialog.svelte';
@@ -96,7 +95,7 @@
 		digest: string | null;
 		summary: {
 			skipCount: number;
-			destinations: { server: number; kometa: number };
+			destinations: { server: number };
 		};
 		items: Array<{ skips: Array<{ code: string }> }>;
 	} | null>(null);
@@ -127,7 +126,7 @@
 			unavailableCount: number;
 			targetCount: number;
 			slotCount: number;
-			destinations: { server: number; kometa: number };
+			destinations: { server: number };
 			restoreStates: { present: number; absent: number; unavailable: number };
 		};
 	}
@@ -2381,10 +2380,5 @@
 				{/if}
 			{/if}
 		</div>
-		{#if applyPreview}
-			<ApplySkipReasons
-				codes={applyPreview.items.flatMap((item) => item.skips.map((skip) => skip.code))}
-			/>
-		{/if}
 	</div>
 </div>

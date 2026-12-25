@@ -45,16 +45,13 @@ const APPLIED_AT = new Date('2026-08-08T10:00:00.000Z');
 const store = createCoverageStore(db, { clock: () => NOW });
 
 const ITEMS = { movie: 0, show: 0, untouched: 0 };
-const files = new Map<string, string>();
 
-/** A refresher over the migrated in-memory database and an in-memory Kometa directory. */
+/** A refresher over the migrated in-memory database. */
 function refresher() {
 	return createCoverageRefresher({
 		database: db,
 		store,
-		clock: () => NOW,
-		loadKometaDirectory: async () => '/kometa',
-		readMetadataFile: (path) => files.get(path) ?? null
+		clock: () => NOW
 	});
 }
 
@@ -69,7 +66,6 @@ async function reset(): Promise<void> {
 	]) {
 		await db.delete(table);
 	}
-	files.clear();
 	logEvent.mockClear();
 
 	await db
@@ -182,7 +178,7 @@ describe('server coverage refresh', () => {
 		});
 		await seedSlotState(ITEMS.movie, 'sha-a');
 
-		const results = await refresher().refreshServerCoverage({ serverInstanceId: 'server-a' });
+		const results = await refresher().refreshCoverage({ serverInstanceId: 'server-a' });
 
 		expect(results).toEqual([{ destination: 'server', occurrences: 1, deleted: 0, written: 1 }]);
 		const [row] = await coverageRows();
@@ -208,7 +204,7 @@ describe('server coverage refresh', () => {
 		});
 		await seedSlotState(ITEMS.movie, 'sha-b');
 
-		await refresher().refreshServerCoverage({ serverInstanceId: 'server-a' });
+		await refresher().refreshCoverage({ serverInstanceId: 'server-a' });
 
 		expect((await coverageRows())[0]).toMatchObject({
 			status: 'externally_changed',
@@ -217,7 +213,7 @@ describe('server coverage refresh', () => {
 	});
 
 	it('writes nothing for an occurrence with no evidence at all', async () => {
-		await refresher().refreshServerCoverage({ serverInstanceId: 'server-a' });
+		await refresher().refreshCoverage({ serverInstanceId: 'server-a' });
 		// Absence is an anti-join, not a row: materializing `missing` for every slot of
 		// every item would dwarf the evidence it surrounds.
 		expect(await coverageRows()).toHaveLength(0);
@@ -230,7 +226,7 @@ describe('server coverage refresh', () => {
 		// stale sweep would spend every pass re-observing items nobody ever touched.
 		await seedSlotState(ITEMS.untouched, 'sha-a');
 
-		await refresher().refreshServerCoverage({ serverInstanceId: 'server-a' });
+		await refresher().refreshCoverage({ serverInstanceId: 'server-a' });
 
 		expect(await coverageRows()).toHaveLength(0);
 	});
@@ -244,7 +240,7 @@ describe('server coverage refresh', () => {
 		});
 		await seedSlotState(ITEMS.movie, 'sha-a');
 		const refresh = refresher();
-		await refresh.refreshServerCoverage({ serverInstanceId: 'server-a' });
+		await refresh.refreshCoverage({ serverInstanceId: 'server-a' });
 		expect((await coverageRows())[0]).toMatchObject({ status: 'applied_on_server' });
 
 		await seedRevision({
@@ -253,7 +249,7 @@ describe('server coverage refresh', () => {
 			destination: 'server',
 			action: 'undo'
 		});
-		await refresh.refreshServerCoverage({
+		await refresh.refreshCoverage({
 			serverInstanceId: 'server-a',
 			mediaItemIds: [ITEMS.movie]
 		});
@@ -273,10 +269,10 @@ describe('server coverage refresh', () => {
 		});
 		await seedSlotState(ITEMS.movie, 'sha-a');
 		const refresh = refresher();
-		await refresh.refreshServerCoverage({ serverInstanceId: 'server-a' });
+		await refresh.refreshCoverage({ serverInstanceId: 'server-a' });
 
 		await db.update(mediaItems).set({ sourceRemovedAt: NOW }).where(eq(mediaItems.id, ITEMS.movie));
-		await refresh.refreshServerCoverage({
+		await refresh.refreshCoverage({
 			serverInstanceId: 'server-a',
 			mediaItemIds: [ITEMS.movie]
 		});
@@ -300,153 +296,16 @@ describe('server coverage refresh', () => {
 			proposedFingerprint: 'sha-b'
 		});
 		const refresh = refresher();
-		await refresh.refreshServerCoverage({ serverInstanceId: 'server-a' });
+		await refresh.refreshCoverage({ serverInstanceId: 'server-a' });
 		expect(await coverageRows()).toHaveLength(2);
 
-		await refresh.refreshServerCoverage({
+		await refresh.refreshCoverage({
 			serverInstanceId: 'server-a',
 			librarySectionKey: 'movies'
 		});
 		expect((await coverageRows()).map((row) => row.mediaItemId).sort()).toEqual(
 			[ITEMS.movie, ITEMS.show].sort()
 		);
-	});
-});
-
-describe('kometa coverage refresh', () => {
-	const MOVIES = '/kometa/posterpilot-movies.yml';
-
-	it('reports a typed export without ever claiming a server applied it', async () => {
-		await seedRevision({ id: 'revision-1', mediaItemId: ITEMS.movie, destination: 'kometa' });
-		files.set(MOVIES, 'metadata:\n  105:\n    url_poster: https://example.test/a.jpg\n');
-
-		await refresher().refreshKometaCoverage({ serverInstanceId: 'server-a' });
-
-		const rows = await coverageRows();
-		expect(rows).toHaveLength(1);
-		expect(rows[0]).toMatchObject({
-			destination: 'kometa',
-			status: 'exported_to_kometa',
-			evidenceSource: 'kometa_typed_export'
-		});
-		// The exclusion the UI's honesty rests on: a YAML line is not artwork on Plex.
-		expect(rows[0].status).not.toBe('applied_on_server');
-		// The fingerprint reaches the client, so it must be a hash and not the URL.
-		expect(rows[0].evidenceFingerprint).not.toContain('example.test');
-	});
-
-	it('reads the legacy file for an unowned key rather than calling it absent', async () => {
-		// Nothing retained a legacy destination for this item, so the entry cannot be
-		// proven ours — but skipping the read would report the shared file absent,
-		// which can only be read as "checked, nothing exported". The honest answer is
-		// that an entry under this id exists and cannot be attributed.
-		// A typed revision puts the item in the Kometa pass; nothing retained a
-		// legacy destination for it, which is the case that used to skip the read.
-		await seedRevision({ id: 'revision-1', mediaItemId: ITEMS.movie, destination: 'kometa' });
-		files.set(
-			'/kometa/posterpilot.yml',
-			'metadata:\n  105:\n    url_poster: https://example.test/legacy.jpg\n'
-		);
-
-		await refresher().refreshKometaCoverage({ serverInstanceId: 'server-a' });
-
-		const kometaRows = (await coverageRows()).filter((row) => row.destination === 'kometa');
-		expect(kometaRows.length).toBeGreaterThan(0);
-		// Unknown, never missing, and never attributed to the movie.
-		expect(kometaRows.every((row) => row.status === 'unknown')).toBe(true);
-		expect(kometaRows.some((row) => row.status === 'exported_to_kometa')).toBe(false);
-	});
-
-	it('reports an absent file as missing and an unparseable one as unknown', async () => {
-		await seedRevision({ id: 'revision-1', mediaItemId: ITEMS.movie, destination: 'kometa' });
-		const refresh = refresher();
-
-		await refresh.refreshKometaCoverage({ serverInstanceId: 'server-a' });
-		expect((await coverageRows())[0]).toMatchObject({
-			status: 'missing',
-			evidenceSource: 'kometa_no_entry'
-		});
-
-		// Two entries under one logical key: the file cannot be read reliably, and
-		// reporting `missing` from that would mark an exported library uncovered.
-		files.set(MOVIES, "metadata:\n  105:\n    url_poster: a\n  '105':\n    url_poster: b\n");
-		await refresh.refreshKometaCoverage({ serverInstanceId: 'server-a' });
-		expect((await coverageRows())[0]).toMatchObject({
-			status: 'unknown',
-			evidenceSource: 'kometa_file_unreadable'
-		});
-	});
-
-	it('produces unknown rather than missing when the directory cannot be read', async () => {
-		await seedRevision({ id: 'revision-1', mediaItemId: ITEMS.movie, destination: 'kometa' });
-		const refresh = createCoverageRefresher({
-			database: db,
-			store,
-			clock: () => NOW,
-			loadKometaDirectory: async () => '/kometa',
-			readMetadataFile: () => {
-				throw new Error('EACCES');
-			}
-		});
-
-		await refresh.refreshKometaCoverage({ serverInstanceId: 'server-a' });
-		expect((await coverageRows())[0]).toMatchObject({
-			status: 'unknown',
-			evidenceSource: 'kometa_file_unreadable'
-		});
-	});
-
-	it('leaves the projection alone when no Kometa directory resolves', async () => {
-		await seedRevision({ id: 'revision-1', mediaItemId: ITEMS.movie, destination: 'kometa' });
-		files.set(MOVIES, 'metadata:\n  105:\n    url_poster: https://example.test/a.jpg\n');
-		const withDirectory = refresher();
-		await withDirectory.refreshKometaCoverage({ serverInstanceId: 'server-a' });
-		expect(await coverageRows()).toHaveLength(1);
-
-		const withoutDirectory = createCoverageRefresher({
-			database: db,
-			store,
-			clock: () => NOW,
-			loadKometaDirectory: async () => null,
-			readMetadataFile: () => null
-		});
-		expect(await withoutDirectory.refreshKometaCoverage({ serverInstanceId: 'server-a' })).toEqual(
-			[]
-		);
-		// Deleting evidence because we could not look is the same mistake as reporting
-		// `missing` for an unreadable file.
-		expect(await coverageRows()).toHaveLength(1);
-	});
-
-	it('keeps a movie and a show sharing a TMDB number in separate files and identities', async () => {
-		await seedRevision({ id: 'revision-1', mediaItemId: ITEMS.movie, destination: 'kometa' });
-		await seedRevision({ id: 'revision-2', mediaItemId: ITEMS.show, destination: 'kometa' });
-		files.set(MOVIES, 'metadata:\n  105:\n    url_poster: https://example.test/a.jpg\n');
-		files.set('/kometa/posterpilot-shows.yml', 'metadata:\n  9105:\n    url_poster: b\n');
-
-		await refresher().refreshKometaCoverage({ serverInstanceId: 'server-a' });
-
-		const rows = await coverageRows();
-		expect(rows.map((row) => [row.canonicalKey, row.status]).sort()).toEqual([
-			['movie:105', 'exported_to_kometa'],
-			['tv:105', 'exported_to_kometa']
-		]);
-	});
-
-	it('reports absence for an item Kometa carries no identifier for', async () => {
-		await db
-			.update(mediaItems)
-			.set({ tmdbId: null, imdbId: null })
-			.where(eq(mediaItems.id, ITEMS.movie));
-		await seedRevision({ id: 'revision-1', mediaItemId: ITEMS.movie, destination: 'kometa' });
-
-		await refresher().refreshKometaCoverage({ serverInstanceId: 'server-a' });
-
-		expect((await coverageRows())[0]).toMatchObject({
-			status: 'missing',
-			evidenceSource: 'kometa_unidentified',
-			canonicalKey: null
-		});
 	});
 });
 
@@ -460,8 +319,6 @@ describe('stale sweep re-observation', () => {
 			database: db,
 			store,
 			clock: () => NOW,
-			loadKometaDirectory: async () => null,
-			readMetadataFile: () => null,
 			observeServerArtwork: async (input) => {
 				observed.push(input);
 			}
@@ -491,8 +348,6 @@ describe('stale sweep re-observation', () => {
 			database: db,
 			store,
 			clock: () => NOW,
-			loadKometaDirectory: async () => null,
-			readMetadataFile: () => null,
 			observeServerArtwork: async () => {
 				throw new Error('server unreachable');
 			}
@@ -532,9 +387,7 @@ describe('refreshCoverageAfter', () => {
 				}
 			} as never,
 			store,
-			clock: () => NOW,
-			loadKometaDirectory: async () => '/kometa',
-			readMetadataFile: () => null
+			clock: () => NOW
 		});
 
 		await expect(
@@ -565,7 +418,7 @@ describe('stale reads', () => {
 		});
 		await seedSlotState(ITEMS.movie, 'sha-a');
 		const refresh = refresher();
-		await refresh.refreshServerCoverage({ serverInstanceId: 'server-a' });
+		await refresh.refreshCoverage({ serverInstanceId: 'server-a' });
 		expect((await coverageRows())[0]).toMatchObject({ status: 'applied_on_server' });
 
 		// Someone re-postered the title directly on the server. Nothing tells us; only
@@ -594,11 +447,11 @@ describe('stale reads', () => {
 		});
 		await seedSlotState(ITEMS.movie, 'sha-a');
 		const refresh = refresher();
-		await refresh.refreshServerCoverage({ serverInstanceId: 'server-a' });
+		await refresh.refreshCoverage({ serverInstanceId: 'server-a' });
 
 		expect(
 			await refresh.refreshStaleCoverage({ serverInstanceId: 'server-a', limit: 10 })
-		).toHaveLength(2);
+		).toHaveLength(1);
 		expect(
 			await refresh.refreshStaleCoverage({
 				serverInstanceId: 'server-a',

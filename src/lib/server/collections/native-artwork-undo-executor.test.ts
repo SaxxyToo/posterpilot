@@ -160,8 +160,7 @@ function harness(options: { backgroundFails?: boolean } = {}) {
 				isOriginal: false,
 				retainedUntil: null,
 				createdAt: NOW
-			})),
-			captureValue: vi.fn()
+			}))
 		},
 		ledger: {
 			createGroup: vi.fn(async () => ({ id: 'undo-group' }) as never),
@@ -179,8 +178,6 @@ function harness(options: { backgroundFails?: boolean } = {}) {
 				} as never;
 			})
 		},
-		readKometa: vi.fn(async () => undefined),
-		mutateKometa: vi.fn(),
 		clock: () => NOW
 	});
 	return {

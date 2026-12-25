@@ -576,6 +576,7 @@ export function createArtworkRevisionHistoryRepository(database: Database) {
 						`${row.revision.destination}:${row.revision.kind}:${row.revision.season ?? 'root'}:${row.revision.episode ?? 'root'}`
 					),
 					undoAvailable:
+						row.revision.destination === 'server' &&
 						priorState !== null &&
 						priorState !== 'unavailable' &&
 						row.revision.afterSnapshotId !== null &&

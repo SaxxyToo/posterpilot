@@ -19,12 +19,12 @@ function scopeError(error: CollectionApplyScopeError): Response {
 
 export const POST: RequestHandler = async ({ params, request }) => {
 	const body = (await request.json().catch(() => ({}))) as {
-		method?: 'plex' | 'server' | 'kometa' | 'both';
+		method?: 'plex' | 'server';
 	};
 	if (
 		!params.id ||
 		Object.keys(body).some((key) => key !== 'method') ||
-		(body.method !== undefined && !['plex', 'server', 'kometa', 'both'].includes(body.method))
+		(body.method !== undefined && !['plex', 'server'].includes(body.method))
 	) {
 		return json({ error: { code: 'invalid_request' } }, { status: 400 });
 	}

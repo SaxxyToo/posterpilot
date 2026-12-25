@@ -38,7 +38,7 @@
 			unavailableCount: number;
 			targetCount: number;
 			slotCount: number;
-			destinations: { server: number; kometa: number };
+			destinations: { server: number };
 			restoreStates: { present: number; absent: number; unavailable: number };
 		};
 	};

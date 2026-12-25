@@ -85,9 +85,7 @@ export function parseActiveItemUndoScope(body: JsonObject): ActiveItemUndoScope 
 		}
 		case 'destination': {
 			const destination = values.destination ?? body.destination;
-			return destination === 'server' || destination === 'kometa'
-				? { kind: 'destination', destination }
-				: null;
+			return destination === 'server' ? { kind: 'destination', destination } : null;
 		}
 		case 'group': {
 			const revisionGroupId = nonEmptyString(

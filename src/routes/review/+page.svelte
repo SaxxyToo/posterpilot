@@ -441,7 +441,7 @@
 			<!--
 				Coverage sits with the availability filters, not with the state chips
 				above: state is where the user is in their workflow, coverage is what
-				actually reached a server or a Kometa file, and filtering by one must
+				actually reached a server, and filtering by one must
 				never quietly filter by the other.
 			-->
 			<select

@@ -323,7 +323,7 @@ async function loadEffectiveDefaults(): Promise<ApplyPlannerDefaults> {
 export interface DatabaseApplyPlannerOptions {
 	/**
 	 * Resolve concrete server child ids, capabilities, current target identities,
-	 * and Kometa file/entry fingerprints. It must be read-only.
+	 * fingerprints. It must be read-only.
 	 */
 	resolveDestinationSlots(input: ResolveApplyDestinationsInput): Promise<DestinationSlotSnapshot[]>;
 	loadDefaults?: () => Promise<ApplyPlannerDefaults>;

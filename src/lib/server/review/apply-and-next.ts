@@ -32,7 +32,7 @@ export class ApplyAndNextError extends Error {
 interface ApplyOperationProjection {
 	id: string;
 	target: { serverInstanceId: string; mediaItemId: number };
-	destination: 'server' | 'kometa';
+	destination: 'server';
 	slot: { kind: string; season: number | null; episode: number | null };
 	selection: { url: string; provider?: string | null };
 }

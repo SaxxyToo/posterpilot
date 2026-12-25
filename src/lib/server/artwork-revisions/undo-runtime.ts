@@ -1,50 +1,12 @@
 import { env } from '$env/dynamic/private';
-import { AsyncLocalStorage } from 'node:async_hooks';
-import { resolve } from 'node:path';
-import type { AppConfig } from '$lib/server/config';
-import { resolveConfig } from '$lib/server/config';
 import { resolveDataPaths } from '$lib/server/data-paths';
 import { refreshCoverageAfter } from '$lib/server/coverage/refresh';
 import { db } from '$lib/server/db';
-import {
-	canonicalConfigPath,
-	freezeConfigPath,
-	readConfigAtBinding,
-	recoverConfigQuarantineAtBinding,
-	withConfigLocks,
-	writeConfigAtomicAtBinding,
-	type ConfigPathBinding
-} from '$lib/server/kometa/config-io';
-import {
-	kometaBindingErrorCode,
-	resolveKometaServerBinding,
-	type ResolvedKometaServerBinding
-} from '$lib/server/kometa/server-binding';
-import { assertNoPendingKometaConfigMutationWhileOwned } from '$lib/server/kometa/config-mutation-recovery';
-import { LEGACY_FILENAME, kometaYamlMappingKey } from '$lib/server/kometa/destination';
-import {
-	withKometaMigrationControlLock,
-	type KometaMigrationControlLease
-} from '$lib/server/kometa/migration-control-lock';
-import {
-	kometaMigrationCollisionState,
-	type KometaMigrationCollisionState
-} from '$lib/server/kometa/migration-state';
-import { loadKometaMigrationJournalForGuard } from '$lib/server/kometa/migration-store';
 import { enqueueJobDetailed } from '$lib/server/jobs/runner';
 import { assertMutationsAllowed } from '$lib/server/maintenance';
-import {
-	inspectKometaCollisionGuard,
-	kometaOutputDirectory
-} from '$lib/server/plans/apply-destinations';
 import { createDatabaseApplyServerRegistry } from '$lib/server/plans/apply-server-registry';
 import { operationPlanStore } from '$lib/server/plans/operation-plan-store';
 import { getMediaItem } from '$lib/server/queries';
-import {
-	kometaSlotFingerprint,
-	readKometaSlot,
-	restoreKometaSlot
-} from '$lib/server/revisions/kometa-state';
 import { getActiveServerInstance } from '$lib/server/server-instances';
 import { createLiveArtworkLockManager } from './artwork-locks-db';
 import { createArtworkRevisionLedger } from './ledger';
@@ -54,9 +16,7 @@ import {
 	createArtworkUndoExecutor,
 	type ArtworkUndoExecutionResult,
 	type ArtworkUndoExecutor,
-	type ArtworkUndoKometaPreflightTarget,
-	type ExecuteArtworkUndoInput,
-	type UndoKometaMutationInput
+	type ExecuteArtworkUndoInput
 } from './undo-executor';
 import {
 	assertUndoPlanPayload,
@@ -71,8 +31,7 @@ import {
 	createArtworkUndoPlanner,
 	type ArtworkUndoPlannerDependencies,
 	type ArtworkUndoPreview,
-	type ConfirmedArtworkUndoPlan,
-	type UndoKometaDestination
+	type ConfirmedArtworkUndoPlan
 } from './undo-planner';
 
 export type ActiveItemUndoScope =
@@ -80,7 +39,7 @@ export type ActiveItemUndoScope =
 	| { kind: 'revision'; revisionId: string }
 	| { kind: 'slot'; slot: UndoPlanSlot }
 	| { kind: 'season'; season: number }
-	| { kind: 'destination'; destination: 'server' | 'kometa' }
+	| { kind: 'destination'; destination: 'server' }
 	| { kind: 'group'; revisionGroupId: string };
 
 export interface PreviewActiveItemArtworkUndoInput {
@@ -107,13 +66,9 @@ type ArtworkUndoRuntimeErrorCode =
 	| 'server_instance_not_found'
 	| 'item_not_found'
 	| 'undo_scope_not_found'
-	| 'plan_scope_mismatch'
-	| 'kometa_server_binding_mismatch'
-	| 'undo_kometa_unavailable'
-	| 'undo_kometa_write_failed'
-	| 'plan_stale';
+	| 'plan_scope_mismatch';
 
-/** Locale-neutral runtime failure. No path, URL, credential, or YAML value is retained. */
+/** Locale-neutral runtime failure. No path, URL, or credential is retained. */
 class ArtworkUndoRuntimeError extends Error {
 	constructor(readonly code: ArtworkUndoRuntimeErrorCode | string) {
 		super(code);
@@ -205,7 +160,7 @@ function scopedUndoPlan(
 			}
 			return { kind: 'season', serverInstanceId, mediaItemId, season: scope.season };
 		case 'destination':
-			if (scope.destination !== 'server' && scope.destination !== 'kometa') {
+			if (scope.destination !== 'server') {
 				throw new ArtworkUndoRuntimeError('invalid_request');
 			}
 			return {
@@ -329,302 +284,6 @@ export function createArtworkUndoRuntime(dependencies: ArtworkUndoRuntimeDepende
 	return { preview, confirm };
 }
 
-export interface BoundKometaUndoAccessDependencies {
-	loadConfig(): Promise<AppConfig>;
-	resolveBinding(serverInstanceId: string | null): Promise<ResolvedKometaServerBinding>;
-	loadMigrationState(serverInstanceId: string): Promise<KometaMigrationCollisionState | null>;
-	assertNoPendingConfigMutationWhileOwned?(
-		assertControlLockOwned: () => Promise<KometaMigrationControlLease>
-	): Promise<unknown>;
-	freezePath(path: string): ConfigPathBinding;
-	readAtBinding(binding: ConfigPathBinding): string | null;
-	recoverAtBinding(binding: ConfigPathBinding): unknown;
-	writeAtBinding(
-		binding: ConfigPathBinding,
-		text: string,
-		stamp: string,
-		opts: { expectedSource: string | null }
-	): unknown;
-	withLocks<T>(paths: readonly string[], operation: () => Promise<T>): Promise<T>;
-	withControlLock<T>(
-		operation: (assertOwned: () => Promise<KometaMigrationControlLease>) => Promise<T>
-	): Promise<T>;
-	clock?: () => Date;
-}
-
-interface BoundKometaUndoTarget {
-	config: AppConfig;
-	path: string;
-	guardPaths: string[];
-}
-
-interface ActiveBoundKometaUndoCommit {
-	serverInstanceId: string;
-	destinationKey: string;
-	binding: ConfigPathBinding;
-	assertOwned: () => Promise<void>;
-}
-
-async function boundKometaTarget(
-	serverInstanceId: string,
-	destination: UndoKometaDestination,
-	dependencies: BoundKometaUndoAccessDependencies
-): Promise<BoundKometaUndoTarget> {
-	const config = await dependencies.loadConfig();
-	if (config.kometaServerInstanceId !== serverInstanceId) {
-		throw new ArtworkUndoRuntimeError('kometa_server_binding_mismatch');
-	}
-	const resolvedBinding = await dependencies.resolveBinding(config.kometaServerInstanceId);
-	if (resolvedBinding.status !== 'ready' || resolvedBinding.binding?.id !== serverInstanceId) {
-		const code =
-			resolvedBinding.status === 'ready'
-				? 'kometa_server_binding_mismatch'
-				: kometaBindingErrorCode(resolvedBinding.status);
-		throw new ArtworkUndoRuntimeError(code);
-	}
-	const outputDirectory = kometaOutputDirectory(config);
-	const path = resolve(outputDirectory, destination.filename);
-	const guardPaths = new Set<string>();
-	if (config.kometaConfigPath) guardPaths.add(config.kometaConfigPath);
-	guardPaths.add(resolve(outputDirectory, LEGACY_FILENAME));
-	guardPaths.add(path);
-	return {
-		config,
-		path,
-		guardPaths: [...guardPaths].sort((first, second) =>
-			first < second ? -1 : first > second ? 1 : 0
-		)
-	};
-}
-
-function sameOptionalConfigPath(first: string | null, second: string | null): boolean {
-	return (
-		(first === null && second === null) ||
-		(first !== null &&
-			second !== null &&
-			canonicalConfigPath(first) === canonicalConfigPath(second))
-	);
-}
-
-function assertSameKometaUndoTarget(
-	planned: BoundKometaUndoTarget,
-	live: BoundKometaUndoTarget,
-	binding: ConfigPathBinding
-): void {
-	if (
-		planned.config.kometaServerInstanceId !== live.config.kometaServerInstanceId ||
-		planned.config.kometaMetadataPathPrefix !== live.config.kometaMetadataPathPrefix ||
-		!sameOptionalConfigPath(planned.config.kometaConfigPath, live.config.kometaConfigPath) ||
-		canonicalConfigPath(kometaOutputDirectory(planned.config)) !==
-			canonicalConfigPath(kometaOutputDirectory(live.config)) ||
-		canonicalConfigPath(live.path) !== binding.canonicalPath
-	) {
-		throw new ArtworkUndoRuntimeError('plan_stale');
-	}
-}
-
-function assertMigrationAllowsKometaUndo(
-	config: AppConfig,
-	destination: UndoKometaDestination,
-	migration: KometaMigrationCollisionState | null
-): void {
-	if (migration && migration.status !== 'completed' && migration.status !== 'rolled_back') {
-		throw new ArtworkUndoRuntimeError('plan_stale');
-	}
-	if (
-		destination.version === 2 &&
-		inspectKometaCollisionGuard(config, migration).migrationRequired
-	) {
-		throw new ArtworkUndoRuntimeError('plan_stale');
-	}
-}
-
-function currentKometaMatches(
-	current: ReturnType<typeof readKometaSlot>,
-	expected: UndoKometaMutationInput['expectedCurrent']
-): boolean {
-	if (current.state !== expected.state) return false;
-	if (current.state === 'absent') return expected.fingerprint === null;
-	return kometaSlotFingerprint(current) === expected.fingerprint;
-}
-
-/**
- * One-file Kometa adapter with physical-path CAS and a cross-process migration fence.
- * Config/legacy/target path locks are always acquired before the durable control lease.
- */
-export function createBoundKometaUndoAccess(dependencies: BoundKometaUndoAccessDependencies) {
-	const clock = dependencies.clock ?? (() => new Date());
-	const assertNoPendingConfigMutationWhileOwned =
-		dependencies.assertNoPendingConfigMutationWhileOwned ??
-		assertNoPendingKometaConfigMutationWhileOwned;
-	const activeCommit = new AsyncLocalStorage<ActiveBoundKometaUndoCommit>();
-
-	async function preflightKometa(
-		targets: readonly ArtworkUndoKometaPreflightTarget[]
-	): Promise<void> {
-		const uniqueTargets = new Map<string, ArtworkUndoKometaPreflightTarget>();
-		for (const target of targets) {
-			uniqueTargets.set(`${target.serverInstanceId}\0${target.destination.key}`, target);
-		}
-		if (uniqueTargets.size === 0) return;
-		const planned = await Promise.all(
-			[...uniqueTargets.values()].map(async (target) => {
-				const resolved = await boundKometaTarget(
-					target.serverInstanceId,
-					target.destination,
-					dependencies
-				);
-				return { target, resolved, binding: dependencies.freezePath(resolved.path) };
-			})
-		);
-		const guardPaths = [...new Set(planned.flatMap(({ resolved }) => resolved.guardPaths))].sort(
-			(first, second) => (first < second ? -1 : first > second ? 1 : 0)
-		);
-		await dependencies.withLocks(guardPaths, () =>
-			dependencies.withControlLock(async (assertControlLockOwned) => {
-				await assertControlLockOwned();
-				try {
-					await assertNoPendingConfigMutationWhileOwned(assertControlLockOwned);
-				} catch {
-					throw new ArtworkUndoRuntimeError('plan_stale');
-				}
-				const migrations = new Map<string, Promise<KometaMigrationCollisionState | null>>();
-				for (const { target, resolved, binding } of planned) {
-					let migration = migrations.get(target.serverInstanceId);
-					if (!migration) {
-						migration = dependencies.loadMigrationState(target.serverInstanceId);
-						migrations.set(target.serverInstanceId, migration);
-					}
-					const [live, liveMigration] = await Promise.all([
-						boundKometaTarget(target.serverInstanceId, target.destination, dependencies),
-						migration
-					]);
-					assertSameKometaUndoTarget(resolved, live, binding);
-					assertMigrationAllowsKometaUndo(live.config, target.destination, liveMigration);
-				}
-				await assertControlLockOwned();
-			})
-		);
-	}
-
-	async function withKometaCommit<T>(
-		serverInstanceId: string,
-		destination: UndoKometaDestination,
-		commit: (assertOwned: () => Promise<void>) => Promise<T>
-	): Promise<T> {
-		const planned = await boundKometaTarget(serverInstanceId, destination, dependencies);
-		const binding = dependencies.freezePath(planned.path);
-		return dependencies.withLocks(planned.guardPaths, () =>
-			dependencies.withControlLock(async (assertControlLockOwned) => {
-				const assertOwned = async (): Promise<void> => {
-					await assertControlLockOwned();
-					const [live, migration] = await Promise.all([
-						boundKometaTarget(serverInstanceId, destination, dependencies),
-						dependencies.loadMigrationState(serverInstanceId),
-						assertNoPendingConfigMutationWhileOwned(assertControlLockOwned).catch(() => {
-							throw new ArtworkUndoRuntimeError('plan_stale');
-						})
-					]);
-					assertSameKometaUndoTarget(planned, live, binding);
-					assertMigrationAllowsKometaUndo(live.config, destination, migration);
-					// No writer following the control protocol can install a migration or
-					// config checkpoint after this assertion and before synchronous bound I/O.
-					await assertControlLockOwned();
-				};
-
-				await assertOwned();
-				dependencies.recoverAtBinding(binding);
-				await assertOwned();
-				return activeCommit.run(
-					{
-						serverInstanceId,
-						destinationKey: destination.key,
-						binding,
-						assertOwned
-					},
-					() => commit(assertOwned)
-				);
-			})
-		);
-	}
-
-	async function readKometa(
-		serverInstanceId: string,
-		destination: UndoKometaDestination
-	): Promise<string | null> {
-		const current = activeCommit.getStore();
-		if (
-			current?.serverInstanceId === serverInstanceId &&
-			current.destinationKey === destination.key
-		) {
-			return dependencies.readAtBinding(current.binding);
-		}
-		const target = await boundKometaTarget(serverInstanceId, destination, dependencies);
-		return dependencies.withLocks([target.path], async () => {
-			const binding = dependencies.freezePath(target.path);
-			return dependencies.readAtBinding(binding);
-		});
-	}
-
-	async function mutateKometa(
-		input: UndoKometaMutationInput,
-		assertCommitOwned?: () => Promise<void>
-	): Promise<void> {
-		const currentCommit = activeCommit.getStore();
-		if (
-			!currentCommit ||
-			currentCommit.serverInstanceId !== input.serverInstanceId ||
-			currentCommit.destinationKey !== input.destination.key
-		) {
-			return withKometaCommit(input.serverInstanceId, input.destination, (assertOwned) =>
-				mutateKometa(input, assertCommitOwned ?? assertOwned)
-			);
-		}
-		const assertOwned = async (): Promise<void> => {
-			// The active runtime fence is authoritative. A caller-supplied assertion may
-			// only strengthen it; it must never replace or weaken lease ownership.
-			await currentCommit.assertOwned();
-			await assertCommitOwned?.();
-		};
-		await assertOwned();
-		const source = dependencies.readAtBinding(currentCommit.binding);
-		const raw = source ?? '';
-		try {
-			let current: ReturnType<typeof readKometaSlot>;
-			try {
-				current = readKometaSlot(raw, kometaYamlMappingKey(input.destination), input.slot);
-			} catch {
-				throw new ArtworkUndoRuntimeError('undo_kometa_unavailable');
-			}
-			if (!currentKometaMatches(current, input.expectedCurrent)) {
-				throw new ArtworkUndoRuntimeError('plan_stale');
-			}
-
-			const next = restoreKometaSlot(
-				raw,
-				kometaYamlMappingKey(input.destination),
-				input.slot,
-				input.restore
-			);
-			const stamp = new Date(clock().getTime());
-			if (!Number.isFinite(stamp.getTime())) {
-				throw new ArtworkUndoRuntimeError('undo_kometa_write_failed');
-			}
-			// This is the final await before synchronous bound compare-and-set I/O.
-			await assertOwned();
-			dependencies.writeAtBinding(currentCommit.binding, next, stamp.toISOString(), {
-				expectedSource: source
-			});
-			await assertOwned();
-		} catch (error) {
-			if (error instanceof ArtworkUndoRuntimeError) throw error;
-			throw new ArtworkUndoRuntimeError('undo_kometa_write_failed');
-		}
-	}
-
-	return { preflightKometa, readKometa, mutateKometa, withKometaCommit };
-}
-
 let liveRuntime: ReturnType<typeof createArtworkUndoRuntime> | null = null;
 let liveExecutor: ArtworkUndoExecutor | null = null;
 
@@ -635,27 +294,11 @@ function executor(): ArtworkUndoExecutor {
 	const snapshotStore = new ArtworkSnapshotStore(
 		resolveArtworkSnapshotDirectory(resolveDataPaths(env.DATABASE_URL, env.APP_KEY_FILE))
 	);
-	const kometa = createBoundKometaUndoAccess({
-		loadConfig: resolveConfig,
-		resolveBinding: resolveKometaServerBinding,
-		loadMigrationState: async (serverInstanceId) =>
-			kometaMigrationCollisionState(await loadKometaMigrationJournalForGuard(serverInstanceId)),
-		freezePath: freezeConfigPath,
-		readAtBinding: readConfigAtBinding,
-		recoverAtBinding: recoverConfigQuarantineAtBinding,
-		writeAtBinding: writeConfigAtomicAtBinding,
-		withLocks: withConfigLocks,
-		withControlLock: withKometaMigrationControlLock
-	});
 	liveExecutor = createArtworkUndoExecutor({
 		serverRegistry,
 		snapshots: createArtworkSnapshotRepository(db, snapshotStore),
 		ledger: createArtworkRevisionLedger(db),
-		artworkLocks: createLiveArtworkLockManager(db),
-		preflightKometa: kometa.preflightKometa,
-		readKometa: kometa.readKometa,
-		mutateKometa: kometa.mutateKometa,
-		withKometaCommit: kometa.withKometaCommit
+		artworkLocks: createLiveArtworkLockManager(db)
 	});
 	return liveExecutor;
 }
@@ -663,22 +306,9 @@ function executor(): ArtworkUndoExecutor {
 function runtime() {
 	if (liveRuntime) return liveRuntime;
 	const serverRegistry = createDatabaseApplyServerRegistry();
-	const kometa = createBoundKometaUndoAccess({
-		loadConfig: resolveConfig,
-		resolveBinding: resolveKometaServerBinding,
-		loadMigrationState: async (serverInstanceId) =>
-			kometaMigrationCollisionState(await loadKometaMigrationJournalForGuard(serverInstanceId)),
-		freezePath: freezeConfigPath,
-		readAtBinding: readConfigAtBinding,
-		recoverAtBinding: recoverConfigQuarantineAtBinding,
-		writeAtBinding: writeConfigAtomicAtBinding,
-		withLocks: withConfigLocks,
-		withControlLock: withKometaMigrationControlLock
-	});
 	const plannerDependencies: ArtworkUndoPlannerDependencies = {
 		database: db,
 		serverRegistry,
-		readKometa: kometa.readKometa,
 		planStore: operationPlanStore
 	};
 	liveRuntime = createArtworkUndoRuntime({

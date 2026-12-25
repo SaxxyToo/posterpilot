@@ -118,7 +118,7 @@ export async function createApplicationBackup(
 ): Promise<CreatedApplicationBackup> {
 	// Resolving config first materializes the generated key when encrypted persisted
 	// settings need it, ensuring the matching key is included in the bundle.
-	const config = await resolveConfig();
+	await resolveConfig();
 	const dataPaths = resolveDataPaths(env.DATABASE_URL, env.APP_KEY_FILE);
 
 	const created = await createBackupBundle({
@@ -129,18 +129,7 @@ export async function createApplicationBackup(
 		trigger: options.trigger ?? 'manual',
 		protected: options.protected,
 		keySource: effectiveKeySource(dataPaths),
-		externalPaths: [
-			{
-				kind: 'kometa_assets',
-				path: config.kometaAssetsDir,
-				expectedType: 'directory'
-			},
-			{
-				kind: 'kometa_config',
-				path: config.kometaConfigPath,
-				expectedType: 'file'
-			}
-		]
+		externalPaths: []
 	});
 	let retention: ApplicationBackupRetentionOutcome;
 	try {

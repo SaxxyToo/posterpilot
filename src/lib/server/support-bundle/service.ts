@@ -1,5 +1,4 @@
 import { desc } from 'drizzle-orm';
-import { isAbsolute } from 'node:path';
 import { db, databaseClient } from '$lib/server/db';
 import {
 	events,
@@ -195,18 +194,6 @@ export async function createSupportBundle(includeTitles = false) {
 			tmdb: config.providerTmdb,
 			fanart: config.providerFanart,
 			thePosterDb: config.providerThePosterDb
-		},
-		paths: {
-			kometaAssets: {
-				configured: config.kometaAssetsDir.trim() !== '',
-				absolute: isAbsolute(config.kometaAssetsDir),
-				expectedType: 'directory'
-			},
-			kometaConfig: {
-				configured: config.kometaConfigPath.trim() !== '',
-				absolute: config.kometaConfigPath ? isAbsolute(config.kometaConfigPath) : false,
-				expectedType: 'file'
-			}
 		},
 		behavior: {
 			defaultApplyMethod: config.defaultApplyMethod,

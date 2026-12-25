@@ -19,22 +19,9 @@ import {
 	mediaCollections,
 	mediaItems
 } from '$lib/server/db/schema';
-import {
-	kometaYamlMappingKey,
-	parseKometaDestinationKey,
-	parseKometaLegacyDestinationKey,
-	type KometaDestinationV2,
-	type KometaLegacyDestinationV1
-} from '$lib/server/kometa/destination';
-import { recordedKometaDestination } from '$lib/server/kometa/recorded-destination';
 import type { ApplyServerRegistry } from '$lib/server/plans/apply-server-registry';
 import { canonicalJson, hashCanonicalJson } from '$lib/server/plans/canonical-json';
 import { sha256Bytes } from '$lib/server/revisions/verification';
-import {
-	kometaSlotFingerprint,
-	readKometaSlot,
-	type KometaSlotSnapshotValue
-} from '$lib/server/revisions/kometa-state';
 import {
 	assertUndoPlanPayload,
 	buildUndoPlan,
@@ -114,22 +101,9 @@ export interface UndoOperationPlanStore {
 	): Promise<UndoStoredOperationPlan<T>>;
 }
 
-/**
- * Return the current PosterPilot-managed YAML, `null` when the file does not
- * exist, or `undefined` when it cannot be observed. Throws are also treated as
- * an unavailable observation. No raw YAML leaves this module.
- */
-export type UndoKometaDestination = KometaDestinationV2 | KometaLegacyDestinationV1;
-
-export type UndoKometaReader = (
-	serverInstanceId: string,
-	destination: UndoKometaDestination
-) => Promise<string | null | undefined>;
-
 export interface ArtworkUndoPlannerDependencies {
 	database: Database;
 	serverRegistry: ApplyServerRegistry;
-	readKometa: UndoKometaReader;
 	planStore: UndoOperationPlanStore;
 	clock?: () => Date;
 }
@@ -161,7 +135,6 @@ export interface PublicUndoPreviewOperation {
 	serverInstanceId: string;
 	target: UndoPlanTarget;
 	destination: UndoPlanDestination;
-	kometaDestination?: UndoKometaDestination;
 	slot: UndoPlanSlot;
 	current: {
 		state: FrozenUndoCurrentState['state'];
@@ -283,7 +256,7 @@ function assertScope(scope: UndoPlanScope): void {
 			return;
 		case 'destination':
 			assertTarget(scope.target);
-			if (scope.destination !== 'server' && scope.destination !== 'kometa') {
+			if (scope.destination !== 'server') {
 				plannerError('invalid_scope');
 			}
 			return;
@@ -361,6 +334,9 @@ async function loadRevisionRows(database: Database, scope: UndoPlanScope): Promi
 			and(
 				eq(artworkRevisions.serverInstanceId, scope.serverInstanceId),
 				eq(artworkRevisions.outcome, 'success'),
+				// Databases from before Kometa export was removed still hold its
+				// revisions; there is no longer a file to restore them into.
+				eq(artworkRevisions.destination, 'server'),
 				ne(artworkRevisions.action, 'external_observation'),
 				isNotNull(artworkRevisions.beforeSnapshotId),
 				...revisionScopePredicates(scope)
@@ -417,14 +393,10 @@ function newestDestinationSlots(rows: RevisionRow[]): RevisionRow[] {
 			row.mediaItemId !== null
 				? `item:${row.mediaItemId}`
 				: `collection:${row.mediaCollectionId ?? ''}`;
-		const recordedDestination = recordedKometaDestination(row.provenance, null);
 		const key = [
 			row.serverInstanceId,
 			target,
 			row.destination,
-			row.destination === 'kometa'
-				? (recordedDestination?.key ?? 'kometa:legacy-unproven')
-				: 'server',
 			row.kind,
 			row.season ?? 'root',
 			row.episode ?? 'root'
@@ -537,21 +509,8 @@ async function loadBeforeSnapshot(
 	return snapshot;
 }
 
-function kometaSnapshotValue(value: unknown): KometaSlotSnapshotValue | null {
-	if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
-	const candidate = value as Record<string, unknown>;
-	return candidate.state === 'present' &&
-		typeof candidate.url === 'string' &&
-		candidate.url.length > 0
-		? { state: 'present', url: candidate.url }
-		: candidate.state === 'absent' && candidate.url === null
-			? { state: 'absent', url: null }
-			: null;
-}
-
 function classifySnapshot(
-	snapshot: Awaited<ReturnType<typeof loadBeforeSnapshot>>,
-	destination: UndoPlanDestination
+	snapshot: Awaited<ReturnType<typeof loadBeforeSnapshot>>
 ): FrozenUndoSnapshot {
 	if (snapshot.state === 'absent') {
 		return { state: 'absent', fingerprint: null, restorable: true };
@@ -559,14 +518,8 @@ function classifySnapshot(
 	if (snapshot.state !== 'present') {
 		return { state: 'unavailable', fingerprint: null, restorable: false };
 	}
-	if (destination === 'server') {
-		return snapshot.sha256 && SHA256.test(snapshot.sha256) && Boolean(snapshot.storagePath)
-			? { state: 'present', fingerprint: snapshot.sha256, restorable: true }
-			: { state: 'unavailable', fingerprint: null, restorable: false };
-	}
-	const value = kometaSnapshotValue(snapshot.value);
-	return value
-		? { state: 'present', fingerprint: kometaSlotFingerprint(value), restorable: true }
+	return snapshot.sha256 && SHA256.test(snapshot.sha256) && Boolean(snapshot.storagePath)
+		? { state: 'present', fingerprint: snapshot.sha256, restorable: true }
 		: { state: 'unavailable', fingerprint: null, restorable: false };
 }
 
@@ -679,29 +632,6 @@ async function readCurrentServerState(
 	}
 }
 
-async function readCurrentKometaState(
-	readKometa: UndoKometaReader,
-	serverInstanceId: string,
-	destination: UndoKometaDestination,
-	slot: UndoPlanSlot,
-	artworkVersion: number | null
-): Promise<FrozenUndoCurrentState> {
-	try {
-		const raw = await readKometa(serverInstanceId, destination);
-		if (raw === undefined) {
-			return { state: 'unavailable', fingerprint: null, artworkVersion };
-		}
-		const value = readKometaSlot(raw ?? '', kometaYamlMappingKey(destination), slot);
-		return {
-			state: value.state,
-			fingerprint: value.state === 'present' ? kometaSlotFingerprint(value) : null,
-			artworkVersion
-		};
-	} catch {
-		return { state: 'unavailable', fingerprint: null, artworkVersion };
-	}
-}
-
 type UndoServerBinding = Awaited<ReturnType<ApplyServerRegistry['resolve']>>;
 
 async function resolveServerBinding(
@@ -733,18 +663,6 @@ async function materializeRevisionCandidates(
 	const targetCache = new Map<string, Promise<TargetRecord>>();
 	const seasonCache = new Map<string, Awaited<ReturnType<typeof binding.server.listSeasons>>>();
 	const episodeCache = new Map<string, Awaited<ReturnType<typeof binding.server.listEpisodes>>>();
-	const kometaReads = new Map<string, Promise<string | null | undefined>>();
-	const readKometaOnce: UndoKometaReader = async (requestedServerInstanceId, destination) => {
-		if (requestedServerInstanceId !== serverInstanceId) {
-			plannerError('server_scope_mismatch', requestedServerInstanceId);
-		}
-		let pending = kometaReads.get(destination.filename);
-		if (!pending) {
-			pending = dependencies.readKometa(requestedServerInstanceId, destination);
-			kometaReads.set(destination.filename, pending);
-		}
-		return pending;
-	};
 	const candidates: UndoPlanCandidate[] = [];
 
 	for (const revision of revisions) {
@@ -770,7 +688,7 @@ async function materializeRevisionCandidates(
 			target.target,
 			slot
 		);
-		let snapshot = classifySnapshot(snapshotRow, revision.destination);
+		const snapshot = classifySnapshot(snapshotRow);
 		const artworkVersion = await loadArtworkVersion(
 			dependencies.database,
 			serverInstanceId,
@@ -778,43 +696,20 @@ async function materializeRevisionCandidates(
 			slot
 		);
 
-		let targetId: string;
-		let current: FrozenUndoCurrentState;
-		if (revision.destination === 'server') {
-			targetId = await resolveServerTargetId(
-				binding.server,
-				target,
-				slot,
-				seasonCache,
-				episodeCache
-			);
-			current = await readCurrentServerState(
-				binding.server,
-				target,
-				targetId,
-				slot,
-				artworkVersion
-			);
-		} else {
-			const kometaDestination = recordedKometaDestination(
-				revision.provenance,
-				snapshotRow.metadata
-			);
-			if (!kometaDestination) {
-				targetId = `kometa:unsafe:${revision.id}`;
-				current = { state: 'unavailable', fingerprint: null, artworkVersion };
-				snapshot = { state: 'unavailable', fingerprint: null, restorable: false };
-			} else {
-				targetId = kometaDestination.key;
-				current = await readCurrentKometaState(
-					readKometaOnce,
-					serverInstanceId,
-					kometaDestination,
-					slot,
-					artworkVersion
-				);
-			}
-		}
+		const targetId = await resolveServerTargetId(
+			binding.server,
+			target,
+			slot,
+			seasonCache,
+			episodeCache
+		);
+		const current = await readCurrentServerState(
+			binding.server,
+			target,
+			targetId,
+			slot,
+			artworkVersion
+		);
 
 		candidates.push({
 			revisionId: revision.id,
@@ -837,11 +732,6 @@ async function materializeRevisionCandidates(
 function publicOperation(
 	operation: UndoPlanPayloadV1['operations'][number]
 ): PublicUndoPreviewOperation {
-	const kometaDestination =
-		operation.destination === 'kometa'
-			? (parseKometaDestinationKey(operation.targetId) ??
-				parseKometaLegacyDestinationKey(operation.targetId))
-			: null;
 	return {
 		id: operation.id,
 		revisionId: operation.revisionId,
@@ -850,7 +740,6 @@ function publicOperation(
 		serverInstanceId: operation.serverInstanceId,
 		target: operation.target,
 		destination: operation.destination,
-		...(kometaDestination ? { kometaDestination } : {}),
 		slot: operation.slot,
 		current: {
 			state: operation.current.state,
@@ -945,7 +834,7 @@ async function assertFrozenOperationsFresh(
 
 /**
  * Re-read every exact revision, before-snapshot, provider target, live artwork,
- * Kometa slot, and slot version before atomically consuming the frozen plan.
+ * and slot version before atomically consuming the frozen plan.
  */
 export async function confirmArtworkUndoPlan(
 	input: ConfirmArtworkUndoPlanInput,

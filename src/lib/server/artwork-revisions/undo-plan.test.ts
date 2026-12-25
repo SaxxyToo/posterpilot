@@ -27,7 +27,6 @@ interface CandidateOptions {
 	revisionCreatedAt?: string;
 	serverInstanceId?: string;
 	target?: UndoPlanTarget;
-	destination?: 'server' | 'kometa';
 	targetId?: string;
 	slot?: UndoPlanSlot;
 	beforeSnapshotId?: string;
@@ -42,7 +41,7 @@ function candidate(options: CandidateOptions): UndoPlanCandidate {
 		revisionCreatedAt: options.revisionCreatedAt ?? '2026-07-11T11:00:00.000Z',
 		serverInstanceId: options.serverInstanceId ?? 'server-1',
 		target: options.target ?? ITEM_ONE,
-		destination: options.destination ?? 'server',
+		destination: 'server',
 		targetId: options.targetId ?? 'target-1',
 		slot: options.slot ?? ROOT_POSTER,
 		beforeSnapshotId: options.beforeSnapshotId ?? `snapshot-${options.revisionId}`,
@@ -74,12 +73,6 @@ function scopedCandidates(): UndoPlanCandidate[] {
 			revisionCreatedAt: '2026-07-11T11:06:00.000Z'
 		}),
 		candidate({
-			revisionId: 'rev-root-kometa',
-			revisionCreatedAt: '2026-07-11T11:05:00.000Z',
-			destination: 'kometa',
-			targetId: 'tmdb-1'
-		}),
-		candidate({
 			revisionId: 'rev-season-poster',
 			revisionCreatedAt: '2026-07-11T11:04:00.000Z',
 			targetId: 'season-target-1',
@@ -109,12 +102,8 @@ function scopedCandidates(): UndoPlanCandidate[] {
 
 describe('undo plan scopes', () => {
 	it.each([
-		['revision', scope('revision', { revisionId: 'rev-root-kometa' }), ['rev-root-kometa']],
-		[
-			'slot across destinations',
-			scope('slot', { target: ITEM_ONE, slot: ROOT_POSTER }),
-			['rev-root-server', 'rev-root-kometa']
-		],
+		['revision', scope('revision', { revisionId: 'rev-root-server' }), ['rev-root-server']],
+		['slot', scope('slot', { target: ITEM_ONE, slot: ROOT_POSTER }), ['rev-root-server']],
 		[
 			'season including episode child slots',
 			scope('season', { mediaItemId: 1, season: 1 }),
@@ -123,7 +112,7 @@ describe('undo plan scopes', () => {
 		[
 			'item',
 			scope('item', { mediaItemId: 1 }),
-			['rev-root-server', 'rev-season-poster', 'rev-title-card', 'rev-root-kometa']
+			['rev-root-server', 'rev-season-poster', 'rev-title-card']
 		],
 		[
 			'destination',
@@ -133,14 +122,7 @@ describe('undo plan scopes', () => {
 		[
 			'group including item and collection targets',
 			scope('group', { revisionGroupId: 'group-1' }),
-			[
-				'rev-root-server',
-				'rev-season-poster',
-				'rev-title-card',
-				'rev-root-kometa',
-				'rev-other-item',
-				'rev-collection'
-			]
+			['rev-root-server', 'rev-season-poster', 'rev-title-card', 'rev-other-item', 'rev-collection']
 		]
 	] as const)('selects the exact %s scope', (_label, selectedScope, expectedRevisionIds) => {
 		const payload = build(selectedScope, scopedCandidates());
@@ -191,13 +173,12 @@ describe('undo operation materialization', () => {
 		expect(reverse).toEqual(forward);
 	});
 
-	it('freezes server and Kometa states while representing absent and unavailable snapshots', () => {
+	it('freezes current states while representing absent and unavailable snapshots', () => {
 		const operations = [
 			candidate({ revisionId: 'rev-present' }),
 			candidate({
 				revisionId: 'rev-absent',
-				destination: 'kometa',
-				targetId: 'tmdb-1',
+				slot: { kind: 'background', season: null, episode: null },
 				current: {
 					state: 'absent',
 					fingerprint: null,
@@ -220,12 +201,12 @@ describe('undo operation materialization', () => {
 			actionableCount: 2,
 			unavailableCount: 1,
 			targetCount: 1,
-			slotCount: 2,
-			destinations: { server: 2, kometa: 1 },
+			slotCount: 3,
+			destinations: { server: 3 },
 			restoreStates: { present: 1, absent: 1, unavailable: 1 }
 		});
 		expect(
-			payload.operations.find((operation) => operation.destination === 'kometa')
+			payload.operations.find((operation) => operation.snapshot.state === 'absent')
 		).toMatchObject({
 			current: { state: 'absent', fingerprint: null, artworkVersion: null },
 			snapshot: { state: 'absent', fingerprint: null, restorable: true }
@@ -256,7 +237,6 @@ describe('undo operation materialization', () => {
 			'rev-root-server',
 			'rev-season-poster',
 			'rev-title-card',
-			'rev-root-kometa',
 			'rev-other-item',
 			'rev-collection'
 		]);
@@ -275,7 +255,7 @@ describe('undo operation materialization', () => {
 			canonicalJson: result.canonicalJson,
 			digest: result.digest
 		});
-		expect(result.digest).toBe('bdb03e3b997316f60d5b5ce47dc59354f5738cd123144d33716606fa67bc3782');
+		expect(result.digest).toBe('81d12aab40bcea0097e59c7b6a3eab3fd62b33b17b7dcdd24fac567a4be536d1');
 		expect(result.canonicalJson).not.toMatch(
 			/https?:|storagePath|storage_path|"url"|"value"|bytes|secret|token/i
 		);
@@ -393,7 +373,7 @@ describe('undo plan validation', () => {
 		]
 	] as const)('detects tampered %s', (_label, mutate) => {
 		const payload = structuredClone(
-			build(scope('slot', { target: ITEM_ONE, slot: ROOT_POSTER }), scopedCandidates())
+			build(scope('item', { mediaItemId: 1 }), scopedCandidates())
 		) as unknown as Record<string, any>;
 		mutate(payload);
 		expect(() => assertUndoPlanPayload(payload)).toThrow();

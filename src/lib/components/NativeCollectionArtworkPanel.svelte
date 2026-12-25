@@ -28,11 +28,7 @@
 		entity: {
 			available: boolean;
 			reason:
-				| 'not_native'
-				| 'provider_unknown'
-				| 'server_unavailable'
-				| 'server_scope_mismatch'
-				| null;
+				'not_native' | 'provider_unknown' | 'server_unavailable' | 'server_scope_mismatch' | null;
 		};
 		candidateSource: {
 			available: boolean;
@@ -97,7 +93,7 @@
 			unavailableCount: number;
 			targetCount: number;
 			slotCount: number;
-			destinations: { server: number; kometa: number };
+			destinations: { server: number };
 			restoreStates: { present: number; absent: number; unavailable: number };
 		};
 	};

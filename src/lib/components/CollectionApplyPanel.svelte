@@ -1,6 +1,5 @@
 <script lang="ts">
 	import JobProgress from '$lib/components/JobProgress.svelte';
-	import ApplySkipReasons from '$lib/components/ApplySkipReasons.svelte';
 	import { m } from '$lib/paraglide/messages';
 
 	type Preview = {
@@ -12,13 +11,13 @@
 			actionableItemCount: number;
 			operationCount: number;
 			skipCount: number;
-			destinations: { server: number; kometa: number };
+			destinations: { server: number };
 		};
 		items: Array<{
 			target: { mediaItemId: number };
 			operations: Array<{
 				id: string;
-				destination: 'server' | 'kometa';
+				destination: 'server';
 				slot: { kind: 'poster' | 'background' | 'title_card'; season: number | null };
 			}>;
 			skips: Array<{ code: string }>;
@@ -67,10 +66,6 @@
 		if (kind === 'poster') return m.collection_poster();
 		if (kind === 'background') return m.collection_background();
 		return m.collection_title_card();
-	}
-
-	function destinationLabel(destination: 'server' | 'kometa'): string {
-		return destination === 'server' ? m.item_history_server() : 'Kometa';
 	}
 
 	async function previewApply(): Promise<void> {
@@ -179,9 +174,6 @@
 					skips: preview.summary.skipCount
 				})}
 			</p>
-			<ApplySkipReasons
-				codes={preview.items.flatMap((item) => item.skips.map((skip) => skip.code))}
-			/>
 			<ul class="mt-3 max-h-64 space-y-2 overflow-y-auto pr-1">
 				{#each preview.items as item (item.target.mediaItemId)}
 					<li class="rounded-surface border border-border bg-surface/70 p-3 text-xs">
@@ -191,7 +183,7 @@
 						<div class="mt-2 flex flex-wrap gap-1.5">
 							{#each item.operations as operation (operation.id)}
 								<span class="badge badge-muted">
-									{slotLabel(operation.slot.kind)} · {destinationLabel(operation.destination)}
+									{slotLabel(operation.slot.kind)} · {m.item_history_server()}
 								</span>
 							{/each}
 							{#if item.skips.length}

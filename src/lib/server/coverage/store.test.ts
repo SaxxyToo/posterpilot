@@ -556,8 +556,8 @@ describe('reads the indexes exist for', () => {
 				observedAt: new Date('2026-06-01T00:00:00.000Z')
 			}),
 			observation({ observedAt: new Date('2026-07-01T00:00:00.000Z') }),
-			// A kometa row is restamped from the files on every rebuild, so even a
-			// child slot there is advanceable.
+			// Nothing reads Kometa files any more, so a row an earlier version left
+			// behind can never advance either.
 			observation({
 				destination: 'kometa',
 				status: 'exported_to_kometa',
@@ -571,10 +571,7 @@ describe('reads the indexes exist for', () => {
 			serverInstanceId: 'server-a',
 			observedBefore: new Date('2026-07-15T00:00:00.000Z')
 		});
-		expect(stale.map((row) => [row.destination, row.kind])).toEqual([
-			['kometa', 'poster'],
-			['server', 'poster']
-		]);
+		expect(stale.map((row) => [row.destination, row.kind])).toEqual([['server', 'poster']]);
 	});
 });
 

@@ -45,17 +45,6 @@ export function coverageSlot(raw: RawCoverageSlot): ApplySlot | null {
 	return episode === null ? { kind, season, episode: null } : null;
 }
 
-/**
- * Bounded structured context for the pane that explains a status.
- *
- * Only the metadata filename travels: it is one of three compile-time constants,
- * never a filesystem path. The fingerprint already has its own column and is a
- * hash, never a URL — this object reaches the client and the support bundle.
- */
-function evidenceDetail(evidence: CoverageEvidence): Record<string, unknown> | null {
-	return evidence.metadataFilename === null ? null : { metadataFile: evidence.metadataFilename };
-}
-
 /** `ApplySlotKind` and `CoverageSlotKind` are the same three slots, named twice. */
 function slotKind(kind: ApplySlotKind): CoverageSlotKind {
 	return kind;
@@ -84,7 +73,7 @@ export function toCoverageObservation(
 		evidenceSource: evidence.evidenceSource,
 		evidenceRevisionId: evidence.revisionId,
 		evidenceFingerprint: evidence.fingerprint,
-		evidenceDetail: evidenceDetail(evidence),
+		evidenceDetail: null,
 		observedAt: evidence.observedAt ?? refreshedAt
 	};
 }

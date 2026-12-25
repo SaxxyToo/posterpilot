@@ -154,12 +154,6 @@ describe('coverage selections', () => {
 		expect(await select('applied_on_this_server')).toEqual([ITEMS.movieA]);
 	});
 
-	it('never lets a Kometa export satisfy applied-on-this-server', async () => {
-		await cover(ITEMS.movieA, 'server-a', 'kometa', 'exported_to_kometa');
-		expect(await select('applied_on_this_server')).toEqual([]);
-		expect(await select('exported_to_kometa')).toEqual([ITEMS.movieA]);
-	});
-
 	it('treats an item with no coverage rows at all as needing artwork', async () => {
 		await cover(ITEMS.movieA, 'server-a', 'server', 'applied_on_server');
 		await cover(ITEMS.show, 'server-a', 'kometa', 'exported_to_kometa');

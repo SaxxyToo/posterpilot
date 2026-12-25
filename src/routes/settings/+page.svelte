@@ -279,16 +279,7 @@
 				body: JSON.stringify(payload)
 			});
 			if (!response.ok) {
-				const body = (await response.json().catch(() => null)) as {
-					error?: { code?: unknown };
-				} | null;
-				throw new Error(
-					body?.error?.code === 'kometa_migration_config_locked'
-						? 'kometa_migration_config_locked'
-						: body?.error?.code === 'kometa_config_recovery_required'
-							? 'kometa_config_recovery_required'
-							: 'settings_save_failed'
-				);
+				throw new Error('settings_save_failed');
 			}
 			plexToken = '';
 			jellyfinApiKey = '';
@@ -300,13 +291,8 @@
 			saved = true;
 			toasts.success(m.settings_saved());
 			await invalidateAll();
-		} catch (error) {
-			saveError =
-				error instanceof Error && error.message === 'kometa_migration_config_locked'
-					? m.kometa_migration_config_locked_hint()
-					: error instanceof Error && error.message === 'kometa_config_recovery_required'
-						? m.kometa_config_recovery_hint()
-						: m.settings_save_failed();
+		} catch {
+			saveError = m.settings_save_failed();
 			toasts.error(saveError);
 		} finally {
 			saving = false;

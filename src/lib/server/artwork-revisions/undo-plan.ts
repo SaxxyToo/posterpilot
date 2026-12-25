@@ -7,7 +7,7 @@ import {
 export const UNDO_PLAN_KIND = 'artwork_undo' as const;
 const UNDO_PLAN_VERSION = 1 as const;
 
-export type UndoPlanDestination = 'server' | 'kometa';
+export type UndoPlanDestination = 'server';
 export type UndoSlotKind = 'poster' | 'background' | 'title_card';
 export type UndoArtworkState = 'present' | 'absent' | 'unavailable';
 
@@ -18,8 +18,7 @@ export interface UndoPlanSlot {
 }
 
 export type UndoPlanTarget =
-	| { kind: 'item'; mediaItemId: number }
-	| { kind: 'collection'; mediaCollectionId: string };
+	{ kind: 'item'; mediaItemId: number } | { kind: 'collection'; mediaCollectionId: string };
 
 interface UndoPlanScopeBase {
 	serverInstanceId: string;
@@ -39,7 +38,7 @@ export type UndoPlanScope =
 
 /**
  * A credentials-safe identity of what the destination served when the preview
- * was created. Present identities are hashes, never URLs or raw Kometa values.
+ * was created. Present identities are hashes, never URLs.
  */
 export interface FrozenUndoCurrentState {
 	state: UndoArtworkState;
@@ -78,7 +77,6 @@ export interface UndoPlanSummary {
 	slotCount: number;
 	destinations: {
 		server: number;
-		kometa: number;
 	};
 	restoreStates: {
 		present: number;
@@ -235,7 +233,7 @@ function assertSlot(value: unknown, label: string): asserts value is UndoPlanSlo
 }
 
 function assertDestination(value: unknown, label: string): asserts value is UndoPlanDestination {
-	if (value !== 'server' && value !== 'kometa') invalid(`${label} is invalid`);
+	if (value !== 'server') invalid(`${label} is invalid`);
 }
 
 function assertScope(value: unknown): asserts value is UndoPlanScope {
@@ -399,7 +397,7 @@ function scopeMatches(scope: UndoPlanScope, candidate: UndoPlanCandidate): boole
 	}
 }
 
-const DESTINATION_ORDER: Record<UndoPlanDestination, number> = { server: 0, kometa: 1 };
+const DESTINATION_ORDER: Record<UndoPlanDestination, number> = { server: 0 };
 const SLOT_KIND_ORDER: Record<UndoSlotKind, number> = { poster: 0, background: 1, title_card: 2 };
 
 function compareSlots(left: UndoPlanSlot, right: UndoPlanSlot): number {
@@ -453,8 +451,7 @@ function computeSummary(operations: UndoPlanOperation[]): UndoPlanSummary {
 		targetCount: targetKeys.size,
 		slotCount: logicalSlots.size,
 		destinations: {
-			server: operations.filter((operation) => operation.destination === 'server').length,
-			kometa: operations.filter((operation) => operation.destination === 'kometa').length
+			server: operations.filter((operation) => operation.destination === 'server').length
 		},
 		restoreStates: {
 			present: operations.filter((operation) => operation.snapshot.state === 'present').length,
@@ -494,9 +491,8 @@ function assertSummary(value: unknown): asserts value is UndoPlanSummary {
 		nonNegativeInteger(summary[key], `Undo summary ${key}`);
 	}
 	const destinations = record(summary.destinations, 'Undo destination summary');
-	exactKeys(destinations, ['server', 'kometa'], 'Undo destination summary');
+	exactKeys(destinations, ['server'], 'Undo destination summary');
 	nonNegativeInteger(destinations.server, 'Undo server count');
-	nonNegativeInteger(destinations.kometa, 'Undo Kometa count');
 	const states = record(summary.restoreStates, 'Undo restore-state summary');
 	exactKeys(states, ['present', 'absent', 'unavailable'], 'Undo restore-state summary');
 	nonNegativeInteger(states.present, 'Undo present count');

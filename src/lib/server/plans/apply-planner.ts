@@ -303,14 +303,8 @@ function validSlot(slot: ApplySlot): boolean {
 }
 
 function normalizeMethod(method: ApplyMethodInput): ApplyPlanMethod {
-	if (method === 'plex') return 'server';
-	if (method === 'server' || method === 'kometa' || method === 'both') return method;
+	if (method === 'plex' || method === 'server') return 'server';
 	throw new ApplyPlannerError('invalid_defaults', 'Unsupported apply method');
-}
-
-function destinationsForMethod(method: ApplyPlanMethod): ApplyPlanDestination[] {
-	if (method === 'both') return ['server', 'kometa'];
-	return [method];
 }
 
 function validateFiniteWeight(value: number): void {
@@ -812,7 +806,7 @@ export function createApplyPlanner(dependencies: ApplyPlannerDependencies) {
 		validateRequestShape(request);
 		const [defaultsInput] = await Promise.all([dependencies.loadDefaults()]);
 		const defaults = freezeDefaults(defaultsInput, request);
-		const destinations = destinationsForMethod(defaults.effectiveMethod);
+		const destinations: ApplyPlanDestination[] = [defaults.effectiveMethod];
 		const cache = new Map<string, Promise<ApplyPlannerItemData>>();
 		const selectionCache = new Map<string, Promise<FrozenArtworkSelection[]>>();
 		// Keyed by selection source, not by target: one source item can feed many

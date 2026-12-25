@@ -3,7 +3,6 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page, navigating } from '$app/state';
 	import JobProgress from '$lib/components/JobProgress.svelte';
-	import ApplySkipReasons from '$lib/components/ApplySkipReasons.svelte';
 	import LibraryGrid from '$lib/components/library/LibraryGrid.svelte';
 	import LibrarySpotlight from '$lib/components/library/LibrarySpotlight.svelte';
 	import LibraryToolbar from '$lib/components/library/LibraryToolbar.svelte';
@@ -54,7 +53,7 @@
 		summary: {
 			operationCount: number;
 			skipCount: number;
-			destinations: { server: number; kometa: number };
+			destinations: { server: number };
 		};
 		items: Array<{ skips: Array<{ code: string }> }>;
 	} | null>(null);
@@ -571,11 +570,6 @@
 		<button onclick={clearSelection} class="ml-auto text-text-muted hover:text-text-strong"
 			>{m.library_clear()}</button
 		>
-		{#if applyPreview}
-			<ApplySkipReasons
-				codes={applyPreview.items.flatMap((item) => item.skips.map((skip) => skip.code))}
-			/>
-		{/if}
 	</div>
 	{#if errorMsg}
 		<div

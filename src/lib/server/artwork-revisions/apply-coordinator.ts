@@ -1,10 +1,3 @@
-import { join } from 'node:path';
-import { readConfig } from '$lib/server/kometa/config-io';
-import {
-	isKometaDestinationV2,
-	kometaYamlMappingKey,
-	type KometaDestinationV2
-} from '$lib/server/kometa/destination';
 import type { MediaServer, ServerArtwork } from '$lib/server/media-server';
 import {
 	downloadRemoteArtwork,
@@ -20,13 +13,6 @@ import type {
 	ApplyPlanExecutionResult
 } from '$lib/server/plans/apply-executor';
 import type { ApplyPlanOperation } from '$lib/server/plans/apply-plan';
-import { hashCanonicalJson } from '$lib/server/plans/canonical-json';
-import {
-	kometaSlotFingerprint,
-	readKometaSlot,
-	verifyKometaSlot,
-	type KometaSlotSnapshotValue
-} from '$lib/server/revisions/kometa-state';
 import {
 	sha256Bytes,
 	unavailableArtworkVerification,
@@ -37,24 +23,13 @@ import type { ArtworkLockManager } from './artwork-locks';
 import type { ArtworkRevisionLedger } from './ledger';
 import type { ArtworkSnapshotRepository } from './snapshots';
 
-interface PreparedServerOperation {
-	destination: 'server';
+interface PreparedOperation {
 	beforeSnapshotId: string;
 	beforeArtwork: ServerArtwork | null | undefined;
 	expectedBytes: ArrayBuffer;
 	expectedContentType: string;
 	expectedSha256: string;
 }
-
-interface PreparedKometaOperation {
-	destination: 'kometa';
-	beforeSnapshotId: string;
-	beforeValue: KometaSlotSnapshotValue;
-	kometaDestination: KometaDestinationV2;
-	fileFingerprint: string;
-}
-
-type PreparedOperation = PreparedServerOperation | PreparedKometaOperation;
 
 export interface ArtworkApplyCoordinatorOptions {
 	snapshots: ArtworkSnapshotRepository;
@@ -65,7 +40,6 @@ export interface ArtworkApplyCoordinatorOptions {
 		collectionId: string;
 		targetItemIds: number[];
 	};
-	kometaAssetsDirectory: string;
 	/** Locks each applied slot against the server's agents; absent, nothing is locked. */
 	artworkLocks?: ArtworkLockManager;
 	clock?: () => Date;
@@ -181,10 +155,6 @@ function assertArtworkMatches(
 	}
 }
 
-function snapshotState(value: KometaSlotSnapshotValue): 'present' | 'absent' {
-	return value.state;
-}
-
 function safeSelectionProvenance(operation: ApplyPlanOperation): Record<string, unknown> {
 	return {
 		operationId: operation.id,
@@ -200,26 +170,8 @@ function safeSelectionProvenance(operation: ApplyPlanOperation): Record<string, 
 		resolvedMediaType: operation.selection.resolvedMediaType,
 		score: operation.selection.score,
 		width: operation.selection.width,
-		height: operation.selection.height,
-		...(operation.destination === 'kometa' && operation.kometaDestination
-			? { kometaDestination: operation.kometaDestination }
-			: {})
+		height: operation.selection.height
 	};
-}
-
-function typedKometaDestination(operation: ApplyPlanOperation): KometaDestinationV2 {
-	if (
-		operation.destination !== 'kometa' ||
-		!isKometaDestinationV2(operation.kometaDestination) ||
-		operation.targetId !== operation.kometaDestination.key
-	) {
-		throw new TypeError('Kometa operation is missing a valid typed destination');
-	}
-	return operation.kometaDestination;
-}
-
-function kometaFileFingerprint(raw: string | null): string {
-	return hashCanonicalJson({ exists: raw !== null, content: raw });
 }
 
 function failedVerification(result: ApplyOperationExecutionResult): ArtworkVerificationResult {
@@ -310,7 +262,6 @@ export function createArtworkApplyCoordinator(options: ArtworkApplyCoordinatorOp
 		await options.snapshots.captureServer({ ...scope, artwork: beforeArtwork, isOriginal: true });
 		const before = await options.snapshots.captureServer({ ...scope, artwork: beforeArtwork });
 		prepared.set(operation.id, {
-			destination: 'server',
 			beforeSnapshotId: before.id,
 			beforeArtwork,
 			expectedBytes: expected.bytes,
@@ -324,7 +275,7 @@ export function createArtworkApplyCoordinator(options: ArtworkApplyCoordinatorOp
 		context: ApplyOperationExecutionContext
 	): Promise<void> {
 		const captured = prepared.get(operation.id);
-		if (captured?.destination !== 'server') {
+		if (!captured) {
 			throw new Error('Server operation was not prepared');
 		}
 		const server = context.server;
@@ -394,47 +345,12 @@ export function createArtworkApplyCoordinator(options: ArtworkApplyCoordinatorOp
 		await lockAppliedArtwork();
 	}
 
-	async function prepareKometa(operation: ApplyPlanOperation): Promise<void> {
-		const kometaDestination = typedKometaDestination(operation);
-		const kometaPath = join(options.kometaAssetsDirectory, kometaDestination.filename);
-		const rawDocument = readConfig(kometaPath);
-		const raw = rawDocument ?? '';
-		const fileFingerprint = kometaFileFingerprint(rawDocument);
-		if (operation.kometaFileFingerprint !== fileFingerprint) {
-			throw new Error('Frozen Kometa metadata file changed before preparation');
-		}
-		const beforeValue = readKometaSlot(
-			raw,
-			kometaYamlMappingKey(kometaDestination),
-			operation.slot
-		);
-		const scope = {
-			serverInstanceId: operation.target.serverInstanceId,
-			mediaItemId: operation.target.mediaItemId,
-			destination: 'kometa' as const,
-			slot: operation.slot,
-			state: snapshotState(beforeValue),
-			value: beforeValue.state === 'present' ? beforeValue : undefined,
-			metadata: { kometaDestination }
-		};
-		await options.snapshots.captureValue({ ...scope, isOriginal: true });
-		const before = await options.snapshots.captureValue(scope);
-		prepared.set(operation.id, {
-			destination: 'kometa',
-			beforeSnapshotId: before.id,
-			beforeValue,
-			kometaDestination,
-			fileFingerprint
-		});
-	}
-
 	async function prepareOperation(
 		operation: ApplyPlanOperation,
 		context: ApplyOperationExecutionContext
 	): Promise<void> {
 		await ensureGroup(operation.target.serverInstanceId);
-		if (operation.destination === 'server') await prepareServer(operation, context.server);
-		else await prepareKometa(operation);
+		await prepareServer(operation, context.server);
 	}
 
 	async function recordServerOutcome(
@@ -443,8 +359,7 @@ export function createArtworkApplyCoordinator(options: ArtworkApplyCoordinatorOp
 		server: MediaServer | undefined,
 		groupId: string
 	): Promise<ApplyOperationExecutionResult> {
-		const captured = prepared.get(operation.id);
-		const before = captured?.destination === 'server' ? captured : null;
+		const before = prepared.get(operation.id) ?? null;
 		let afterArtwork: ServerArtwork | null | undefined;
 		let readError: unknown;
 		if (server?.readArtwork) {
@@ -535,86 +450,6 @@ export function createArtworkApplyCoordinator(options: ArtworkApplyCoordinatorOp
 		};
 	}
 
-	async function recordKometaOutcome(
-		operation: ApplyPlanOperation,
-		result: ApplyOperationExecutionResult,
-		groupId: string
-	): Promise<ApplyOperationExecutionResult> {
-		const captured = prepared.get(operation.id);
-		const before = captured?.destination === 'kometa' ? captured : null;
-		const kometaDestination = typedKometaDestination(operation);
-		const kometaPath = join(options.kometaAssetsDirectory, kometaDestination.filename);
-		let afterValue: KometaSlotSnapshotValue | null = null;
-		let verification: 'exact' | 'mismatch' | 'failed';
-		let errorCode: string | null = null;
-		let error: string | null = result.error ?? null;
-		try {
-			const raw = readConfig(kometaPath) ?? '';
-			afterValue = readKometaSlot(raw, kometaYamlMappingKey(kometaDestination), operation.slot);
-			const expected: KometaSlotSnapshotValue = {
-				state: 'present',
-				url: operation.selection.url
-			};
-			verification =
-				result.status === 'success' &&
-				verifyKometaSlot(raw, kometaYamlMappingKey(kometaDestination), operation.slot, expected)
-					? 'exact'
-					: result.status === 'failed'
-						? 'failed'
-						: 'mismatch';
-			if (verification === 'mismatch') {
-				errorCode = 'kometa_verify_mismatch';
-				error = 'Kometa YAML did not retain the planned artwork value.';
-			}
-		} catch (caught) {
-			verification = 'failed';
-			errorCode = 'kometa_verify_failed';
-			error = caught instanceof Error ? caught.message : String(caught);
-		}
-
-		const after = await options.snapshots.captureValue({
-			serverInstanceId: operation.target.serverInstanceId,
-			mediaItemId: operation.target.mediaItemId,
-			destination: 'kometa',
-			slot: operation.slot,
-			state: afterValue ? snapshotState(afterValue) : 'unavailable',
-			value: afterValue?.state === 'present' ? afterValue : undefined,
-			metadata: { kometaDestination }
-		});
-		await options.ledger.recordOutcome({
-			groupId,
-			serverInstanceId: operation.target.serverInstanceId,
-			mediaItemId: operation.target.mediaItemId,
-			beforeSnapshotId: before?.beforeSnapshotId ?? null,
-			afterSnapshotId: after.id,
-			action: 'apply',
-			destination: 'kometa',
-			kind: operation.slot.kind,
-			season: operation.slot.season,
-			episode: operation.slot.episode,
-			applyMethod: 'kometa_yaml',
-			sourceProvider: operation.selection.provider,
-			provenance: safeSelectionProvenance(operation),
-			priorFingerprint: before ? kometaSlotFingerprint(before.beforeValue) : null,
-			proposedFingerprint: kometaSlotFingerprint({
-				state: 'present',
-				url: operation.selection.url
-			}),
-			outcome: verification === 'exact' ? 'success' : 'failed',
-			verification,
-			errorCode: result.errorCode ?? errorCode,
-			error
-		});
-		return {
-			...result,
-			status: verification === 'exact' ? 'success' : 'failed',
-			verification,
-			errorCode: result.errorCode ?? errorCode ?? undefined,
-			error: error ?? undefined,
-			observedFingerprint: afterValue ? kometaSlotFingerprint(afterValue) : null
-		};
-	}
-
 	async function recordOutcome(
 		operation: ApplyPlanOperation,
 		result: ApplyOperationExecutionResult,
@@ -622,63 +457,9 @@ export function createArtworkApplyCoordinator(options: ArtworkApplyCoordinatorOp
 	): Promise<ApplyOperationExecutionResult> {
 		try {
 			const groupId = await ensureGroup(operation.target.serverInstanceId);
-			return operation.destination === 'server'
-				? await recordServerOutcome(operation, result, context.server, groupId)
-				: await recordKometaOutcome(operation, result, groupId);
+			return await recordServerOutcome(operation, result, context.server, groupId);
 		} finally {
 			prepared.delete(operation.id);
-		}
-	}
-
-	function assertKometaFresh(operations: ApplyPlanOperation[], raw: string | null): void {
-		for (const operation of operations) {
-			const captured = prepared.get(operation.id);
-			if (captured?.destination !== 'kometa') {
-				throw new Error('Kometa operation was not prepared');
-			}
-			const kometaDestination = typedKometaDestination(operation);
-			if (captured.kometaDestination.key !== kometaDestination.key) {
-				throw new Error('Frozen Kometa destination identity changed before the artwork write');
-			}
-			if (kometaFileFingerprint(raw) !== captured.fileFingerprint) {
-				throw new Error('Frozen Kometa metadata file changed before the artwork write');
-			}
-			const current = readKometaSlot(
-				raw ?? '',
-				kometaYamlMappingKey(kometaDestination),
-				operation.slot
-			);
-			if (kometaSlotFingerprint(current) !== kometaSlotFingerprint(captured.beforeValue)) {
-				throw new Error('Frozen Kometa destination changed before the artwork write');
-			}
-		}
-	}
-
-	function assertKometaGuardFresh(
-		operations: ApplyPlanOperation[],
-		guard: { migrationRequired: boolean; fingerprint: string }
-	): void {
-		if (guard.migrationRequired) {
-			throw new Error('Kometa legacy layout requires migration before export');
-		}
-		for (const operation of operations) {
-			const captured = prepared.get(operation.id);
-			if (captured?.destination !== 'kometa') {
-				throw new Error('Kometa operation was not prepared');
-			}
-			const destination = typedKometaDestination(operation);
-			const typedDestinationFingerprint = hashCanonicalJson({
-				filePath: join(options.kometaAssetsDirectory, destination.filename),
-				destination,
-				fileFingerprint: captured.fileFingerprint
-			});
-			const currentDestinationFingerprint = hashCanonicalJson({
-				typedDestinationFingerprint,
-				collisionGuardFingerprint: guard.fingerprint
-			});
-			if (operation.current.destinationFingerprint !== currentDestinationFingerprint) {
-				throw new Error('Frozen Kometa collision guard changed before the artwork write');
-			}
 		}
 	}
 
@@ -703,8 +484,6 @@ export function createArtworkApplyCoordinator(options: ArtworkApplyCoordinatorOp
 		prepareOperation,
 		executeServerOperation,
 		recordOutcome,
-		assertKometaFresh,
-		assertKometaGuardFresh,
 		finalize
 	};
 }

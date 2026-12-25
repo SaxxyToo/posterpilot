@@ -6,7 +6,6 @@ const h = vi.hoisted(() => ({
 	inspectDatabase: vi.fn(),
 	inspectStorage: vi.fn(),
 	inspectExternal: vi.fn(),
-	resolveConfig: vi.fn(),
 	finalizePending: vi.fn(),
 	execute: vi.fn(),
 	inspectScope: vi.fn()
@@ -20,7 +19,6 @@ vi.mock('$lib/server/db', () => ({
 	databaseClient: { execute: h.execute }
 }));
 vi.mock('$lib/server/db/scope-integrity', () => ({ inspectScopeIntegrity: h.inspectScope }));
-vi.mock('$lib/server/config', () => ({ resolveConfig: h.resolveConfig }));
 vi.mock('$lib/server/secrets/key', () => ({ getEncryptionKey: () => Buffer.alloc(32, 1) }));
 vi.mock('$lib/server/db/pending-restore', () => ({
 	finalizeAppliedPendingRestore: h.finalizePending
@@ -71,7 +69,6 @@ describe('restore boot finalization', () => {
 			requiredBytes: 1024,
 			spaceStatus: 'sufficient'
 		});
-		h.resolveConfig.mockResolvedValue({ kometaAssetsDir: '/assets', kometaConfigPath: '/config' });
 		h.inspectExternal.mockResolvedValue([]);
 	});
 

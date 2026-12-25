@@ -15,7 +15,7 @@ export const POST: RequestHandler = async ({ params, request }) => {
 	if (!Number.isInteger(id) || id <= 0) return json({ error: 'invalid_request' }, { status: 400 });
 
 	const body = (await request.json().catch(() => ({}))) as {
-		method?: 'plex' | 'server' | 'kometa' | 'both';
+		method?: 'plex' | 'server';
 		planId?: string;
 		digest?: string;
 	};

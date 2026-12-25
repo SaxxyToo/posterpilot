@@ -32,13 +32,7 @@ const SAFE_ERROR_CODES = new Set([
 	'plan_kind_mismatch',
 	'plan_digest_mismatch',
 	'plan_payload_mismatch',
-	'plan_stale',
-	'kometa_server_binding_missing',
-	'kometa_server_binding_incompatible',
-	'kometa_server_binding_unavailable',
-	'kometa_server_binding_mismatch',
-	'undo_kometa_unavailable',
-	'undo_kometa_write_failed'
+	'plan_stale'
 ]);
 
 type JsonObject = Record<string, unknown>;
@@ -50,8 +44,6 @@ function failure(code: string, status: number, field?: string): Response {
 function statusFor(code: string): number {
 	switch (code) {
 		case 'maintenance_mode':
-		case 'kometa_server_binding_unavailable':
-		case 'undo_kometa_unavailable':
 			return 503;
 		case 'item_not_found':
 		case 'undo_scope_not_found':
@@ -71,9 +63,6 @@ function statusFor(code: string): number {
 		case 'plan_digest_mismatch':
 		case 'plan_payload_mismatch':
 		case 'plan_stale':
-		case 'kometa_server_binding_missing':
-		case 'kometa_server_binding_incompatible':
-		case 'kometa_server_binding_mismatch':
 			return 409;
 		case 'invalid_request':
 		case 'invalid_scope':
