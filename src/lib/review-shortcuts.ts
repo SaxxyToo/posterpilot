@@ -1,10 +1,5 @@
 export type ReviewShortcut =
-	| 'previous'
-	| 'next'
-	| 'stage_suggestion'
-	| 'ignore'
-	| 'compare'
-	| 'apply_next';
+	'previous' | 'next' | 'stage_suggestion' | 'ignore' | 'compare' | 'apply_next';
 
 const SHORTCUTS: Record<string, ReviewShortcut> = {
 	k: 'previous',

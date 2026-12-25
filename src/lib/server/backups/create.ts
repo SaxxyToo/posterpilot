@@ -38,9 +38,7 @@ const COPY_BUFFER_BYTES = 1024 * 1024;
 const KEY_BYTES = 32;
 
 export type BackupKeySource =
-	| { mode: 'generated'; path: string }
-	| { mode: 'environment'; key: Uint8Array }
-	| { mode: 'none' };
+	{ mode: 'generated'; path: string } | { mode: 'environment'; key: Uint8Array } | { mode: 'none' };
 
 export interface ExternalBackupPathInput {
 	kind: BackupManifestExternalPath['kind'];

@@ -25,9 +25,7 @@ export const ARTWORK_LANGUAGE_UI = 'ui';
  * accepts the wider set.
  */
 export type TmdbArtworkLanguage =
-	| typeof ARTWORK_LANGUAGE_ANY
-	| typeof ARTWORK_LANGUAGE_UI
-	| (string & {});
+	typeof ARTWORK_LANGUAGE_ANY | typeof ARTWORK_LANGUAGE_UI | (string & {});
 
 /**
  * The resolved policy discovery, selection, and the UI all filter against.
@@ -39,8 +37,7 @@ export type TmdbArtworkLanguage =
  * a Fanart.tv poster in another language is just as unwanted there.
  */
 export type ArtworkLanguagePolicy =
-	| { mode: 'all' }
-	| { mode: 'preferred'; language: string; providers?: 'tmdb' | 'tagging' };
+	{ mode: 'all' } | { mode: 'preferred'; language: string; providers?: 'tmdb' | 'tagging' };
 
 /** How one candidate stands against a policy. */
 export type ArtworkLanguageEligibility = 'eligible' | 'foreign' | 'unknown';

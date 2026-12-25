@@ -9,9 +9,7 @@ import { ApplyPlanValidationError } from '$lib/server/plans/apply-plan-validatio
 type Database = LibSQLDatabase<typeof schema>;
 
 export type CollectionApplyScopeErrorCode =
-	| 'invalid_request'
-	| 'collection_not_found'
-	| 'collection_has_no_local_members';
+	'invalid_request' | 'collection_not_found' | 'collection_has_no_local_members';
 
 export class CollectionApplyScopeError extends Error {
 	constructor(readonly code: CollectionApplyScopeErrorCode) {

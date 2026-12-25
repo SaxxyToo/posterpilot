@@ -16,11 +16,7 @@ export interface CollectionConsistencyMemberInput {
 }
 
 export type CollectionConsistencyMemberState =
-	| 'matches'
-	| 'reviewed_mismatch'
-	| 'staged_mismatch'
-	| 'unknown_provenance'
-	| 'missing_artwork';
+	'matches' | 'reviewed_mismatch' | 'staged_mismatch' | 'unknown_provenance' | 'missing_artwork';
 
 export interface CollectionConsistencyMemberResult {
 	id: number;

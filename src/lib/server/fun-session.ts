@@ -6,9 +6,7 @@ export interface SessionCandidate {
 }
 
 export type SessionPlanFailure =
-	| 'invalid-budget'
-	| 'not-enough-known-runtime'
-	| 'no-combination-fits';
+	'invalid-budget' | 'not-enough-known-runtime' | 'no-combination-fits';
 
 export type SessionPlan<T extends SessionCandidate> =
 	| { ok: true; items: T[]; totalMinutes: number; remainingMinutes: number }
