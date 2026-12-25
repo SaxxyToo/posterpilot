@@ -29,12 +29,17 @@ export const POST: RequestHandler = async ({ params, request }) => {
 		: undefined;
 	const config = await resolveConfig();
 	try {
-		const count = await discoverForItem(item, config, {
+		const { count, problems } = await discoverForItem(item, config, {
 			forceRefresh: body.forceRefresh,
 			providers
 		});
 		const detail = await getItemDetail(id, active.id);
-		return json({ count, candidates: detail?.candidates ?? [] });
+		return json({
+			count,
+			candidates: detail?.candidates ?? [],
+			// Codes only: the page words them, and no upstream text crosses the API boundary.
+			problems: problems.map(({ provider, code }) => ({ provider, code }))
+		});
 	} catch (err) {
 		// Provider fetch/parse failure — report it without 500-ing the request. The UI
 		// shows its own generic message, so no exception text crosses the API boundary.

@@ -14,6 +14,7 @@ import { redact } from '$lib/server/config/redact';
 import { logEvent } from '$lib/server/events';
 import { PROVIDERS } from './providers';
 import { providerAvailability } from './providers/availability';
+import { providerErrorCode, type ProviderProblem } from './providers/provider-error';
 import { providerDiscovery } from './providers/types';
 import { scorePoster } from './score';
 import { getScoreWeights } from './score-weights';
@@ -28,12 +29,22 @@ import {
 	type RootArtworkSelectionPatch
 } from './selection-store';
 
-/** Discover per provider without erasing last-known-good data when one source fails. */
+export interface DiscoveryReport {
+	/** Active candidates for the title after this search. */
+	count: number;
+	/** Providers that failed or returned only part of their artwork. */
+	problems: ProviderProblem[];
+}
+
+/**
+ * Discover per provider without erasing last-known-good data when one source fails.
+ * Provider failures do not throw: callers must report `problems`.
+ */
 export async function discoverForItem(
 	item: MediaItem,
 	config: AppConfig,
-	opts?: { forceRefresh?: boolean; providers?: readonly string[] }
-): Promise<number> {
+	opts?: { forceRefresh?: boolean; bulk?: boolean; providers?: readonly string[] }
+): Promise<DiscoveryReport> {
 	const requestedProviders = opts?.providers ? new Set(opts.providers) : null;
 	const providers = requestedProviders
 		? PROVIDERS.filter((provider) => requestedProviders.has(provider.id))
@@ -65,6 +76,7 @@ export async function discoverForItem(
 	});
 
 	const weights = await getScoreWeights();
+	const problems: ProviderProblem[] = [];
 	let attempted = 0;
 	let succeeded = 0;
 	let failures = 0;
@@ -98,8 +110,13 @@ export async function discoverForItem(
 			attempted += 1;
 			try {
 				const discovery = providerDiscovery(
-					await provider.discover(item, config, { forceRefresh: opts?.forceRefresh })
+					await provider.discover(item, config, {
+						forceRefresh: opts?.forceRefresh,
+						bulk: opts?.bulk
+					})
 				);
+				const warning = discovery.warning;
+				const warningText = warning ? redact(warning.message, config).slice(0, 500) : null;
 				const candidates = discovery.sets.flatMap((set) =>
 					set.candidates.map((candidate) => {
 						const width = candidate.width ?? null;
@@ -148,6 +165,8 @@ export async function discoverForItem(
 								// discarded there is no way to tell a title with exactly the guard's
 								// worth of posters from one whose list was cut short.
 								truncatedKinds: [...discovery.truncatedKinds],
+								errorCode: warning?.code ?? null,
+								error: warningText,
 								latencyMs: Date.now() - providerStarted.getTime(),
 								lastSuccessAt: new Date(),
 								startedAt: providerStarted,
@@ -165,6 +184,21 @@ export async function discoverForItem(
 					})
 				);
 				succeeded += 1;
+				if (warning && warningText) {
+					problems.push({ provider: provider.id, code: warning.code, message: warningText });
+					await logEvent(
+						'warn',
+						'provider',
+						`${provider.id} returned partial results for "${item.title}"`,
+						{
+							provider: provider.id,
+							title: item.title,
+							serverInstanceId: item.serverInstanceId,
+							mediaItemId: item.id,
+							error: warningText
+						}
+					);
+				}
 			} catch (error) {
 				failures += 1;
 				const retained = await db
@@ -173,7 +207,8 @@ export async function discoverForItem(
 					.where(and(scope, eq(posterCandidates.active, true)));
 				const rawError = error instanceof Error ? error.message : String(error);
 				const safeError = redact(rawError, config).slice(0, 500);
-				const timedOut = /timed?\s*out|abort/i.test(rawError);
+				const errorCode = providerErrorCode(error);
+				problems.push({ provider: provider.id, code: errorCode, message: safeError });
 				await serializeWrite(async () => {
 					await db.update(posterCandidates).set({ stale: true }).where(scope);
 					await db.insert(providerDiscoveryOutcomes).values({
@@ -181,11 +216,11 @@ export async function discoverForItem(
 						serverInstanceId: item.serverInstanceId,
 						mediaItemId: item.id,
 						provider: provider.id,
-						status: timedOut ? 'timed_out' : 'failed',
+						status: errorCode === 'provider_timeout' ? 'timed_out' : 'failed',
 						candidateCount: retained.length,
 						retainedStaleCandidates: retained.length > 0,
 						latencyMs: Date.now() - providerStarted.getTime(),
-						errorCode: timedOut ? 'provider_timeout' : 'provider_failed',
+						errorCode,
 						error: safeError,
 						startedAt: providerStarted,
 						completedAt: new Date()
@@ -256,7 +291,7 @@ export async function discoverForItem(
 			}
 		);
 	}
-	return activeCandidates.length;
+	return { count: activeCandidates.length, problems };
 }
 
 /** Select poster, background, and every child slot with frozen, explainable provenance. */

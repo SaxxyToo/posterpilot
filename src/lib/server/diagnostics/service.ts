@@ -20,6 +20,7 @@ import {
 import { MEDIUX_API } from '$lib/server/mediux/client';
 import { USER_AGENT } from '$lib/server/ua';
 import { tmdbAuth } from '$lib/server/tmdb/auth';
+import { getThePosterDbLogin } from '$lib/server/posters/providers/theposterdb-session';
 import { createDiagnosticHistoryStore } from './history';
 import { probePath } from './path';
 import { runDiagnosticChecks } from './runner';
@@ -165,9 +166,14 @@ function providerRemoteCheck(provider: ProviderId, config: AppConfig): () => Pro
 				);
 		case 'theposterdb':
 			return () =>
-				remoteCheck(() =>
-					fetchText('https://theposterdb.com/', { retries: 0, timeoutMs: CHECK_TIMEOUT_MS })
-				);
+				remoteCheck(async () => {
+					await fetchText('https://theposterdb.com/', { retries: 0, timeoutMs: CHECK_TIMEOUT_MS });
+					const { failure } = await getThePosterDbLogin(
+						config.thePosterDbUsername,
+						config.thePosterDbPassword
+					);
+					if (failure) throw failure;
+				});
 	}
 }
 

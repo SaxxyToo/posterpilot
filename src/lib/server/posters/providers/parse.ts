@@ -363,6 +363,11 @@ export function parseThePosterDbSet(html: string): ThePosterDbSetPoster[] {
 	return posters;
 }
 
+/** Whether a ThePosterDB listing page links to a following page. */
+export function hasNextThePosterDbPage(html: string): boolean {
+	return /<a\b[^>]*\brel=["']next["']/i.test(html);
+}
+
 /** Extract poster assets (grouped by contributor set) from a ThePosterDB title page. */
 export function parseThePosterDbAssets(html: string): ArtworkSet[] {
 	const seenPosterIds = new Set<string>();

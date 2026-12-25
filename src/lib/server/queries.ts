@@ -1,3 +1,4 @@
+import { latestProviderNotices } from '$lib/provider-notice';
 import {
 	and,
 	asc,
@@ -850,6 +851,23 @@ export async function getItemDetail(id: number, serverInstanceId?: string) {
 			if (!kinds.includes(kind)) truncatedKinds[outcome.provider] = [...kinds, kind];
 		}
 	}
+	// Each provider's latest search, whether or not it left any candidates behind: a
+	// provider that failed outright has no group on the page to hang a notice on.
+	const recentOutcomes = await db
+		.select({
+			provider: providerDiscoveryOutcomes.provider,
+			code: providerDiscoveryOutcomes.errorCode
+		})
+		.from(providerDiscoveryOutcomes)
+		.where(
+			and(
+				eq(providerDiscoveryOutcomes.serverInstanceId, item.serverInstanceId),
+				eq(providerDiscoveryOutcomes.mediaItemId, id)
+			)
+		)
+		.orderBy(desc(providerDiscoveryOutcomes.id))
+		.limit(50);
+	const providerNotices = latestProviderNotices(recentOutcomes);
 	const { currentPosterUrl, currentBackgroundUrl, ...publicItem } = item;
 	return {
 		item: {
@@ -862,6 +880,8 @@ export async function getItemDetail(id: number, serverInstanceId?: string) {
 		providerGroups: groupByProvider(candidates, providerPriority),
 		/** Artwork kinds each provider cut off at its retention guard, keyed by provider. */
 		truncatedKinds,
+		/** Providers whose latest search hit a problem, with its error code. */
+		providerNotices,
 		selectedRootPreviews: {
 			poster: selectedPosterCandidate?.previewUrl ?? selectedPosterCandidate?.url ?? null,
 			background:

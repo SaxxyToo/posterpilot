@@ -30,6 +30,8 @@ export interface FetchOptions {
 	retries?: number;
 	/** Set false to fail on a 429 at once, for callers that run their own back-off. */
 	retryRateLimited?: boolean;
+	/** Awaited before each network attempt, never for a cached answer; may throw to cancel. */
+	beforeRequest?: () => Promise<void>;
 	/** Per-attempt timeout in milliseconds. */
 	timeoutMs?: number;
 }
@@ -54,10 +56,16 @@ function fetchFresh(
 	headers: Record<string, string> | undefined,
 	retries: number,
 	timeoutMs: number,
-	retryRateLimited = true
+	retryRateLimited = true,
+	beforeRequest?: () => Promise<void>
 ): Promise<string> {
 	return pRetry(
 		async () => {
+			try {
+				await beforeRequest?.();
+			} catch (error) {
+				throw new AbortError(error instanceof Error ? error : String(error));
+			}
 			const ac = new AbortController();
 			const timer = setTimeout(() => ac.abort(), timeoutMs);
 			try {
@@ -136,6 +144,7 @@ export async function fetchText(url: string, opts: FetchOptions = {}): Promise<s
 		headers,
 		retries = 3,
 		retryRateLimited = true,
+		beforeRequest,
 		timeoutMs = 20_000
 	} = opts;
 	const cacheKey = httpCacheKey(url, headers, cacheNamespace);
@@ -151,7 +160,7 @@ export async function fetchText(url: string, opts: FetchOptions = {}): Promise<s
 		}
 	}
 
-	const body = await fetchFresh(url, headers, retries, timeoutMs, retryRateLimited);
+	const body = await fetchFresh(url, headers, retries, timeoutMs, retryRateLimited, beforeRequest);
 	if (cacheTtlDays > 0) await writeCache(cacheKey, body);
 	return body;
 }

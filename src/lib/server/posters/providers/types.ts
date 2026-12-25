@@ -1,6 +1,7 @@
 import type { AppConfig } from '$lib/server/config';
 import type { MediaItem } from '$lib/server/db/schema';
 import type { CandidateKind, MediuxSet } from '$lib/server/types';
+import type { ProviderError } from './provider-error';
 
 /** Identifier for an artwork provider; also stored on each candidate row. */
 export type ProviderId = 'mediux' | 'tmdb' | 'fanarttv' | 'theposterdb';
@@ -25,6 +26,8 @@ export interface ProviderDiscovery {
 	 * kept everything it returned — one boolean could not say *which* pane was cut.
 	 */
 	truncatedKinds: readonly CandidateKind[];
+	/** What went wrong when the search still returned something, e.g. a later page failed. */
+	warning?: ProviderError;
 }
 
 /**
@@ -40,6 +43,15 @@ export function providerDiscovery(result: DiscoveryResult): ProviderDiscovery {
 	return Array.isArray(result) ? { sets: result, truncatedKinds: [] } : result;
 }
 
+export interface DiscoverOptions {
+	forceRefresh?: boolean;
+	/**
+	 * The search covers many titles, so a provider that needs several requests to list
+	 * one title should settle for the most relevant first page.
+	 */
+	bulk?: boolean;
+}
+
 /**
  * An artwork source behind a single interface. Providers return artwork sets for a
  * resolved title; the registry decides which are available given the config.
@@ -52,9 +64,5 @@ export interface PosterProvider {
 	/** Enabled in config AND (if keyed) has its credential. */
 	isAvailable(config: AppConfig): boolean;
 	/** Discover artwork sets for a resolved item. Returns none when empty; may throw on hard failure. */
-	discover(
-		item: MediaItem,
-		config: AppConfig,
-		opts?: { forceRefresh?: boolean }
-	): Promise<DiscoveryResult>;
+	discover(item: MediaItem, config: AppConfig, opts?: DiscoverOptions): Promise<DiscoveryResult>;
 }

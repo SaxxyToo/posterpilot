@@ -765,16 +765,31 @@ export async function runDiscoverJob(
 		if (ctx.isCancelled()) break;
 		await ctx.progress(processed, item.title);
 		try {
-			await discoverForItem(item, config, {
+			const { problems } = await discoverForItem(item, config, {
 				forceRefresh: payload.forceRefresh,
+				bulk: true,
 				providers: options.providers
 			});
-			succeeded++;
-			await ctx.recordOutcome({
-				serverInstanceId,
-				mediaItemId: item.id,
-				status: 'success'
-			});
+			if (problems.length) failed++;
+			else {
+				succeeded++;
+				await ctx.recordOutcome({
+					serverInstanceId,
+					mediaItemId: item.id,
+					status: 'success'
+				});
+			}
+			for (const problem of problems) {
+				await ctx.recordOutcome({
+					serverInstanceId,
+					mediaItemId: item.id,
+					destination: problem.provider,
+					status: 'failed',
+					retryable: true,
+					errorCode: problem.code,
+					error: problem.message
+				});
+			}
 		} catch (e) {
 			// Skip an item that fails discovery; the rest continue.
 			failed++;

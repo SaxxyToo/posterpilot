@@ -50,7 +50,7 @@ describe('POST /api/collections/[id]/discover', () => {
 			{ id: 1, title: 'Batman Begins' },
 			{ id: 2, title: 'The Dark Knight' }
 		]);
-		h.discoverForItem.mockResolvedValue(3);
+		h.discoverForItem.mockResolvedValue({ count: 3, problems: [] });
 	});
 
 	it('re-discovers every local member with the requested providers', async () => {
@@ -61,7 +61,7 @@ describe('POST /api/collections/[id]/discover', () => {
 			1,
 			expect.objectContaining({ id: 1 }),
 			expect.anything(),
-			{ forceRefresh: true, providers: ['theposterdb'] }
+			{ forceRefresh: true, bulk: true, providers: ['theposterdb'] }
 		);
 		expect(await response.json()).toEqual({ total: 2, succeeded: 2, failed: 0 });
 	});
@@ -93,6 +93,7 @@ describe('POST /api/collections/[id]/discover', () => {
 		await POST(request({ forceRefresh: true }));
 		expect(h.discoverForItem).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
 			forceRefresh: true,
+			bulk: true,
 			providers: undefined
 		});
 	});
@@ -101,12 +102,15 @@ describe('POST /api/collections/[id]/discover', () => {
 		await POST(request({ providers: ['theposterdb', 'not-a-real-provider'] }));
 		expect(h.discoverForItem).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
 			forceRefresh: undefined,
+			bulk: true,
 			providers: ['theposterdb']
 		});
 	});
 
 	it('continues past a failing member and reports counts', async () => {
-		h.discoverForItem.mockResolvedValueOnce(1).mockRejectedValueOnce(new Error('boom'));
+		h.discoverForItem
+			.mockResolvedValueOnce({ count: 1, problems: [] })
+			.mockRejectedValueOnce(new Error('boom'));
 		const response = await POST(request({}));
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual({ total: 2, succeeded: 1, failed: 1 });

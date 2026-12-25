@@ -2,9 +2,11 @@ import { fetchText } from '$lib/server/http';
 import { BROWSER_USER_AGENT } from '$lib/server/ua';
 import type { AppConfig } from '$lib/server/config';
 import type { MediaItem } from '$lib/server/db/schema';
-import type { PosterProvider } from './types';
-import { bestThePosterDbResultId, parseThePosterDbAssets } from './parse';
-import { getThePosterDbSession, invalidateThePosterDbSession } from './theposterdb-session';
+import type { ArtworkSet, PosterProvider, ProviderDiscovery } from './types';
+import { bestThePosterDbResultId, hasNextThePosterDbPage, parseThePosterDbAssets } from './parse';
+import { isCloudflareChallenge, ProviderError, providerErrorCode } from './provider-error';
+import { thePosterDbLimiter } from './theposterdb-limiter';
+import { getThePosterDbLogin, invalidateThePosterDbSession } from './theposterdb-session';
 
 /**
  * ThePosterDB provider (experimental, opt-in, disabled by default).
@@ -15,61 +17,132 @@ import { getThePosterDbSession, invalidateThePosterDbSession } from './theposter
  *
  * The hit is chosen by title rather than by rank — searching "Saving Private Ryan
  * 1998" ranks the documentary "Making 'Saving Private Ryan'" first, whose page holds
- * no posters. The parser is pure and tested; the live `discover` returns [] on any
- * mismatch so enabling this provider can never break discovery of the others.
+ * no posters. A title with no match yields nothing; a block, or poster cards the parser
+ * cannot read, fails the search so it is not mistaken for a title without artwork.
  *
  * Credentials are optional: anonymous scraping keeps working as before, but the site
  * serves a placeholder image instead of real artwork to anonymous requests on some
  * pages, so when a ThePosterDB account is configured the scrape signs in first (see
  * theposterdb-session.ts) and retries once with a fresh session on an empty scrape —
  * a stale session still returns HTTP 200 with normal-looking markup, so an empty
- * result is the only "logged out" signal there is.
+ * result is the only "logged out" signal there is. When signing in fails, whatever the
+ * anonymous scrape finds is still returned, flagged so the UI can say so.
  */
 
 const BASE_URL = 'https://theposterdb.com';
+
+/**
+ * Title pages list 24 posters each, most downloaded first. Eight pages roughly match
+ * the 200 posters kept from TMDB; popular titles were seen to stay below that.
+ */
+const MAX_PAGES = 8;
+
+interface Scrape {
+	sets: ArtworkSet[];
+	/** More posters exist past the page limit. */
+	incomplete: boolean;
+	/** Why reading stopped early, when it was not the page limit. */
+	problem?: ProviderError;
+	/** The page showed poster cards, but none with usable artwork. */
+	unreadable: boolean;
+}
 
 export const thePosterDbProvider: PosterProvider = {
 	id: 'theposterdb',
 	label: 'ThePosterDB',
 	requiresKey: false,
 	isAvailable: (config) => config.providerThePosterDb,
-	async discover(item: MediaItem, config: AppConfig, opts) {
-		const attempt = async (cookie: string | null, forceRefresh?: boolean) => {
-			const get = (url: string) =>
-				fetchText(url, {
-					headers: {
-						'User-Agent': BROWSER_USER_AGENT,
-						Accept: 'text/html',
-						...(cookie ? { Cookie: cookie } : {})
-					},
-					cacheTtlDays: config.httpCacheTtlDays,
-					forceRefresh,
-					retries: 1
-				});
+	async discover(item: MediaItem, config: AppConfig, opts): Promise<ProviderDiscovery> {
+		const attempt = async (cookie: string | null, forceRefresh?: boolean): Promise<Scrape> => {
+			const get = async (url: string) => {
+				const html = await thePosterDbLimiter.run(() =>
+					fetchText(url, {
+						headers: {
+							'User-Agent': BROWSER_USER_AGENT,
+							Accept: 'text/html',
+							...(cookie ? { Cookie: cookie } : {})
+						},
+						cacheTtlDays: config.httpCacheTtlDays,
+						forceRefresh,
+						retries: 1,
+						retryRateLimited: false,
+						beforeRequest: thePosterDbLimiter.ready
+					})
+				);
+				if (isCloudflareChallenge(html)) {
+					throw new ProviderError(
+						'provider_blocked',
+						'ThePosterDB returned a Cloudflare challenge.'
+					);
+				}
+				return html;
+			};
 
 			const term = encodeURIComponent(`${item.title} ${item.year ?? ''}`.trim());
 			const section = item.type === 'show' ? 'shows' : 'movies';
 			const searchHtml = await get(`${BASE_URL}/search?term=${term}&section=${section}`);
 			// The search page lists sets but embeds no poster images: the matching hit has
 			// to be opened. Chosen by title, not by rank — see bestThePosterDbResultId.
-			const setId = bestThePosterDbResultId(searchHtml, { title: item.title, year: item.year });
-			if (!setId) return [];
-			return parseThePosterDbAssets(await get(`${BASE_URL}/posters/${setId}`));
+			const titleId = bestThePosterDbResultId(searchHtml, { title: item.title, year: item.year });
+			if (!titleId) return { sets: [], incomplete: false, unreadable: false };
+
+			const titleUrl = `${BASE_URL}/posters/${titleId}`;
+			let html = await get(titleUrl);
+			const sets = parseThePosterDbAssets(html);
+			if (!sets.length) {
+				return { sets, incomplete: false, unreadable: html.includes('data-poster-id=') };
+			}
+			const maxPages = opts?.bulk ? 1 : MAX_PAGES;
+			for (let page = 2; hasNextThePosterDbPage(html); page += 1) {
+				if (page > maxPages) return { sets, incomplete: true, unreadable: false };
+				try {
+					html = await get(`${titleUrl}?page=${page}`);
+				} catch (error) {
+					// Keep the most popular posters already in hand, but say what went wrong.
+					const message = error instanceof Error ? error.message : String(error);
+					const problem = new ProviderError(providerErrorCode(error), message);
+					return { sets, incomplete: false, problem, unreadable: false };
+				}
+				sets.push(...parseThePosterDbAssets(html));
+			}
+			return { sets, incomplete: false, unreadable: false };
 		};
 
-		let cookie = await getThePosterDbSession(
-			config.thePosterDbUsername,
-			config.thePosterDbPassword
-		);
-		let sets = await attempt(cookie, opts?.forceRefresh);
-		if (!sets.length && cookie) {
+		const signIn = () =>
+			getThePosterDbLogin(config.thePosterDbUsername, config.thePosterDbPassword);
+		let login = await signIn();
+		let result = await attempt(login.cookie, opts?.forceRefresh);
+		if (!result.sets.length && login.cookie) {
 			// An authenticated scrape that comes back empty usually means the session
 			// expired (the page loaded, but every image was the anonymous placeholder).
 			// Re-login once and re-scrape past the cache.
 			invalidateThePosterDbSession();
-			cookie = await getThePosterDbSession(config.thePosterDbUsername, config.thePosterDbPassword);
-			if (cookie) sets = await attempt(cookie, true);
+			login = await signIn();
+			if (login.cookie) result = await attempt(login.cookie, true);
 		}
-		return sets;
+		if (result.unreadable) {
+			if (login.failure) throw login.failure;
+			throw new ProviderError(
+				'provider_failed',
+				'ThePosterDB returned poster cards without accessible artwork.'
+			);
+		}
+		const warning = result.problem ?? login.failure;
+		return {
+			sets: withoutRepeats(result.sets),
+			truncatedKinds: result.incomplete ? ['poster'] : [],
+			...(warning ? { warning } : {})
+		};
 	}
 };
+
+/** Drop posters seen on an earlier page: the listing can shift between two requests. */
+function withoutRepeats(sets: ArtworkSet[]): ArtworkSet[] {
+	const seen = new Set<string>();
+	return sets
+		.map((set) => ({
+			...set,
+			candidates: set.candidates.filter(({ url }) => !seen.has(url) && seen.add(url))
+		}))
+		.filter((set) => set.candidates.length > 0);
+}

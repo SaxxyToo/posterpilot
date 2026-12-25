@@ -79,7 +79,13 @@ describe('createMediuxClient', () => {
 		let clock = 0;
 		const sleep = vi.fn(async (ms: number) => void (clock += ms));
 		const ok = api({ '/movies/tmdb/1': { data: { id: 1 } }, '/movies/1/assets': noArt });
-		const getText = vi.fn(ok).mockRejectedValueOnce(new HttpStatusError('HTTP 429', 429, 10_000));
+		let limited = false;
+		const getText = async (url: string, _opts: unknown, ready: () => Promise<void>) => {
+			await ready();
+			if (limited) return ok(url);
+			limited = true;
+			throw new HttpStatusError('HTTP 429', 429, 10_000);
+		};
 		const client = createMediuxClient({ getText, sleep, now: () => clock });
 		await expect(client.discover('1', 'movie', opts)).resolves.toEqual([]);
 		expect(sleep).toHaveBeenCalledWith(10_000);
@@ -87,13 +93,19 @@ describe('createMediuxClient', () => {
 
 	it('stops calling MediUX for ten minutes after a 429 without Retry-After', async () => {
 		let clock = 0;
-		const getText = vi.fn(() => Promise.reject(new HttpStatusError('HTTP 429', 429)));
-		const client = createMediuxClient({ getText, now: () => clock });
+		const network = vi.fn(() => Promise.reject(new HttpStatusError('HTTP 429', 429)));
+		const client = createMediuxClient({
+			getText: async (_url, _opts, ready) => {
+				await ready();
+				return network();
+			},
+			now: () => clock
+		});
 		await expect(client.discover('1', 'movie', opts)).rejects.toThrow('rate limiting');
 		await expect(client.discover('2', 'movie', opts)).rejects.toThrow('rate limiting');
-		expect(getText).toHaveBeenCalledTimes(1);
+		expect(network).toHaveBeenCalledTimes(1);
 		clock = 10 * 60_000;
 		await expect(client.discover('2', 'movie', opts)).rejects.toThrow();
-		expect(getText).toHaveBeenCalledTimes(2);
+		expect(network).toHaveBeenCalledTimes(2);
 	});
 });

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { providerNoticeText, type ProviderNotice } from '$lib/provider-notice';
 	import { onMount } from 'svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import type { PosterCandidate } from '$lib/server/db/schema';
@@ -991,6 +992,13 @@
 			const result = await res.json().catch(() => ({}));
 			if (!res.ok || result.error) {
 				setMessage(m.item_msg_discovery_failed({ error: m.api_error_generic() }), true);
+			} else if (result.problems?.length) {
+				setMessage(
+					(result.problems as ProviderNotice[])
+						.map(({ code, provider }) => providerNoticeText(code, providerLabel(provider)))
+						.join(' '),
+					true
+				);
 			} else {
 				setMessage(
 					result.count === 1
@@ -1902,6 +1910,16 @@
 	</section>
 {/if}
 <p class="sr-only" aria-live="polite" aria-atomic="true">{disclosureAnnouncement}</p>
+{#if data.providerNotices.length}
+	<ul class="mt-6 space-y-1 text-sm text-amber-300">
+		{#each data.providerNotices as notice (notice.provider)}
+			<li>
+				<span aria-hidden="true">⚠</span>
+				{providerNoticeText(notice.code, providerLabel(notice.provider))}
+			</li>
+		{/each}
+	</ul>
+{/if}
 {#if data.providerGroups.length}
 	<section class="mt-8 space-y-6 pb-4">
 		{#each visibleProviderGroups as group (group.provider)}

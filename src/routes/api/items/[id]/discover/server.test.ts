@@ -43,7 +43,7 @@ describe('POST /api/items/[id]/discover', () => {
 		h.getMediaItem.mockResolvedValue({ id: 84, title: 'Destination finale' });
 		h.getItemDetail.mockResolvedValue({ candidates: [] });
 		h.resolveConfig.mockResolvedValue({});
-		h.discoverForItem.mockResolvedValue(3);
+		h.discoverForItem.mockResolvedValue({ count: 3, problems: [] });
 	});
 
 	it('re-checks every provider by default', async () => {
@@ -70,6 +70,15 @@ describe('POST /api/items/[id]/discover', () => {
 			forceRefresh: undefined,
 			providers: ['theposterdb']
 		});
+	});
+
+	it('names providers that had problems without exposing upstream text', async () => {
+		h.discoverForItem.mockResolvedValue({
+			count: 3,
+			problems: [{ provider: 'theposterdb', code: 'provider_rate_limited', message: 'HTTP 429' }]
+		});
+		const body = await (await POST(request({}))).json();
+		expect(body.problems).toEqual([{ provider: 'theposterdb', code: 'provider_rate_limited' }]);
 	});
 
 	it('reports discovery_failed without crashing when discoverForItem throws', async () => {

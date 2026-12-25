@@ -48,11 +48,13 @@ export const POST: RequestHandler = async ({ params, request }) => {
 	let failed = 0;
 	for (const item of items) {
 		try {
-			await discoverForItem(item, config, {
+			const { problems } = await discoverForItem(item, config, {
 				forceRefresh: body.forceRefresh,
+				bulk: true,
 				providers
 			});
-			succeeded++;
+			if (problems.length) failed++;
+			else succeeded++;
 		} catch (err) {
 			// Skip a member that fails discovery; the rest continue — mirrors the
 			// per-item try/catch used by the scheduled discovery job.

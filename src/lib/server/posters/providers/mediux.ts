@@ -5,13 +5,14 @@ import type { PosterProvider } from './types';
 
 // One client for the process, so its limits hold across every title in a sync.
 const client = createMediuxClient({
-	getText: (url, opts) =>
+	getText: (url, opts, ready) =>
 		fetchText(url, {
 			headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
 			cacheTtlDays: opts.cacheTtlDays,
 			forceRefresh: opts.forceRefresh,
 			retries: 2,
-			retryRateLimited: false
+			retryRateLimited: false,
+			beforeRequest: ready
 		})
 });
 

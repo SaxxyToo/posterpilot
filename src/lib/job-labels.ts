@@ -94,6 +94,15 @@ export function jobErrorLabel(code: string | null | undefined): string {
 		case 'provider_timeout':
 		case 'timed_out':
 			return m.jobs_error_provider_timeout();
+		case 'provider_blocked':
+			return m.jobs_error_provider_blocked();
+		case 'provider_rate_limited':
+			return m.jobs_error_provider_rate_limited();
+		case 'provider_unavailable':
+			return m.jobs_error_provider_unavailable();
+		case 'provider_login_failed':
+			return m.jobs_error_provider_login();
+		case 'provider_failed':
 		case 'provider_discovery_failed':
 			return m.jobs_error_provider_discovery();
 		case 'sync_item_transient':
@@ -105,10 +114,17 @@ export function jobErrorLabel(code: string | null | undefined): string {
 	}
 }
 
+const PROVIDER_NAMES: Record<string, string> = {
+	mediux: 'MediUX',
+	theposterdb: 'ThePosterDB',
+	fanarttv: 'Fanart.tv',
+	tmdb: 'TMDB'
+};
+
 function jobDestinationLabel(destination: string | null): string {
 	if (destination === 'server') return m.jobs_destination_server();
 	if (destination === 'kometa') return m.jobs_destination_kometa();
-	return m.jobs_destination_other();
+	return PROVIDER_NAMES[destination ?? ''] ?? m.jobs_destination_other();
 }
 
 function jobArtworkKindLabel(kind: string | null): string {

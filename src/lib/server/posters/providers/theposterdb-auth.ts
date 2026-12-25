@@ -1,4 +1,6 @@
+import { HttpStatusError } from '$lib/server/http/status-error';
 import { BROWSER_USER_AGENT } from '$lib/server/ua';
+import { ProviderError, providerErrorCode, type ProviderErrorCode } from './provider-error';
 
 /**
  * ThePosterDB session login.
@@ -15,11 +17,20 @@ import { BROWSER_USER_AGENT } from '$lib/server/ua';
 const BASE_URL = 'https://theposterdb.com';
 const LOGIN_URL = `${BASE_URL}/login`;
 
-export class ThePosterDbAuthError extends Error {
-	constructor(message: string) {
-		super(message);
+/** `code` separates a rejected login from a site that is down, blocking or rate limiting. */
+export class ThePosterDbAuthError extends ProviderError {
+	constructor(message: string, code: ProviderErrorCode = 'provider_login_failed') {
+		super(code, message);
 		this.name = 'ThePosterDbAuthError';
 	}
+}
+
+function httpFailure(message: string, status: number): ThePosterDbAuthError {
+	const code = providerErrorCode(new HttpStatusError(message, status));
+	return new ThePosterDbAuthError(
+		message,
+		code === 'provider_failed' ? 'provider_login_failed' : code
+	);
 }
 
 /** Extract the Laravel CSRF `_token` hidden-input value from the login page's HTML. */
@@ -69,10 +80,13 @@ export async function loginToThePosterDb(username: string, password: string): Pr
 		});
 	} catch (err) {
 		const reason = err instanceof Error ? err.message : String(err);
-		throw new ThePosterDbAuthError(`Could not reach ThePosterDB (${reason}).`);
+		throw new ThePosterDbAuthError(
+			`Could not reach ThePosterDB (${reason}).`,
+			'provider_unavailable'
+		);
 	}
 	if (!getRes.ok) {
-		throw new ThePosterDbAuthError(`ThePosterDB login page returned HTTP ${getRes.status}.`);
+		throw httpFailure(`ThePosterDB login page returned HTTP ${getRes.status}.`, getRes.status);
 	}
 	const loginPageHtml = await getRes.text();
 	const token = extractLoginToken(loginPageHtml);
@@ -101,7 +115,10 @@ export async function loginToThePosterDb(username: string, password: string): Pr
 		});
 	} catch (err) {
 		const reason = err instanceof Error ? err.message : String(err);
-		throw new ThePosterDbAuthError(`ThePosterDB login request failed (${reason}).`);
+		throw new ThePosterDbAuthError(
+			`ThePosterDB login request failed (${reason}).`,
+			'provider_unavailable'
+		);
 	}
 
 	// A successful login redirects (302) away from /login. A rejected one re-renders
@@ -112,7 +129,7 @@ export async function loginToThePosterDb(username: string, password: string): Pr
 			throw new ThePosterDbAuthError('ThePosterDB rejected the username or password.');
 		}
 	} else if (postRes.status !== 302) {
-		throw new ThePosterDbAuthError(`ThePosterDB login returned HTTP ${postRes.status}.`);
+		throw httpFailure(`ThePosterDB login returned HTTP ${postRes.status}.`, postRes.status);
 	}
 	const location = postRes.headers.get('location');
 	if (location?.includes('/login')) {
