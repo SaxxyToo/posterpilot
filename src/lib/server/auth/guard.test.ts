@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { bypassesAuthStateLookup, classifyPath, safeRedirectTarget } from './guard';
+import {
+	bypassesAuthStateLookup,
+	classifyPath,
+	safeRedirectTarget,
+	unauthenticatedOutcome
+} from './guard';
 
 describe('auth/guard · classifyPath', () => {
 	it('treats the health probe, login, logout, and assets as public', () => {
@@ -51,5 +56,20 @@ describe('auth/guard · safeRedirectTarget', () => {
 		expect(safeRedirectTarget('evil.com')).toBeNull();
 		expect(safeRedirectTarget('')).toBeNull();
 		expect(safeRedirectTarget(null)).toBeNull();
+	});
+});
+
+describe('auth/guard · unauthenticatedOutcome', () => {
+	it('lets the login page through instead of redirecting it to itself', () => {
+		expect(unauthenticatedOutcome('/login', '/login?redirectTo=%2F')).toEqual({ action: 'pass' });
+		expect(unauthenticatedOutcome('/api/hooks/jellyfin/abc', '/').action).toBe('pass');
+	});
+
+	it('rejects APIs and sends pages to the login form', () => {
+		expect(unauthenticatedOutcome('/api/servers', '/api/servers')).toEqual({ action: 'reject' });
+		expect(unauthenticatedOutcome('/review', '/review?state=staged')).toEqual({
+			action: 'redirect',
+			location: '/login?redirectTo=%2Freview%3Fstate%3Dstaged'
+		});
 	});
 });

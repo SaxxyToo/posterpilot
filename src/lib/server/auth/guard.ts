@@ -17,9 +17,13 @@ const AUTH_STATE_INDEPENDENT_EXACT = new Set(['/api/health', '/api/ready']);
 const STATIC_EXT =
 	/\.(?:ico|png|jpe?g|svg|webp|gif|css|js|mjs|woff2?|ttf|map|webmanifest|txt|xml)$/i;
 
+// Called by Jellyfin, which has no session; the token in the path is checked instead.
+const TOKEN_PROTECTED_PREFIX = '/api/hooks/';
+
 /** Classify a request path for the auth guard. */
 export function classifyPath(pathname: string): PathClass {
 	if (PUBLIC_EXACT.has(pathname)) return 'public';
+	if (pathname.startsWith(TOKEN_PROTECTED_PREFIX)) return 'public';
 	if (pathname.startsWith('/_app/')) return 'public';
 	if (STATIC_EXT.test(pathname)) return 'public';
 	if (pathname.startsWith('/api/')) return 'api';
@@ -42,4 +46,19 @@ export function safeRedirectTarget(target: string | null | undefined): string | 
 	if (target.startsWith('//')) return null;
 	if (target.includes('\\')) return null;
 	return target;
+}
+
+export type UnauthenticatedOutcome =
+	| { action: 'pass' }
+	| { action: 'reject' }
+	| { action: 'redirect'; location: string };
+
+/** What happens to a request without a session: `target` is its path plus query. */
+export function unauthenticatedOutcome(pathname: string, target: string): UnauthenticatedOutcome {
+	const pathClass = classifyPath(pathname);
+	// Without this the login page would redirect to itself, forever.
+	if (pathClass === 'public') return { action: 'pass' };
+	if (pathClass === 'api') return { action: 'reject' };
+	const redirectTo = safeRedirectTarget(target) ?? '/';
+	return { action: 'redirect', location: `/login?redirectTo=${encodeURIComponent(redirectTo)}` };
 }

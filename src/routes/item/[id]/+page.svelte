@@ -29,6 +29,7 @@
 		toggleStagedArtworkCandidate
 	} from '$lib/posters/selection-match';
 	import { coverageBreakdown, coverageOccurrenceReport } from '$lib/coverage-presentation';
+	import { providerLabel } from '$lib/provider-label';
 	import { m } from '$lib/paraglide/messages';
 	import CoverageBadge from '$lib/components/CoverageBadge.svelte';
 	import JobProgress from '$lib/components/JobProgress.svelte';
@@ -701,16 +702,6 @@
 		coverageBreakdown(data.coverage.slots).filter((report) => report.destination === 'server')
 	);
 	const occurrenceReport = $derived(coverageOccurrenceReport(data.coverage.occurrences));
-
-	const PROVIDER_LABELS: Record<string, string> = {
-		mediux: 'MediUX',
-		tmdb: 'TMDB',
-		fanarttv: 'Fanart.tv',
-		theposterdb: 'ThePosterDB'
-	};
-	function providerLabel(id: string): string {
-		return PROVIDER_LABELS[id] ?? id;
-	}
 
 	// Route REMOTE provider preview images through the on-disk thumbnail cache.
 	// Leaves local/relative URLs untouched (the proxy only accepts http/https).

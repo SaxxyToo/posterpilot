@@ -1,3 +1,4 @@
+import { providerLabel } from '$lib/provider-label';
 import { m } from '$lib/paraglide/messages';
 import type { PublicJobFailure } from '$lib/job-progress';
 
@@ -114,17 +115,10 @@ export function jobErrorLabel(code: string | null | undefined): string {
 	}
 }
 
-const PROVIDER_NAMES: Record<string, string> = {
-	mediux: 'MediUX',
-	theposterdb: 'ThePosterDB',
-	fanarttv: 'Fanart.tv',
-	tmdb: 'TMDB'
-};
-
 function jobDestinationLabel(destination: string | null): string {
 	if (destination === 'server') return m.jobs_destination_server();
 	if (destination === 'kometa') return m.jobs_destination_kometa();
-	return PROVIDER_NAMES[destination ?? ''] ?? m.jobs_destination_other();
+	return destination ? providerLabel(destination, m.jobs_destination_other()) : m.jobs_destination_other();
 }
 
 function jobArtworkKindLabel(kind: string | null): string {
