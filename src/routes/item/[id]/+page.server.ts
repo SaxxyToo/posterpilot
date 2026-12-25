@@ -89,12 +89,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
 		getItemDetail(itemId, activeServer.id),
 		resolveConfig(),
 		resolveReviewContextNavigation(requestedContextId, itemId),
-		loadFranchiseStyles(
-			db,
-			activeServer.id,
-			[itemId],
-			new Set(favouriteCreators.map(creatorName))
-		)
+		loadFranchiseStyles(db, activeServer.id, [itemId], new Set(favouriteCreators.map(creatorName)))
 	]);
 	if (!detail) throw error(404, 'Item not found');
 	// Coverage follows the detail load because it is scoped by the item's canonical

@@ -36,7 +36,7 @@
 			retryableFailedCount: 0,
 			failures: [],
 			hiddenFailureCount: 0,
-		previewOnlyCount: 0,
+			previewOnlyCount: 0,
 			createdAt: now,
 			startedAt: null,
 			finishedAt: null,

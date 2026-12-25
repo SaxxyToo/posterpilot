@@ -11,7 +11,5 @@ export const POST: RequestHandler = async ({ request }) => {
 	}
 	const active = await getActiveServerInstance();
 	const dismissed = active && (await dismissReplacedArtwork(db, active.id, body.revisionId));
-	return dismissed
-		? json({ ok: true })
-		: json({ error: { code: 'not_found' } }, { status: 404 });
+	return dismissed ? json({ ok: true }) : json({ error: { code: 'not_found' } }, { status: 404 });
 };

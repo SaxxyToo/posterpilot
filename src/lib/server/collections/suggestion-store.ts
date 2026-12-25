@@ -591,15 +591,13 @@ let liveStore: CollectionSuggestionStore | null = null;
 
 async function runtimeStore(): Promise<CollectionSuggestionStore> {
 	if (!liveStore) {
-		const [
-			{ db },
-			{ getArtworkRankingSettings },
-			{ getFavouriteCreatorNames }
-		] = await Promise.all([
-			import('$lib/server/db'),
-			import('$lib/server/posters/score-weights'),
-			import('$lib/server/posters/favourite-creators')
-		]);
+		const [{ db }, { getArtworkRankingSettings }, { getFavouriteCreatorNames }] = await Promise.all(
+			[
+				import('$lib/server/db'),
+				import('$lib/server/posters/score-weights'),
+				import('$lib/server/posters/favourite-creators')
+			]
+		);
 		liveStore = createCollectionSuggestionStore(db, async () => {
 			const ranking = await getArtworkRankingSettings();
 			return {

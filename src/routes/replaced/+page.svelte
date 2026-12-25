@@ -33,7 +33,8 @@
 	}
 
 	function toggleAll(): void {
-		if (chosen.length === usable.length) for (const { revisionId } of usable) unticked.add(revisionId);
+		if (chosen.length === usable.length)
+			for (const { revisionId } of usable) unticked.add(revisionId);
 		else unticked.clear();
 	}
 

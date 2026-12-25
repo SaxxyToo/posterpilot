@@ -2041,8 +2041,7 @@
 									{#if g.posters.length || g.backgrounds.length || g.seasons.length}
 										<button
 											onclick={() => useSet(set)}
-											class="btn btn-accent ml-auto px-3 py-1 text-xs"
-											>{m.item_use_set()}</button
+											class="btn btn-accent ml-auto px-3 py-1 text-xs">{m.item_use_set()}</button
 										>
 									{/if}
 								</div>

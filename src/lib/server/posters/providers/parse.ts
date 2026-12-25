@@ -370,7 +370,8 @@ export function hasNextThePosterDbPage(html: string): boolean {
 
 /** Seasons a show's page offers in its season filter, Specials (0) included. */
 export function parseThePosterDbSeasons(html: string): number[] {
-	const filter = /<select\b[^>]*\bid="season-filter"[^>]*>([\s\S]*?)<\/select>/.exec(html)?.[1] ?? '';
+	const filter =
+		/<select\b[^>]*\bid="season-filter"[^>]*>([\s\S]*?)<\/select>/.exec(html)?.[1] ?? '';
 	const seasons = [...filter.matchAll(/<option\b[^>]*\bvalue="(\d+)"/g)].map(([, n]) => Number(n));
 	return [...new Set(seasons)];
 }
