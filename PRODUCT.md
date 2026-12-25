@@ -6,9 +6,9 @@ product
 
 ## Users
 
-Self-hosters / homelabbers running a **single media server** (Jellyfin first; Emby and Plex are also supported)
+Self-hosters / homelabbers running a **Jellyfin** server
 who want to curate poster and backdrop artwork for their library. They're technically
-comfortable — \*arr-app, Kometa, Docker/Unraid people — but they come to PosterPilot for
+comfortable — \*arr-app, Docker/Unraid people — but they come to PosterPilot for
 the **visual** job: browse artwork and apply it fast, not wrestle config. Typical context
 is a desktop browser on the LAN, often evaluating many titles in a row. The emotional goal
 is **confidence** that the right artwork landed, plus the small pleasure of watching their
@@ -18,7 +18,7 @@ library look great.
 
 PosterPilot browses one media server, resolves titles to TMDB, finds covers across
 providers (MediUX, Fanart.tv, TMDB, ThePosterDB), and applies them directly to the server
-and/or exports Kometa YAML — all from a single Docker container. Success is a curated,
+— all from a single Docker container. Success is a curated,
 great-looking library applied in minutes, with the tool staying out of the way: less config
 wrestling, more artwork landing where it should.
 

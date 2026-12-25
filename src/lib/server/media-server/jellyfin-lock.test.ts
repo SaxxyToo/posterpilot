@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { embyLikeProvider } from './emby';
+import { jellyfinProvider } from './jellyfin';
 
 /**
  * Jellyfin's item update endpoint (`POST /Items/{itemId}`) assigns request fields
@@ -87,7 +87,7 @@ afterEach(() => {
 describe('emby lockField (Jellyfin LockData)', () => {
 	it('round-trips the full item DTO and sets LockData on lock', async () => {
 		const server = installStatefulServer('item-1');
-		const provider = embyLikeProvider('http://jellyfin.local', 'secret', 'jellyfin');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		await provider.lockField('item-1', 'poster', true);
 
@@ -110,7 +110,7 @@ describe('emby lockField (Jellyfin LockData)', () => {
 
 	it('clears LockData on unlock for revert', async () => {
 		const server = installStatefulServer('item-1');
-		const provider = embyLikeProvider('http://jellyfin.local', 'secret', 'jellyfin');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		await provider.lockField('item-1', 'background', true);
 		expect(server.lock()).toBe(true);
@@ -121,7 +121,7 @@ describe('emby lockField (Jellyfin LockData)', () => {
 
 	it('locks through the item-level contract regardless of which artwork field is named', async () => {
 		const server = installStatefulServer('item-1');
-		const provider = embyLikeProvider('http://jellyfin.local', 'secret', 'jellyfin');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		// Jellyfin has no per-image lock; both fields map to the same item-level LockData.
 		await provider.lockField('item-1', 'background', true);
@@ -132,7 +132,7 @@ describe('emby lockField (Jellyfin LockData)', () => {
 	it('skips the write when LockData already matches', async () => {
 		// Nothing to change means no full-DTO round-trip racing someone's edit.
 		const server = installStatefulServer('item-1');
-		const provider = embyLikeProvider('http://jellyfin.local', 'secret', 'jellyfin');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		await provider.lockField('item-1', 'poster', true);
 		await provider.lockField('item-1', 'background', true);
@@ -142,7 +142,7 @@ describe('emby lockField (Jellyfin LockData)', () => {
 
 	it('reads the current LockData so a hand-set lock is recognised', async () => {
 		installStatefulServer('item-1');
-		const provider = embyLikeProvider('http://jellyfin.local', 'secret', 'jellyfin');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		expect(await provider.readFieldLock?.('item-1', 'poster')).toBe(false);
 		await provider.lockField('item-1', 'poster', true);
@@ -160,7 +160,7 @@ describe('emby lockField (Jellyfin LockData)', () => {
 					})
 			)
 		);
-		const provider = embyLikeProvider('http://jellyfin.local', 'secret', 'jellyfin');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		await expect(provider.lockField('item-1', 'poster', true)).rejects.toThrow(/administrator/i);
 	});
@@ -181,7 +181,7 @@ describe('emby lockField (Jellyfin LockData)', () => {
 			throw new Error(`Unexpected ${method} ${url.pathname}`);
 		});
 		vi.stubGlobal('fetch', fetchMock);
-		const provider = embyLikeProvider('http://jellyfin.local', 'secret', 'jellyfin');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		await expect(provider.lockField('item-1', 'poster', true)).rejects.toThrow();
 		// Only /Users and the item read happened — no update write.

@@ -36,7 +36,7 @@ beforeEach(async () => {
 			artwork_version integer NOT NULL
 		);
 		INSERT INTO media_collections VALUES (
-			'collection-a', 'server-a', 'Saga', 'native', 'native-77', 'plex',
+			'collection-a', 'server-a', 'Saga', 'native', 'native-77', 'jellyfin',
 			'https://safe.test/poster', NULL,
 			'{"posterWrite":"supported","backgroundWrite":"unsupported"}',
 			1700000000, 1700000000, NULL
@@ -64,7 +64,7 @@ describe('native collection artwork context', () => {
 		expect(context).toMatchObject({
 			source: 'native',
 			sourceId: 'native-77',
-			nativeProvider: 'plex',
+			nativeProvider: 'jellyfin',
 			linkedTmdbCollectionId: '900',
 			localMemberCount: 2,
 			capabilities: { posterWrite: 'supported', backgroundWrite: 'unsupported' },

@@ -32,7 +32,7 @@ vite.config.ts.timestamp-*
 /docs/dist/
 /docs/.astro/
 
-# Runtime data (SQLite db + Kometa exports)
+# Runtime data (SQLite db)
 /data/
 *.sqlite
 *.sqlite-*

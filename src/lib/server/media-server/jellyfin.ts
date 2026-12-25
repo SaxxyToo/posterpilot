@@ -1,28 +1,26 @@
 /**
- * Jellyfin / Emby provider.
+ * Jellyfin provider.
  *
- * Jellyfin forked from Emby, so their relevant HTTP endpoints match: identity via
- * `GET /System/Info`, library + item listing via `/Items`, external ids in
- * `ProviderIds`, current art via `/Items/{id}/Images/{type}`, and apply via
- * `POST /Items/{id}/Images/{type}`. The few real differences (auth header name)
- * are isolated behind the `flavor` flag.
+ * Identity via `GET /System/Info`, library + item listing via `/Items`, external ids
+ * in `ProviderIds`, current art via `/Items/{id}/Images/{type}`, and apply via
+ * `POST /Items/{id}/Images/{type}`.
  *
  * All pure mapping (ProviderIds → guids, `/Items` JSON → `ServerItem[]`) lives in
- * `emby-parse.ts` and is unit-tested; this module only does the network calls.
+ * `jellyfin-parse.ts` and is unit-tested; this module only does the network calls.
  */
 
 import {
-	buildEmbyLibraryMembershipIndex,
-	buildEmbyImageUrl,
+	buildJellyfinLibraryMembershipIndex,
+	buildJellyfinImageUrl,
 	mapChildren,
 	mapItems,
 	mapLibraries,
 	mapNativeCollection,
 	parseAuthResult,
-	scopeEmbyCollectionMembers,
+	scopeJellyfinCollectionMembers,
 	type AuthResult,
-	type RawEmbyItemsResponse
-} from './emby-parse';
+	type RawJellyfinItemsResponse
+} from './jellyfin-parse';
 import { librariesNotSavingArtwork, type RawVirtualFolder } from './artwork-storage';
 import { defaultMediaServerCapabilities, mediaServerIdentity } from './capabilities';
 import type {
@@ -36,8 +34,6 @@ import type {
 } from './types';
 import { downloadRemoteArtwork, safeArtworkRedirectPolicy } from '$lib/server/remote-artwork';
 import { version } from '$lib/version';
-
-export type EmbyFlavor = 'jellyfin' | 'emby';
 
 /**
  * A login failure that carries the HTTP status the API route should return, so
@@ -56,18 +52,15 @@ export class MediaServerLoginError extends Error {
 /**
  * Exchange a username + password for an access token via `/Users/AuthenticateByName`,
  * so users don't have to hunt for an API key. The pre-token request still needs a
- * client-identification header: Jellyfin reads `Authorization: MediaBrowser ...`,
- * Emby reads `X-Emby-Authorization` — we send both for resilience. The returned
+ * client-identification header (`Authorization: MediaBrowser ...`). The returned
  * access token is then stored (encrypted) as the server's API key.
  */
 export async function loginByName(
 	baseUrl: string,
 	username: string,
-	password: string,
-	flavor: EmbyFlavor
+	password: string
 ): Promise<AuthResult> {
 	const base = normalizeBase(baseUrl);
-	const label = flavor === 'jellyfin' ? 'Jellyfin' : 'Emby';
 	const authValue = `MediaBrowser Client="PosterPilot", Device="PosterPilot", DeviceId="posterpilot", Version="${version}"`;
 	let res: Response;
 	try {
@@ -76,8 +69,7 @@ export async function loginByName(
 			headers: {
 				Accept: 'application/json',
 				'Content-Type': 'application/json',
-				Authorization: authValue,
-				'X-Emby-Authorization': authValue
+				Authorization: authValue
 			},
 			body: JSON.stringify({ Username: username, Pw: password }),
 			// A login endpoint should never redirect; refuse to follow one (SSRF hardening).
@@ -86,23 +78,23 @@ export async function loginByName(
 		});
 	} catch (err) {
 		const reason = err instanceof Error ? err.message : String(err);
-		throw new MediaServerLoginError(`Unreachable: could not connect to ${label} (${reason}).`, 502);
+		throw new MediaServerLoginError(`Unreachable: could not connect to Jellyfin (${reason}).`, 502);
 	}
 	if (res.status === 401 || res.status === 403) {
 		throw new MediaServerLoginError(
-			`Unauthorized: ${label} rejected the username or password.`,
+			`Unauthorized: Jellyfin rejected the username or password.`,
 			401
 		);
 	}
 	if (!res.ok) {
 		throw new MediaServerLoginError(
-			`${label} returned HTTP ${res.status} ${res.statusText} during login.`,
+			`Jellyfin returned HTTP ${res.status} ${res.statusText} during login.`,
 			502
 		);
 	}
 	const result = parseAuthResult((await res.json()) as Parameters<typeof parseAuthResult>[0]);
 	if (!result) {
-		throw new MediaServerLoginError(`${label} login did not return an access token.`, 502);
+		throw new MediaServerLoginError(`Jellyfin login did not return an access token.`, 502);
 	}
 	return result;
 }
@@ -112,25 +104,12 @@ function normalizeBase(baseUrl: string): string {
 	return baseUrl.replace(/\/+$/, '');
 }
 
-/**
- * Auth + accept headers for the chosen flavor. Jellyfin authenticates via
- * `Authorization: MediaBrowser Token="<key>"`; Emby via `X-Emby-Token: <key>`.
- * Both also commonly accept `X-MediaBrowser-Token`, which we send for resilience.
- */
-function authHeaders(apiKey: string, flavor: EmbyFlavor): Record<string, string> {
-	const common: Record<string, string> = {
-		Accept: 'application/json',
-		'X-MediaBrowser-Token': apiKey
-	};
-	if (flavor === 'jellyfin') {
-		return {
-			...common,
-			Authorization: `MediaBrowser Token="${apiKey}"`
-		};
-	}
+/** Auth + accept headers. `X-MediaBrowser-Token` is sent too for older servers. */
+function authHeaders(apiKey: string): Record<string, string> {
 	return {
-		...common,
-		'X-Emby-Token': apiKey
+		Accept: 'application/json',
+		'X-MediaBrowser-Token': apiKey,
+		Authorization: `MediaBrowser Token="${apiKey}"`
 	};
 }
 
@@ -139,7 +118,7 @@ interface SystemInfo {
 	Version?: string;
 }
 
-interface RawEmbyUser {
+interface RawJellyfinUser {
 	Id?: string;
 	Policy?: { IsAdministrator?: boolean } | null;
 }
@@ -150,24 +129,21 @@ function toBase64(data: ArrayBuffer): string {
 }
 
 /**
- * Construct a Jellyfin/Emby `MediaServer` bound to a base URL + API key.
+ * Construct a Jellyfin `MediaServer` bound to a base URL + API key.
  *
  * @param baseUrl The server base URL.
  * @param apiKey The API key used for authentication.
- * @param flavor `jellyfin` or `emby` — selects the auth header dialect.
  */
-export function embyLikeProvider(
+export function jellyfinProvider(
 	baseUrl: string,
 	apiKey: string,
-	flavor: EmbyFlavor,
 	context: Pick<MediaServer, 'identity' | 'capabilities'> = {
-		identity: mediaServerIdentity(flavor),
-		capabilities: defaultMediaServerCapabilities(flavor)
+		identity: mediaServerIdentity(),
+		capabilities: defaultMediaServerCapabilities()
 	}
 ): MediaServer {
 	const base = normalizeBase(baseUrl);
-	const headers = authHeaders(apiKey, flavor);
-	const label = flavor === 'jellyfin' ? 'Jellyfin' : 'Emby';
+	const headers = authHeaders(apiKey);
 
 	// Resolved once per instance: `undefined` = not looked up yet, `null` = no user
 	// available (fall back to the userless list). See resolveLibraryUserId.
@@ -191,7 +167,7 @@ export function embyLikeProvider(
 			signal: AbortSignal.timeout(timeoutMs)
 		});
 		if (!res.ok) {
-			throw new Error(`${label} returned HTTP ${res.status} ${res.statusText} for ${path}`);
+			throw new Error(`Jellyfin returned HTTP ${res.status} ${res.statusText} for ${path}`);
 		}
 		return (await res.json()) as T;
 	}
@@ -214,7 +190,7 @@ export function embyLikeProvider(
 	async function resolveLibraryUserId(): Promise<string | null> {
 		if (cachedLibraryUserId !== undefined) return cachedLibraryUserId;
 		try {
-			const users = await getJson<RawEmbyUser[]>('/Users');
+			const users = await getJson<RawJellyfinUser[]>('/Users');
 			cachedLibraryUserId = users.find((user) => user.Policy?.IsAdministrator)?.Id ?? null;
 		} catch {
 			return null;
@@ -257,7 +233,7 @@ export function embyLikeProvider(
 			signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS)
 		});
 		if (!res.ok) {
-			throw new Error(`${label} rejected the image upload: HTTP ${res.status} ${res.statusText}`);
+			throw new Error(`Jellyfin rejected the image upload: HTTP ${res.status} ${res.statusText}`);
 		}
 	}
 
@@ -278,20 +254,22 @@ export function embyLikeProvider(
 		// with HTTP 400, which would kill every apply that has a staged selection while
 		// planning. The list form still works with just an API key. `.Items[0]` is the
 		// requested item (empty array => item is gone => no artwork to compare against).
-		const listed = await getJson<RawEmbyItemsResponse>(`/Items?ids=${encodeURIComponent(itemId)}`);
+		const listed = await getJson<RawJellyfinItemsResponse>(
+			`/Items?ids=${encodeURIComponent(itemId)}`
+		);
 		const item = listed.Items?.[0];
 		if (!item) return null;
 		const imageType = kind === 'poster' ? ('Primary' as const) : ('Backdrop' as const);
 		const identity = kind === 'poster' ? item.ImageTags?.Primary : item.BackdropImageTags?.[0];
 		if (!identity) return null;
-		const url = buildEmbyImageUrl(base, itemId, imageType, identity, apiKey)!;
+		const url = buildJellyfinImageUrl(base, itemId, imageType, identity, apiKey)!;
 		const response = await fetch(
 			`${base}/Items/${encodeURIComponent(itemId)}/Images/${imageType}`,
 			{ headers, signal: AbortSignal.timeout(15_000) }
 		);
 		if (response.status === 404) return null;
 		if (!response.ok) {
-			throw new Error(`${label} artwork read failed (${response.status}).`);
+			throw new Error(`Jellyfin artwork read failed (${response.status}).`);
 		}
 		return {
 			kind,
@@ -325,7 +303,7 @@ export function embyLikeProvider(
 		// backdrop is cosmetic, failing the whole apply over a transient read is worse.
 		let remaining = 0;
 		try {
-			const before = await getJson<RawEmbyItemsResponse>(
+			const before = await getJson<RawJellyfinItemsResponse>(
 				`/Items?ids=${encodeURIComponent(itemId)}`
 			);
 			remaining = before.Items?.[0]?.BackdropImageTags?.length ?? 0;
@@ -358,7 +336,7 @@ export function embyLikeProvider(
 			{ method: 'DELETE', headers, signal: AbortSignal.timeout(JSON_TIMEOUT_MS) }
 		);
 		if (response.status === 404) return;
-		if (!response.ok) throw new Error(`${label} artwork delete failed (${response.status}).`);
+		if (!response.ok) throw new Error(`Jellyfin artwork delete failed (${response.status}).`);
 	}
 
 	/**
@@ -375,7 +353,7 @@ export function embyLikeProvider(
 		const userId = await resolveLibraryUserId();
 		if (!userId) {
 			throw new Error(
-				`${label} artwork locking requires an administrator user to read the full item; none was resolvable.`
+				`Jellyfin artwork locking requires an administrator user to read the full item; none was resolvable.`
 			);
 		}
 		const readPath = `/Users/${encodeURIComponent(userId)}/Items/${encodeURIComponent(itemId)}`;
@@ -401,13 +379,13 @@ export function embyLikeProvider(
 		});
 		if (!response.ok) {
 			throw new Error(
-				`${label} rejected the artwork lock update: HTTP ${response.status} ${response.statusText}`
+				`Jellyfin rejected the artwork lock update: HTTP ${response.status} ${response.statusText}`
 			);
 		}
 	}
 
 	return {
-		type: flavor,
+		type: 'jellyfin',
 		identity: context.identity,
 		capabilities: context.capabilities,
 
@@ -422,34 +400,31 @@ export function embyLikeProvider(
 					return {
 						ok: false,
 						unauthorized: true,
-						error: `Unauthorized: the ${label} API key was rejected (${res.status}).`
+						error: `Unauthorized: the Jellyfin API key was rejected (${res.status}).`
 					};
 				}
 				if (!res.ok) {
-					return { ok: false, error: `${label} returned HTTP ${res.status} ${res.statusText}.` };
+					return { ok: false, error: `Jellyfin returned HTTP ${res.status} ${res.statusText}.` };
 				}
 				const info = (await res.json()) as SystemInfo;
 				return { ok: true, serverName: info.ServerName, version: info.Version };
 			} catch (err) {
 				const reason = err instanceof Error ? err.message : String(err);
-				return { ok: false, error: `Unreachable: could not connect to ${label} (${reason}).` };
+				return { ok: false, error: `Unreachable: could not connect to Jellyfin (${reason}).` };
 			}
 		},
 
 		async listLibraries(): Promise<ServerLibrary[]> {
 			// MediaFolders enumerates the top-level libraries with their CollectionType.
-			const res = await getJson<RawEmbyItemsResponse>('/Library/MediaFolders');
+			const res = await getJson<RawJellyfinItemsResponse>('/Library/MediaFolders');
 			return mapLibraries(res);
 		},
 
-		// Only Jellyfin's local-image precedence was verified, so Emby stays silent.
-		...(flavor === 'jellyfin' && {
-			async librariesNotSavingArtwork(): Promise<string[]> {
-				return librariesNotSavingArtwork(
-					await getJson<RawVirtualFolder[]>('/Library/VirtualFolders')
-				);
-			}
-		}),
+		async librariesNotSavingArtwork(): Promise<string[]> {
+			return librariesNotSavingArtwork(
+				await getJson<RawVirtualFolder[]>('/Library/VirtualFolders')
+			);
+		},
 
 		async listItems(libraryKey: string): Promise<ServerItem[]> {
 			const params = new URLSearchParams({
@@ -460,7 +435,7 @@ export function embyLikeProvider(
 				EnableUserData: 'true',
 				EnableImageTypes: 'Primary,Backdrop'
 			});
-			const res = await getJson<RawEmbyItemsResponse>(
+			const res = await getJson<RawJellyfinItemsResponse>(
 				await itemsListPath(params.toString()),
 				LIBRARY_READ_TIMEOUT_MS
 			);
@@ -490,14 +465,14 @@ export function embyLikeProvider(
 					});
 					return {
 						libraryKey,
-						response: await getJson<RawEmbyItemsResponse>(
+						response: await getJson<RawJellyfinItemsResponse>(
 							itemsListPathFor(libraryUserId, libraryParams.toString()),
 							LIBRARY_READ_TIMEOUT_MS
 						)
 					};
 				})
 			);
-			const libraryMembership = buildEmbyLibraryMembershipIndex(librarySnapshots);
+			const libraryMembership = buildJellyfinLibraryMembershipIndex(librarySnapshots);
 
 			const params = new URLSearchParams({
 				Recursive: 'true',
@@ -505,7 +480,7 @@ export function embyLikeProvider(
 				Fields: 'ProductionYear',
 				EnableImageTypes: 'Primary,Backdrop'
 			});
-			const boxSets = await getJson<RawEmbyItemsResponse>(
+			const boxSets = await getJson<RawJellyfinItemsResponse>(
 				itemsListPathFor(libraryUserId, params.toString()),
 				LIBRARY_READ_TIMEOUT_MS
 			);
@@ -519,11 +494,11 @@ export function embyLikeProvider(
 					Fields: 'ProductionYear',
 					GroupItemsIntoCollections: 'false'
 				});
-				const members = await getJson<RawEmbyItemsResponse>(
+				const members = await getJson<RawJellyfinItemsResponse>(
 					itemsListPathFor(libraryUserId, memberParams.toString()),
 					LIBRARY_READ_TIMEOUT_MS
 				);
-				const scopedMembers = scopeEmbyCollectionMembers(members, libraryMembership);
+				const scopedMembers = scopeJellyfinCollectionMembers(members, libraryMembership);
 				if (scopedMembers.libraryKeys.length === 0) continue;
 				const collection = mapNativeCollection(
 					boxSet,
@@ -585,7 +560,7 @@ export function embyLikeProvider(
 			// User-scoped like listItems so merged episode versions collapse and the
 			// children match what the UI shows for the show.
 			return mapChildren(
-				await getJson<RawEmbyItemsResponse>(await itemsListPath(params.toString())),
+				await getJson<RawJellyfinItemsResponse>(await itemsListPath(params.toString())),
 				base,
 				apiKey
 			);
@@ -599,7 +574,7 @@ export function embyLikeProvider(
 				EnableImageTypes: 'Primary,Backdrop'
 			});
 			return mapChildren(
-				await getJson<RawEmbyItemsResponse>(await itemsListPath(params.toString())),
+				await getJson<RawJellyfinItemsResponse>(await itemsListPath(params.toString())),
 				base,
 				apiKey
 			);
@@ -627,10 +602,9 @@ export function embyLikeProvider(
 
 		deleteArtwork: deleteCurrentArtwork,
 
-		// Jellyfin/Emby expose no per-image lock; `LockData` is item-level and blocks
+		// Jellyfin expose no per-image lock; `LockData` is item-level and blocks
 		// both metadata and image providers for the item on ordinary refreshes. Both
-		// artwork fields therefore map to the same item-level flag, mirroring the
-		// Plex field locks' protective intent.
+		// artwork fields therefore map to the same item-level flag.
 		async lockField(itemId: string, _field: LockField, locked: boolean): Promise<void> {
 			await setItemLockData(itemId, locked);
 		},

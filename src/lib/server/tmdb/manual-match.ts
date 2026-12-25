@@ -1,4 +1,4 @@
-import type { PlexGuids, TmdbMediaType, TmdbResolution } from '$lib/server/types';
+import type { ExternalGuids, TmdbMediaType, TmdbResolution } from '$lib/server/types';
 import type { TmdbManualCandidate, TmdbManualSearchType } from '$lib/server/tmdb/manual-search';
 
 export type ManualMatchErrorCode =
@@ -107,7 +107,7 @@ export interface ManualMatchRemote {
 		mediaType: TmdbMediaType,
 		language?: string
 	): Promise<TmdbManualCandidate | null>;
-	resolve(guids: PlexGuids, expectedMediaType: TmdbMediaType): Promise<TmdbResolution | null>;
+	resolve(guids: ExternalGuids, expectedMediaType: TmdbMediaType): Promise<TmdbResolution | null>;
 }
 
 export interface SearchManualMatchInput {
@@ -226,7 +226,7 @@ export function createManualMatchService(
 		// A manual pin replaces the TMDB identity column, so only independent stored
 		// GUIDs are safe for immediate automatic resolution. A later server sync can
 		// also supply a fresh direct-TMDB GUID when imdb/tvdb are unavailable.
-		const guids: PlexGuids = {
+		const guids: ExternalGuids = {
 			...(current.imdbId ? { imdb: current.imdbId } : {}),
 			...(current.tvdbId ? { tvdb: current.tvdbId } : {})
 		};

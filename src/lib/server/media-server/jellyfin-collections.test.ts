@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { embyLikeProvider } from './emby';
-import type { RawEmbyItemsResponse } from './emby-parse';
+import { jellyfinProvider } from './jellyfin';
+import type { RawJellyfinItemsResponse } from './jellyfin-parse';
 
-function jsonResponse(body: RawEmbyItemsResponse): Response {
+function jsonResponse(body: RawJellyfinItemsResponse): Response {
 	return new Response(JSON.stringify(body), {
 		status: 200,
 		headers: { 'content-type': 'application/json' }
@@ -27,7 +27,7 @@ function installCollectionApiFixture() {
 			});
 		}
 
-		const itemsByParent: Record<string, RawEmbyItemsResponse> = {
+		const itemsByParent: Record<string, RawJellyfinItemsResponse> = {
 			'library-a': {
 				Items: [
 					{ Id: 'movie-a', Name: 'Library A', Type: 'Movie' },
@@ -71,10 +71,10 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-describe('embyLikeProvider native collection scoping', () => {
+describe('jellyfinProvider native collection scoping', () => {
 	it('omits external collections and filters members to the selected library', async () => {
 		installCollectionApiFixture();
-		const provider = embyLikeProvider('http://jellyfin.local', 'secret', 'jellyfin');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		const collections = await provider.listNativeCollections!(['library-a']);
 
@@ -95,7 +95,7 @@ describe('embyLikeProvider native collection scoping', () => {
 
 	it('derives each collection library scope from real member intersections', async () => {
 		const fetchMock = installCollectionApiFixture();
-		const provider = embyLikeProvider('http://emby.local', 'secret', 'emby');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		const collections = await provider.listNativeCollections!([
 			'library-a',
@@ -124,7 +124,7 @@ describe('embyLikeProvider native collection scoping', () => {
 
 	it('does not perform global discovery without a selected library', async () => {
 		const fetchMock = installCollectionApiFixture();
-		const provider = embyLikeProvider('http://emby.local', 'secret', 'emby');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		await expect(provider.listNativeCollections!([])).resolves.toEqual([]);
 		expect(fetchMock).not.toHaveBeenCalled();

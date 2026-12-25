@@ -48,7 +48,6 @@ export const load: PageServerLoad = async ({ url }) => {
 		genres,
 		spotlight,
 		defaultSort,
-		defaultApplyMethod: config.defaultApplyMethod,
 		serverInstanceId: activeServer?.id ?? null
 	};
 };

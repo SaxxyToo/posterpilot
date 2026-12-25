@@ -238,7 +238,7 @@ export function createCustomUploadRuntime(dependencies: CustomUploadRuntimeDepen
 			targetId: scope.item.targetId,
 			kind: 'poster' as const
 		};
-		// Read before the write, which on Plex takes the lock itself.
+		// Read before the write, which could take the lock itself.
 		const lockClaim = await dependencies.artworkLocks?.beforeApply(scope.server, lockKey);
 
 		let writeFailed = false;

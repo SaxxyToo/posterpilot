@@ -1,17 +1,14 @@
 import { db as liveDb } from '$lib/server/db';
 import { resolveConfig } from '$lib/server/config';
 import { logEvent } from '$lib/server/events';
-import type { MediaServer } from '$lib/server/media-server';
 import { createArtworkLockManager, type ArtworkLockManager } from './artwork-locks';
 import { createDatabaseArtworkLockStore, type Database } from './artwork-locks-store';
 
 /**
- * Plex locks one field at a time and always has; Jellyfin/Emby only lock the
- * whole item, which also freezes its metadata, so they lock only when the
- * person opted in.
+ * Jellyfin only locks the whole item, which also freezes its metadata, so applied
+ * artwork is locked only when the person opted in.
  */
-async function lockingEnabled(server: MediaServer): Promise<boolean> {
-	if (server.type === 'plex') return true;
+async function lockingEnabled(): Promise<boolean> {
 	return (await resolveConfig()).jellyfinItemLock;
 }
 

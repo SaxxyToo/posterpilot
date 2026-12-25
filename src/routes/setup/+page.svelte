@@ -4,8 +4,7 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import { m } from '$lib/paraglide/messages';
 	import { setLocale } from '$lib/paraglide/runtime';
-	import PlexLogin from '$lib/components/PlexLogin.svelte';
-	import EmbyLogin from '$lib/components/EmbyLogin.svelte';
+	import JellyfinLogin from '$lib/components/JellyfinLogin.svelte';
 	import JobProgress from '$lib/components/JobProgress.svelte';
 	import { jobStatusLabel } from '$lib/job-labels';
 
@@ -31,24 +30,12 @@
 	// Step values, seeded from current config (so re-running the wizard is sane).
 	// svelte-ignore state_referenced_locally
 	let language = $state(data.locale);
-	// svelte-ignore state_referenced_locally
-	let serverType = $state<'plex' | 'jellyfin' | 'emby'>(data.config.serverType);
-
-	// svelte-ignore state_referenced_locally
-	let plexUrl = $state(data.config.plexUrl ?? '');
-	// svelte-ignore state_referenced_locally
-	let plexTokenSet = $state(data.config.plexTokenSet);
 
 	// svelte-ignore state_referenced_locally
 	let jellyfinUrl = $state(data.config.jellyfinUrl ?? '');
 	let jellyfinApiKey = $state('');
 	// svelte-ignore state_referenced_locally
 	let jellyfinApiKeySet = $state(data.config.jellyfinApiKeySet);
-	// svelte-ignore state_referenced_locally
-	let embyUrl = $state(data.config.embyUrl ?? '');
-	let embyApiKey = $state('');
-	// svelte-ignore state_referenced_locally
-	let embyApiKeySet = $state(data.config.embyApiKeySet);
 
 	let tmdbKey = $state('');
 
@@ -85,7 +72,7 @@
 
 	let refreshingLibs = $state(false);
 	let libsError = $state<string | null>(null);
-	// Connection signal for the Libraries step: a successful /api/plex/sections
+	// Connection signal for the Libraries step: a successful /api/media-server/libraries
 	// fetch (no error) means we reached the server. null = not yet checked.
 	let connectionOk = $state<boolean | null>(null);
 
@@ -93,7 +80,7 @@
 		refreshingLibs = true;
 		libsError = null;
 		try {
-			const res = await fetch('/api/plex/sections');
+			const res = await fetch('/api/media-server/libraries');
 			const body = (await res.json()) as { sections?: Section[]; error?: string };
 			if (Array.isArray(body.sections)) {
 				const wasAll = allSelected || selectedSections.size === 0;
@@ -132,20 +119,13 @@
 
 	/**
 	 * Block advancing past a step that isn't configured, so a first-timer can't
-	 * click straight through to a sync that silently does nothing. Presence-based
-	 * (not a live test) so the Plex flow — which has no Test button — isn't trapped.
+	 * click straight through to a sync that silently does nothing. Presence-based,
+	 * not a live test.
 	 */
 	function validateStep(): string | null {
 		if (step === 1) {
-			if (serverType === 'plex') {
-				// Plex needs both a URL and a token, so block if either is missing.
-				if (!plexUrl.trim() || !plexTokenSet) return m.setup_need_server();
-			} else if (serverType === 'jellyfin') {
-				if (!jellyfinUrl.trim() || !(jellyfinApiKey.trim() || jellyfinApiKeySet))
-					return m.setup_need_server();
-			} else if (!embyUrl.trim() || !(embyApiKey.trim() || embyApiKeySet)) {
+			if (!jellyfinUrl.trim() || !(jellyfinApiKey.trim() || jellyfinApiKeySet))
 				return m.setup_need_server();
-			}
 		} else if (step === 2) {
 			if (!tmdbKey.trim() && !data.config.tmdbKeySet) return m.setup_need_tmdb();
 		}
@@ -200,16 +180,8 @@
 				await goto('/setup', { invalidateAll: true, replaceState: true, noScroll: true });
 				return;
 			} else if (startingStep === 1) {
-				const payload: Record<string, unknown> = { serverType };
-				if (serverType === 'plex') {
-					payload.plexUrl = plexUrl;
-				} else if (serverType === 'jellyfin') {
-					payload.jellyfinUrl = jellyfinUrl;
-					if (jellyfinApiKey) payload.jellyfinApiKey = jellyfinApiKey;
-				} else {
-					payload.embyUrl = embyUrl;
-					if (embyApiKey) payload.embyApiKey = embyApiKey;
-				}
+				const payload: Record<string, unknown> = { jellyfinUrl };
+				if (jellyfinApiKey) payload.jellyfinApiKey = jellyfinApiKey;
 				await postSettings(payload);
 			} else if (startingStep === 2) {
 				if (tmdbKey) await postSettings({ tmdbKey });
@@ -260,21 +232,13 @@
 		testing = true;
 		testMsg = null;
 		try {
-			const payload: Record<string, unknown> = { serverType };
-			if (serverType === 'plex') {
-				payload.plexUrl = plexUrl;
-			} else if (serverType === 'jellyfin') {
-				payload.jellyfinUrl = jellyfinUrl;
-				if (jellyfinApiKey) payload.jellyfinApiKey = jellyfinApiKey;
-			} else {
-				payload.embyUrl = embyUrl;
-				if (embyApiKey) payload.embyApiKey = embyApiKey;
-			}
+			const payload: Record<string, unknown> = { jellyfinUrl };
+			if (jellyfinApiKey) payload.jellyfinApiKey = jellyfinApiKey;
 			await postSettings(payload);
 			const res = await fetch('/api/settings/test', { method: 'POST' });
-			const body = (await res.json().catch(() => ({}))) as { plex?: { ok?: boolean } };
+			const body = (await res.json().catch(() => ({}))) as { server?: { ok?: boolean } };
 			testMsg =
-				res.ok && body.plex?.ok
+				res.ok && body.server?.ok
 					? { ok: true, text: m.setup_test_ok() }
 					: { ok: false, text: m.setup_test_fail({ error: m.api_error_generic() }) };
 		} catch {
@@ -383,84 +347,36 @@
 				</select>
 			</div>
 		{:else if step === 1}
-			<div>
-				<label for="setup-server" class="mb-1 block text-sm font-medium"
-					>{m.settings_media_server()}</label
+			<JellyfinLogin
+				bind:serverUrl={jellyfinUrl}
+				bind:apiKeySet={jellyfinApiKeySet}
+				onLogin={() => invalidateAll()}
+			/>
+			<details class="border-t border-border pt-3">
+				<summary class="cursor-pointer text-sm text-text-muted"
+					>{m.setup_api_key_fallback()}</summary
 				>
-				<select id="setup-server" bind:value={serverType} class="input w-full">
-					<option value="jellyfin">{m.setup_jellyfin_choose()}</option>
-					<option value="emby">{m.setup_emby_choose()}</option>
-					<option value="plex">{m.setup_plex_choose()}</option>
-				</select>
-			</div>
-
-			{#if serverType === 'plex'}
-				<PlexLogin bind:plexUrl bind:plexTokenSet onLogin={() => invalidateAll()} />
-			{:else if serverType === 'jellyfin'}
-				<EmbyLogin
-					flavor="jellyfin"
-					bind:serverUrl={jellyfinUrl}
-					bind:apiKeySet={jellyfinApiKeySet}
-					onLogin={() => invalidateAll()}
-				/>
-				<details class="border-t border-border pt-3">
-					<summary class="cursor-pointer text-sm text-text-muted"
-						>{m.setup_api_key_fallback()}</summary
+				<div class="mt-3 space-y-3">
+					<input
+						bind:value={jellyfinUrl}
+						aria-label={m.settings_jellyfin_url()}
+						placeholder="http://192.168.1.10:8096"
+						class="input w-full"
+					/>
+					<input
+						type="password"
+						bind:value={jellyfinApiKey}
+						aria-label={m.settings_jellyfin_api_key()}
+						placeholder={jellyfinApiKeySet
+							? m.settings_secret_placeholder_set()
+							: m.settings_jellyfin_api_key_placeholder_unset()}
+						class="input w-full"
+					/>
+					<button onclick={testServer} disabled={testing} class="btn btn-subtle px-3 py-1.5"
+						>{testing ? m.setup_testing() : m.setup_test()}</button
 					>
-					<div class="mt-3 space-y-3">
-						<input
-							bind:value={jellyfinUrl}
-							aria-label={m.settings_jellyfin_url()}
-							placeholder="http://192.168.1.10:8096"
-							class="input w-full"
-						/>
-						<input
-							type="password"
-							bind:value={jellyfinApiKey}
-							aria-label={m.settings_jellyfin_api_key()}
-							placeholder={jellyfinApiKeySet
-								? m.settings_secret_placeholder_set()
-								: m.settings_jellyfin_api_key_placeholder_unset()}
-							class="input w-full"
-						/>
-						<button onclick={testServer} disabled={testing} class="btn btn-subtle px-3 py-1.5"
-							>{testing ? m.setup_testing() : m.setup_test()}</button
-						>
-					</div>
-				</details>
-			{:else}
-				<EmbyLogin
-					flavor="emby"
-					bind:serverUrl={embyUrl}
-					bind:apiKeySet={embyApiKeySet}
-					onLogin={() => invalidateAll()}
-				/>
-				<details class="border-t border-border pt-3">
-					<summary class="cursor-pointer text-sm text-text-muted"
-						>{m.setup_api_key_fallback()}</summary
-					>
-					<div class="mt-3 space-y-3">
-						<input
-							bind:value={embyUrl}
-							aria-label={m.settings_emby_url()}
-							placeholder="http://192.168.1.10:8096"
-							class="input w-full"
-						/>
-						<input
-							type="password"
-							bind:value={embyApiKey}
-							aria-label={m.settings_emby_api_key()}
-							placeholder={embyApiKeySet
-								? m.settings_secret_placeholder_set()
-								: m.settings_emby_api_key_placeholder_unset()}
-							class="input w-full"
-						/>
-						<button onclick={testServer} disabled={testing} class="btn btn-subtle px-3 py-1.5"
-							>{testing ? m.setup_testing() : m.setup_test()}</button
-						>
-					</div>
-				</details>
-			{/if}
+				</div>
+			</details>
 
 			{#if testMsg}
 				<p

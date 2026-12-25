@@ -20,7 +20,7 @@
 	// Every option stands on its own words — the control never conveys a state by
 	// colour, position, or a shared prefix. The wording is the catalog's on purpose:
 	// "needs artwork" is about what PosterPilot has applied, and no option claims a
-	// title has no artwork, because a poster set by hand in Plex is still artwork.
+	// title has no artwork, because a poster set by hand in Jellyfin is still artwork.
 	const coverageFilterLabels: Record<CoverageFilterValue, () => string> = {
 		applied_on_this_server: m.coverage_status_applied_server,
 		needs_artwork: m.coverage_filter_needs_artwork,

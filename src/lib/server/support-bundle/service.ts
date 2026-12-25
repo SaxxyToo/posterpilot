@@ -136,9 +136,7 @@ export async function createSupportBundle(includeTitles = false) {
 	]);
 
 	const knownSecrets = [
-		config.plexToken,
 		config.jellyfinApiKey,
-		config.embyApiKey,
 		config.tmdbKey,
 		config.fanartKey,
 		config.thePosterDbPassword
@@ -169,12 +167,7 @@ export async function createSupportBundle(includeTitles = false) {
 
 	const configurationShape = {
 		mediaServer: {
-			legacyType: config.serverType,
-			legacyConnectionConfigured: Boolean(
-				(config.plexUrl && config.plexToken) ||
-				(config.jellyfinUrl && config.jellyfinApiKey) ||
-				(config.embyUrl && config.embyApiKey)
-			),
+			legacyConnectionConfigured: Boolean(config.jellyfinUrl && config.jellyfinApiKey),
 			namedInstances: servers.map((server) => ({
 				id: server.id,
 				type: server.type,
@@ -196,7 +189,6 @@ export async function createSupportBundle(includeTitles = false) {
 			thePosterDb: config.providerThePosterDb
 		},
 		behavior: {
-			defaultApplyMethod: config.defaultApplyMethod,
 			incrementalSync: config.incrementalSync,
 			suggestPreselect: config.suggestPreselect,
 			jellyfinItemLock: config.jellyfinItemLock,

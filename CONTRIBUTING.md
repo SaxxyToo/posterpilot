@@ -9,7 +9,7 @@ PosterPilot is a SvelteKit app that runs on [Bun](https://bun.sh).
 
 ```sh
 bun install
-cp .env.example .env          # fill PLEX_URL / PLEX_TOKEN / TMDB_KEY (or use the Settings UI)
+cp .env.example .env          # fill JELLYFIN_URL / JELLYFIN_API_KEY / TMDB_KEY (or use the Settings UI)
 bun run db:generate           # generate SQL migrations from the Drizzle schema (already committed)
 bun run dev                   # http://localhost:5173
 ```
@@ -80,7 +80,7 @@ platform:
 **Via a direct PR.** You can also edit a catalog by hand: copy a new key from
 `messages/en.json` into `messages/<locale>.json`, translate the value, and open a
 PR. Keep keys identical to the source; only translate the values. Leave technical
-proper nouns (Plex, MediUX, TMDB, Kometa, Fanart.tv) untranslated.
+proper nouns (Jellyfin, MediUX, TMDB, Fanart.tv) untranslated.
 
 The Weblate component is configured against `messages/*.json` with `en` as the
 source language and JSON (key-value) format; the README shows a per-language

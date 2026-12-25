@@ -22,14 +22,8 @@ services:
       PORT: '3000'
       DATABASE_URL: file:/data/posterpilot.db
       # Optional — you can also set these in the Settings UI instead:
-      # SERVER_TYPE is jellyfin (default), emby, or plex.
-      SERVER_TYPE: ${SERVER_TYPE:-}
       JELLYFIN_URL: ${JELLYFIN_URL:-}
       JELLYFIN_API_KEY: ${JELLYFIN_API_KEY:-}
-      # EMBY_URL: ${EMBY_URL:-}
-      # EMBY_API_KEY: ${EMBY_API_KEY:-}
-      # PLEX_URL: ${PLEX_URL:-}
-      # PLEX_TOKEN: ${PLEX_TOKEN:-}
       TMDB_KEY: ${TMDB_KEY:-}
       # Optional — encryption key for secrets stored at rest. When unset, a key is
       # auto-generated and persisted to /data/.app-key (no setup needed). Set it to

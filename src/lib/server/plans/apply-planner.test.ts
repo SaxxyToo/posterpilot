@@ -215,7 +215,7 @@ function createTestPlanner(items: ApplyPlannerItemData[]) {
 	const planner = createApplyPlanner({
 		loadItemData: async (ref) => byRef.get(`${ref.serverInstanceId}:${ref.mediaItemId}`) ?? null,
 		loadDefaults: async () => ({
-			defaultMethod: 'plex',
+			defaultMethod: 'server',
 			providerPriority: ['mediux', 'tmdb'],
 			scoreWeights: DEFAULT_SCORE_WEIGHTS
 		}),

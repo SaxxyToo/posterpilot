@@ -10,6 +10,7 @@ import {
 	type UpdateManagedServerInput
 } from './management';
 import { createServerInstanceStore } from './store';
+import { assertServerInstanceType } from './validation';
 
 // Deliberately lazy: hooks imports this module before migrations run, so resolving the
 // encryption key or touching `server_instances` at module evaluation would be premature.
@@ -45,6 +46,8 @@ export async function resolveMediaServerInstance(
 ) {
 	if (!id) throw new TypeError('server instance id is required');
 	const connection = await getServerInstanceConnection(id, options);
+	const { type } = connection;
+	assertServerInstanceType(type);
 	if (!connection.baseUrl || !connection.credential) {
 		throw new Error('server_instance_not_configured');
 	}
@@ -53,7 +56,7 @@ export async function resolveMediaServerInstance(
 		server: createMediaServer({
 			instanceId: connection.id,
 			name: connection.name,
-			type: connection.type,
+			type,
 			baseUrl: connection.baseUrl,
 			credential: connection.credential,
 			capabilities: connection.capabilities
@@ -78,6 +81,9 @@ export async function materializeLegacyServerInstance() {
 	const config = await resolveConfig();
 	return liveStore().materializeLegacy(legacyServerConnectionFromConfig(config));
 }
+
+/** Switch off Plex and Emby servers left by an earlier version. */
+export const retireUnsupportedServers = () => liveStore().retireUnsupported();
 
 export * from './legacy';
 export * from './management';

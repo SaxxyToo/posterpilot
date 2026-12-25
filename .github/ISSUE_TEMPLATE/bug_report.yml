@@ -34,9 +34,7 @@ body:
     attributes:
       label: Media server
       options:
-        - Plex
         - Jellyfin
-        - Emby
         - Not applicable
     validations:
       required: false

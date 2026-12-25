@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { embyLikeProvider } from './emby';
+import { jellyfinProvider } from './jellyfin';
 
 /**
  * Jellyfin's `POST /Items/{id}/Images/Backdrop` APPENDS a backdrop, so the new image
@@ -50,7 +50,7 @@ afterEach(() => {
 describe('applyBackground replaces instead of appending', () => {
 	it('clears every prior backdrop so only the new one remains at index 0', async () => {
 		const backdrops = installStatefulBackdropServer('item-1', ['old-a', 'old-b']);
-		const provider = embyLikeProvider('http://jellyfin.local', 'secret', 'jellyfin');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		await provider.applyBackgroundBytes!('item-1', new Uint8Array([9, 9, 9]).buffer, 'image/jpeg');
 
@@ -59,7 +59,7 @@ describe('applyBackground replaces instead of appending', () => {
 
 	it('writes the backdrop when the item had none, without a spurious delete', async () => {
 		const backdrops = installStatefulBackdropServer('item-2', []);
-		const provider = embyLikeProvider('http://jellyfin.local', 'secret', 'jellyfin');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		await provider.applyBackgroundBytes!('item-2', new Uint8Array([1]).buffer, 'image/jpeg');
 
@@ -87,7 +87,7 @@ describe('applyBackground replaces instead of appending', () => {
 			throw new Error(`Unexpected ${method} ${url.pathname}`);
 		});
 		vi.stubGlobal('fetch', fetchMock);
-		const provider = embyLikeProvider('http://jellyfin.local', 'secret', 'jellyfin');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		await expect(
 			provider.applyBackgroundBytes!('item-failed', new Uint8Array([9, 9, 9]).buffer, 'image/jpeg')
@@ -110,7 +110,7 @@ describe('applyBackground replaces instead of appending', () => {
 			throw new Error(`Unexpected ${method} ${url.pathname}`);
 		});
 		vi.stubGlobal('fetch', fetchMock);
-		const provider = embyLikeProvider('http://jellyfin.local', 'secret', 'jellyfin');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		await provider.applyBackgroundBytes!('item-3', new Uint8Array([1]).buffer, 'image/jpeg');
 
@@ -141,7 +141,7 @@ describe('remote artwork apply', () => {
 			throw new Error(`Unexpected ${init?.method ?? 'GET'} ${url.href}`);
 		});
 		vi.stubGlobal('fetch', fetchMock);
-		const provider = embyLikeProvider('http://jellyfin.local', 'secret', 'jellyfin');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		await provider.applyPosterUrl!('item-4', 'http://artwork.local/start.jpg');
 
@@ -180,7 +180,7 @@ describe('remote artwork apply', () => {
 			throw new Error(`Unexpected ${init?.method ?? 'GET'} ${url.href}`);
 		});
 		vi.stubGlobal('fetch', fetchMock);
-		const provider = embyLikeProvider('http://jellyfin.local', 'secret', 'jellyfin');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		await provider.applyPosterUrl!('item-6', 'https://theposterdb.com/poster/42');
 
@@ -201,7 +201,7 @@ describe('remote artwork apply', () => {
 				})
 		);
 		vi.stubGlobal('fetch', fetchMock);
-		const provider = embyLikeProvider('http://jellyfin.local', 'secret', 'jellyfin');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		await expect(
 			provider.applyPosterUrl!('item-5', 'https://artwork.example/start.jpg')

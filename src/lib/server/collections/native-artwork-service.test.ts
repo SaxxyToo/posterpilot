@@ -121,7 +121,7 @@ function harness(
 		name: 'Saga',
 		source: 'native',
 		sourceId: 'native-77',
-		nativeProvider: 'plex',
+		nativeProvider: 'jellyfin',
 		currentPosterUrl: null,
 		currentBackgroundUrl: null,
 		capabilities: { posterWrite: 'supported', backgroundWrite: 'supported' },
@@ -139,11 +139,11 @@ function harness(
 	const plans = inMemoryPlans();
 	let snapshotId = 0;
 	const server = {
-		type: 'plex' as const,
+		type: 'jellyfin' as const,
 		identity: {
 			instanceId: options.wrongBinding ? 'server-b' : 'server-a',
 			name: 'Primary',
-			type: 'plex' as const
+			type: 'jellyfin' as const
 		},
 		capabilities: {
 			posterWrite: 'supported' as const,

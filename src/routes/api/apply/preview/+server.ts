@@ -15,7 +15,7 @@ import { LibrarySelectionError, materializeLibrarySelection } from '$lib/server/
 export const POST: RequestHandler = async ({ request }) => {
 	const body = (await request.json().catch(() => ({}))) as {
 		itemIds?: number[];
-		method?: 'plex' | 'server';
+		method?: 'server';
 		selection?: 'auto' | 'stored';
 		resultSetFingerprint?: string | null;
 		selectionScope?: { query?: string; fingerprint?: string };

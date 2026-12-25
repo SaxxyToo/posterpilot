@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { embyLikeProvider } from './emby';
+import { jellyfinProvider } from './jellyfin';
 
 /**
  * Jellyfin 10.11.x rejects the global single-item metadata read `GET /Items/{id}`
@@ -42,7 +42,7 @@ afterEach(() => {
 describe('readCurrentArtwork on Jellyfin 10.11.x', () => {
 	it('reads the current poster via the list endpoint the server accepts', async () => {
 		vi.stubGlobal('fetch', installJellyfin1011Fixture('item-1'));
-		const provider = embyLikeProvider('http://jellyfin.local', 'secret', 'jellyfin');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		const art = await provider.readArtwork!('item-1', 'poster');
 

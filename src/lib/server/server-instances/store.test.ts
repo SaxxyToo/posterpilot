@@ -90,7 +90,7 @@ describe('server instance encrypted CRUD', () => {
 	it('creates, lists, and reads an instance without exposing its credential', async () => {
 		const created = await store().create({
 			name: '  Home   Plex ',
-			type: 'plex',
+			type: 'jellyfin',
 			baseUrl: 'http://PLEX.local:32400/',
 			credential: 'top-secret-token',
 			connectionSettings: { plexClientId: 'client-1' }
@@ -120,7 +120,7 @@ describe('server instance encrypted CRUD', () => {
 	it('preserves an encrypted credential on omitted or blank updates and clears only explicitly', async () => {
 		const created = await store().create({
 			name: 'Plex',
-			type: 'plex',
+			type: 'jellyfin',
 			baseUrl: 'http://plex:32400',
 			credential: 'original-token'
 		});
@@ -146,7 +146,7 @@ describe('server instance encrypted CRUD', () => {
 	it('rejects ambiguous clear-and-replace requests', async () => {
 		const created = await store().create({
 			name: 'Plex',
-			type: 'plex',
+			type: 'jellyfin',
 			baseUrl: 'http://plex:32400',
 			credential: 'token'
 		});
@@ -159,14 +159,14 @@ describe('server instance encrypted CRUD', () => {
 	it('enforces normalized-name uniqueness only among enabled instances', async () => {
 		await store().create({
 			name: 'My Plex',
-			type: 'plex',
+			type: 'jellyfin',
 			baseUrl: 'http://plex-a:32400',
 			credential: 'a'
 		});
 		await expect(
 			store().create({
 				name: '  MY   PLEX ',
-				type: 'plex',
+				type: 'jellyfin',
 				baseUrl: 'http://plex-b:32400',
 				credential: 'b'
 			})
@@ -174,7 +174,7 @@ describe('server instance encrypted CRUD', () => {
 
 		const disabled = await store().create({
 			name: 'my plex',
-			type: 'plex',
+			type: 'jellyfin',
 			baseUrl: 'http://plex-c:32400',
 			credential: 'c',
 			enabled: false
@@ -187,7 +187,7 @@ describe('server instance encrypted CRUD', () => {
 	it('refuses to remove a server that still owns scoped data', async () => {
 		const created = await store().create({
 			name: 'Plex',
-			type: 'plex',
+			type: 'jellyfin',
 			baseUrl: 'http://plex:32400',
 			credential: 'token'
 		});
@@ -213,7 +213,7 @@ describe('active server persistence', () => {
 	it('selects the first server, persists explicit changes, and repairs a disabled active id', async () => {
 		const first = await store().create({
 			name: 'First',
-			type: 'plex',
+			type: 'jellyfin',
 			baseUrl: 'http://first:32400',
 			credential: 'first-token'
 		});
@@ -241,7 +241,7 @@ describe('active server persistence', () => {
 	it('rejects activating a disabled instance', async () => {
 		const disabled = await store().create({
 			name: 'Offline',
-			type: 'emby',
+			type: 'jellyfin',
 			baseUrl: 'http://offline:8096',
 			credential: 'token',
 			enabled: false
@@ -254,13 +254,13 @@ describe('active server persistence', () => {
 	it('disconnects without deleting history, clears the credential, and repairs active selection', async () => {
 		const first = await store().create({
 			name: 'First',
-			type: 'plex',
+			type: 'jellyfin',
 			baseUrl: 'http://first:32400',
 			credential: 'first-token'
 		});
 		const fallback = await store().create({
 			name: 'Fallback',
-			type: 'emby',
+			type: 'jellyfin',
 			baseUrl: 'http://fallback:8096',
 			credential: 'fallback-key'
 		});
@@ -283,7 +283,7 @@ describe('active server persistence', () => {
 describe('legacy configuration materialization', () => {
 	it('creates one encrypted protected default, makes it active, and is byte-idempotent', async () => {
 		const connection = {
-			type: 'plex' as const,
+			type: 'jellyfin' as const,
 			baseUrl: 'http://plex:32400/',
 			credential: 'legacy-token',
 			connectionSettings: { plexClientId: 'legacy-client' }
@@ -311,7 +311,7 @@ describe('legacy configuration materialization', () => {
 	it('creates no placeholder for an unconfigured fresh installation', async () => {
 		expect(
 			await store().materializeLegacy({
-				type: 'plex',
+				type: 'jellyfin',
 				baseUrl: 'http://plex:32400',
 				credential: null,
 				connectionSettings: null
@@ -332,7 +332,7 @@ describe('legacy configuration materialization', () => {
 			id: LEGACY_SERVER_INSTANCE_ID,
 			name: 'Migrated default',
 			normalizedName: 'migrated default',
-			type: 'plex',
+			type: 'jellyfin',
 			baseUrl: 'http://old:32400',
 			credential: 'legacy-plaintext-token',
 			enabled: true,
@@ -343,7 +343,7 @@ describe('legacy configuration materialization', () => {
 		});
 
 		const materialized = await store().materializeLegacy({
-			type: 'plex',
+			type: 'jellyfin',
 			baseUrl: 'http://new:32400',
 			credential: 'legacy-plaintext-token',
 			connectionSettings: null
@@ -357,7 +357,7 @@ describe('legacy configuration materialization', () => {
 
 	it('prevents deletion of the protected legacy instance', async () => {
 		await store().materializeLegacy({
-			type: 'emby',
+			type: 'jellyfin',
 			baseUrl: 'http://emby:8096',
 			credential: 'emby-key',
 			connectionSettings: null
@@ -368,11 +368,98 @@ describe('legacy configuration materialization', () => {
 	});
 });
 
+describe('servers this version cannot talk to', () => {
+	async function seed(id: string, type: 'plex' | 'emby', name: string) {
+		await database.insert(serverInstances).values({
+			id,
+			name,
+			normalizedName: name.toLowerCase(),
+			type,
+			baseUrl: 'http://old:32400',
+			credential: 'old-token',
+			enabled: true,
+			protected: id === LEGACY_SERVER_INSTANCE_ID,
+			connectionStatus: 'healthy',
+			createdAt: NOW,
+			updatedAt: NOW
+		});
+	}
+
+	it('switches them off with their schedules, keeps the rows, and moves the active server', async () => {
+		const jellyfin = await store().create({
+			name: 'Jellyfin',
+			type: 'jellyfin',
+			baseUrl: 'http://jellyfin:8096',
+			credential: 'key'
+		});
+		await seed('old-plex', 'plex', 'Plex');
+		await seed('old-emby', 'emby', 'Emby');
+		await store().setActive('old-plex');
+		for (const [id, server] of [
+			['s-plex', 'old-plex'],
+			['s-jellyfin', jellyfin.id]
+		]) {
+			await client.execute({
+				sql: 'INSERT INTO automation_schedules (id, server_instance_id, enabled, next_run_at, updated_at) VALUES (?, ?, 1, 1, 1)',
+				args: [id, server]
+			});
+		}
+
+		expect((await store().retireUnsupported()).sort()).toEqual(['Emby', 'Plex']);
+
+		expect(await stored('old-plex')).toMatchObject({
+			type: 'plex',
+			enabled: false,
+			connectionStatus: 'disabled',
+			credential: 'old-token'
+		});
+		expect((await store().getActive())?.id).toBe(jellyfin.id);
+		const schedules = await client.execute(
+			'SELECT id, enabled, next_run_at FROM automation_schedules ORDER BY id'
+		);
+		expect(schedules.rows.map((row) => [row.id, row.enabled, row.next_run_at])).toEqual([
+			['s-jellyfin', 1, 1],
+			['s-plex', 0, null]
+		]);
+		expect(await store().retireUnsupported()).toEqual([]);
+	});
+
+	it('can still be disconnected but not switched back on', async () => {
+		await seed('old-plex', 'plex', 'Plex');
+		await store().retireUnsupported();
+		await expect(store().update('old-plex', { enabled: true })).rejects.toMatchObject({
+			code: 'invalid_server_type'
+		});
+		expect(await store().disconnect('old-plex')).toMatchObject({
+			enabled: false,
+			credentialSet: false,
+			disconnectedAt: NOW
+		});
+	});
+
+	it('turns a retired default into Jellyfin once Jellyfin is configured', async () => {
+		await seed(LEGACY_SERVER_INSTANCE_ID, 'plex', 'Default server');
+		await store().retireUnsupported();
+		const materialized = await store().materializeLegacy({
+			type: 'jellyfin',
+			baseUrl: 'http://jellyfin:8096',
+			credential: 'key',
+			connectionSettings: null
+		});
+		expect(materialized).toMatchObject({
+			type: 'jellyfin',
+			enabled: true,
+			connectionStatus: 'unknown'
+		});
+		expect((await store().getActive())?.id).toBe(LEGACY_SERVER_INSTANCE_ID);
+	});
+});
+
 describe('credential failure isolation', () => {
 	it('returns a locale-neutral error without leaking an undecryptable stored value', async () => {
 		const created = await store().create({
 			name: 'Plex',
-			type: 'plex',
+			type: 'jellyfin',
 			baseUrl: 'http://plex:32400',
 			credential: 'token'
 		});

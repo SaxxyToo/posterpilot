@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { embyLikeProvider } from './emby';
+import { jellyfinProvider } from './jellyfin';
 
 /**
  * The same userless-`/Items` leak that listItems fixed (merged versions doubled,
@@ -36,7 +36,7 @@ describe('listSeasons and listEpisodes read children the way the user sees them'
 			throw new Error(`Unexpected request: ${url.pathname}?${url.searchParams}`);
 		});
 		vi.stubGlobal('fetch', fetchMock);
-		const provider = embyLikeProvider('http://jellyfin.local', 'secret', 'jellyfin');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		const seasons = await provider.listSeasons('show-1');
 
@@ -59,7 +59,7 @@ describe('listSeasons and listEpisodes read children the way the user sees them'
 			throw new Error(`Unexpected request: ${url.pathname}?${url.searchParams}`);
 		});
 		vi.stubGlobal('fetch', fetchMock);
-		const provider = embyLikeProvider('http://jellyfin.local', 'secret', 'jellyfin');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		const episodes = await provider.listEpisodes('season-1');
 
@@ -78,7 +78,7 @@ describe('listSeasons and listEpisodes read children the way the user sees them'
 			throw new Error(`Unexpected request: ${url.pathname}`);
 		});
 		vi.stubGlobal('fetch', fetchMock);
-		const provider = embyLikeProvider('http://jellyfin.local', 'secret', 'jellyfin');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		const seasons = await provider.listSeasons('show-1');
 		const episodes = await provider.listEpisodes('season-1');
@@ -118,7 +118,7 @@ describe('listNativeCollections reads snapshots, box sets, and members user-scop
 			throw new Error(`Unexpected request: ${url.pathname}?${url.searchParams}`);
 		});
 		vi.stubGlobal('fetch', fetchMock);
-		const provider = embyLikeProvider('http://jellyfin.local', 'secret', 'jellyfin');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		const collections = await provider.listNativeCollections!(['lib-1']);
 
@@ -166,7 +166,7 @@ describe('listNativeCollections reads snapshots, box sets, and members user-scop
 			throw new Error(`Unexpected request: ${url.pathname}?${url.searchParams}`);
 		});
 		vi.stubGlobal('fetch', fetchMock);
-		const provider = embyLikeProvider('http://jellyfin.local', 'secret', 'jellyfin');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		const collections = await provider.listNativeCollections!(['lib-1']);
 
@@ -201,7 +201,7 @@ describe('listNativeCollections reads snapshots, box sets, and members user-scop
 			throw new Error(`Unexpected request: ${url.pathname}?${url.searchParams}`);
 		});
 		vi.stubGlobal('fetch', fetchMock);
-		const provider = embyLikeProvider('http://jellyfin.local', 'secret', 'jellyfin');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		const collections = await provider.listNativeCollections!(['lib-1']);
 

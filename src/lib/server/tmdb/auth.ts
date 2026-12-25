@@ -1,4 +1,4 @@
-import type { PlexGuids, TmdbMediaType, TmdbResolution } from '$lib/server/types';
+import type { ExternalGuids, TmdbMediaType, TmdbResolution } from '$lib/server/types';
 
 /**
  * Pure TMDB helpers: credential parsing, GUID precedence, and `find` parsing.
@@ -51,10 +51,10 @@ export function tmdbAuth(key: string): TmdbAuth {
 /**
  * Select the external identifier to resolve, applying precedence tmdb > imdb > tvdb.
  *
- * @param guids The GUIDs carried by a Plex item.
+ * @param guids The GUIDs carried by a library item.
  * @returns The chosen id and its TMDB `find` source, or null when no GUID is present.
  */
-export function pickExternalId(guids: PlexGuids): ExternalIdSelection | null {
+export function pickExternalId(guids: ExternalGuids): ExternalIdSelection | null {
 	if (guids.tmdb) return { id: guids.tmdb, source: 'tmdb' };
 	if (guids.imdb) return { id: guids.imdb, source: 'imdb_id' };
 	if (guids.tvdb) return { id: guids.tvdb, source: 'tvdb_id' };

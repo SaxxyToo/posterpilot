@@ -21,7 +21,7 @@ export const COVERAGE_FILTER_PARAM = 'coverage';
  * Not the raw status vocabulary: the first two ask what PosterPilot put
  * on the server, and `unknown` asks about the quality of the evidence rather than
  * its verdict. Notably absent is anything that reads
- * as "has no artwork" — a title someone poster-ed by hand in Plex is uncovered
+ * as "has no artwork" — a title someone poster-ed by hand in Jellyfin is uncovered
  * *by PosterPilot*, and claiming its artwork is missing would be false.
  */
 export const COVERAGE_FILTER_VALUES = [

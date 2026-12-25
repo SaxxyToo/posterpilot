@@ -1,3 +1,4 @@
+import type { StoredServerInstanceType } from '$lib/server/server-instances/validation';
 import { latestProviderNotices } from '$lib/provider-notice';
 import {
 	and,
@@ -502,7 +503,7 @@ export async function getFunLibraryBounds(
 export interface FunServerScope {
 	id: string;
 	name: string;
-	type: 'plex' | 'jellyfin' | 'emby';
+	type: StoredServerInstanceType;
 	libraries: { key: string; type: 'movie' | 'show' }[];
 }
 

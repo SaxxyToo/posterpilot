@@ -1,12 +1,7 @@
 export interface SetupConfigSnapshot {
 	language: string | null;
-	serverType: 'plex' | 'jellyfin' | 'emby';
-	plexUrl: string | null;
-	plexTokenSet: boolean;
 	jellyfinUrl: string | null;
 	jellyfinApiKeySet: boolean;
-	embyUrl: string | null;
-	embyApiKeySet: boolean;
 	tmdbKeySet: boolean;
 	providerMediux: boolean;
 	providerTmdb: boolean;
@@ -15,11 +10,7 @@ export interface SetupConfigSnapshot {
 }
 
 export function setupServerReady(config: SetupConfigSnapshot): boolean {
-	if (config.serverType === 'plex') return Boolean(config.plexUrl && config.plexTokenSet);
-	if (config.serverType === 'jellyfin') {
-		return Boolean(config.jellyfinUrl && config.jellyfinApiKeySet);
-	}
-	return Boolean(config.embyUrl && config.embyApiKeySet);
+	return Boolean(config.jellyfinUrl && config.jellyfinApiKeySet);
 }
 
 /** First setup step that still needs attention, derived only from valid persisted state. */

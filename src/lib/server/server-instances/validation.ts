@@ -1,6 +1,12 @@
 export const SERVER_INSTANCE_NAME_MAX_LENGTH = 80;
 
-export type ServerInstanceType = 'plex' | 'jellyfin' | 'emby';
+export type ServerInstanceType = 'jellyfin';
+
+/**
+ * Types a stored row can carry. Plex and Emby rows survive from earlier versions:
+ * they are listed so they can be disconnected and purged, but never connected to.
+ */
+export type StoredServerInstanceType = ServerInstanceType | 'plex' | 'emby';
 
 export type ServerInstanceErrorCode =
 	| 'invalid_request'
@@ -85,7 +91,7 @@ export function normalizeServerBaseUrl(input: string): string {
 }
 
 export function assertServerInstanceType(value: string): asserts value is ServerInstanceType {
-	if (value !== 'plex' && value !== 'jellyfin' && value !== 'emby') {
+	if (value !== 'jellyfin') {
 		throw new ServerInstanceError('invalid_server_type');
 	}
 }

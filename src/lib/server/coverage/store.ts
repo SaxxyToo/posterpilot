@@ -516,7 +516,7 @@ export function createCoverageStore(
 	 * The oldest observations on a server, for staleness-driven re-reconciliation.
 	 *
 	 * Coverage going stale is the projection's central risk: nothing tells us when a user
-	 * changed a poster in Plex directly. Surfacing the oldest evidence lets the caller
+	 * changed a poster in Jellyfin directly. Surfacing the oldest evidence lets the caller
 	 * re-observe it rather than keep presenting it as current.
 	 */
 	async function listStale(options: ListStaleCoverageOptions): Promise<CoverageRow[]> {

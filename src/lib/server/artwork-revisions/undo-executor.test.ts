@@ -75,7 +75,7 @@ function serverHarness(input: {
 		current = null;
 	});
 	const lockField = vi.fn(async () => undefined);
-	const type = input.type ?? 'plex';
+	const type = input.type ?? 'jellyfin';
 	const server: MediaServer = {
 		type,
 		identity: { instanceId: 'server-1', name: 'Test server', type },
@@ -84,7 +84,7 @@ function serverHarness(input: {
 			backgroundWrite: 'supported',
 			seasonWrite: 'supported',
 			episodeWrite: 'supported',
-			fieldLock: type === 'plex' ? 'supported' : 'unsupported',
+			fieldLock: type === 'jellyfin' ? 'supported' : 'unsupported',
 			currentImageRetrieval: 'supported',
 			artworkDelete: input.deleteSupported ? 'supported' : 'unsupported',
 			evidence: 'provider_contract',
@@ -585,7 +585,7 @@ describe('server artwork undo execution', () => {
 		});
 	});
 
-	it.each(['jellyfin', 'emby'] as const)(
+	it.each(['jellyfin'] as const)(
 		'restores true absence through %s deleteArtwork and verifies it exactly',
 		async (type) => {
 			const current = artwork([4, 5, 6], 'before-delete');
@@ -622,7 +622,7 @@ describe('server artwork undo execution', () => {
 		}
 	);
 
-	it('fails explicitly when Plex cannot restore an absent slot', async () => {
+	it('fails explicitly when the server cannot restore an absent slot', async () => {
 		const current = artwork([1], 'plex-current');
 		const desired = snapshot('snapshot-plex-absent', {
 			destination: 'server',
@@ -630,7 +630,7 @@ describe('server artwork undo execution', () => {
 			state: 'absent'
 		});
 		const snapshots = snapshotHarness([{ row: desired }]);
-		const server = serverHarness({ type: 'plex', current, deleteSupported: false });
+		const server = serverHarness({ type: 'jellyfin', current, deleteSupported: false });
 		const plan = builtPlan([
 			candidate({
 				revisionId: 'revision-plex-absent',

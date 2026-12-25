@@ -7,11 +7,9 @@
  * imports a provider directly.
  */
 
-import type { ServerType } from '$lib/server/config';
-import { plexProvider } from './plex';
-import { embyLikeProvider } from './emby';
+import { jellyfinProvider } from './jellyfin';
 import { mediaServerIdentity, normalizeMediaServerCapabilities } from './capabilities';
-import type { MediaServer } from './types';
+import type { MediaServer, ServerType } from './types';
 
 export type {
 	MediaServer,
@@ -22,7 +20,6 @@ export type {
 	ServerNativeCollection,
 	ServerNativeCollectionMember,
 	ConnectionResult,
-	ConnectionCandidate,
 	LockField,
 	MediaServerIdentity,
 	MediaServerCapabilities,
@@ -48,15 +45,8 @@ export interface MediaServerConnection {
  */
 export function createMediaServer(connection: MediaServerConnection): MediaServer {
 	const context = {
-		identity: mediaServerIdentity(connection.type, connection.instanceId, connection.name),
-		capabilities: normalizeMediaServerCapabilities(connection.type, connection.capabilities)
+		identity: mediaServerIdentity(connection.instanceId, connection.name),
+		capabilities: normalizeMediaServerCapabilities(connection.capabilities)
 	};
-	switch (connection.type) {
-		case 'plex':
-			return plexProvider(connection.baseUrl, connection.credential, context);
-		case 'jellyfin':
-			return embyLikeProvider(connection.baseUrl, connection.credential, 'jellyfin', context);
-		case 'emby':
-			return embyLikeProvider(connection.baseUrl, connection.credential, 'emby', context);
-	}
+	return jellyfinProvider(connection.baseUrl, connection.credential, context);
 }

@@ -2,20 +2,15 @@
 	import { m } from '$lib/paraglide/messages';
 
 	let {
-		flavor,
 		serverUrl = $bindable(''),
 		apiKeySet = $bindable(false),
 		onLogin
 	}: {
-		/** Which media server this form logs in to. */
-		flavor: 'jellyfin' | 'emby';
 		serverUrl?: string;
 		apiKeySet?: boolean;
 		/** Called once after a successful login (e.g. to invalidate page data). */
 		onLogin?: () => void | Promise<void>;
 	} = $props();
-
-	const serverName = $derived(flavor === 'jellyfin' ? 'Jellyfin' : 'Emby');
 
 	// The password lives only in this component's state for the duration of the
 	// request and is cleared right after a successful login — never persisted.
@@ -39,7 +34,7 @@
 			const res = await fetch('/api/media-server/login', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ flavor, baseUrl, username: username.trim(), password })
+				body: JSON.stringify({ baseUrl, username: username.trim(), password })
 			});
 			const body = (await res.json().catch(() => ({}))) as {
 				ok?: boolean;
@@ -54,7 +49,7 @@
 			status = { kind: 'ok', user: body.userName ?? username.trim() };
 			await onLogin?.();
 		} catch {
-			status = { kind: 'error', error: m.settings_login_failed({ server: serverName }) };
+			status = { kind: 'error', error: m.settings_login_failed({ server: 'Jellyfin' }) };
 		} finally {
 			loggingIn = false;
 		}
@@ -64,20 +59,20 @@
 <form class="space-y-4" aria-busy={loggingIn} onsubmit={logIn}>
 	<div>
 		<p class="text-sm font-medium">
-			{m.settings_login_account({ server: serverName })}
-			<span class="badge badge-changed ml-1">{m.settings_plex_recommended()}</span>
+			{m.settings_login_account({ server: 'Jellyfin' })}
+			<span class="badge badge-changed ml-1">{m.settings_recommended()}</span>
 		</p>
 		<p class="text-xs text-text-muted">
-			{apiKeySet ? m.settings_plex_token_set() : m.settings_login_hint({ server: serverName })}
+			{apiKeySet ? m.settings_connected_status() : m.settings_login_hint({ server: 'Jellyfin' })}
 		</p>
 	</div>
 
 	<div>
-		<label for="{flavor}-loginUrl" class="mb-1 block text-sm font-medium"
+		<label for="jellyfin-loginUrl" class="mb-1 block text-sm font-medium"
 			>{m.settings_server_url()}</label
 		>
 		<input
-			id="{flavor}-loginUrl"
+			id="jellyfin-loginUrl"
 			bind:value={serverUrl}
 			placeholder="http://192.168.1.10:8096"
 			class="input w-full"
@@ -86,22 +81,22 @@
 
 	<div class="grid grid-cols-2 gap-3">
 		<div>
-			<label for="{flavor}-loginUser" class="mb-1 block text-sm font-medium"
+			<label for="jellyfin-loginUser" class="mb-1 block text-sm font-medium"
 				>{m.settings_username()}</label
 			>
 			<input
-				id="{flavor}-loginUser"
+				id="jellyfin-loginUser"
 				bind:value={username}
 				autocomplete="username"
 				class="input w-full"
 			/>
 		</div>
 		<div>
-			<label for="{flavor}-loginPass" class="mb-1 block text-sm font-medium"
+			<label for="jellyfin-loginPass" class="mb-1 block text-sm font-medium"
 				>{m.settings_password()}</label
 			>
 			<input
-				id="{flavor}-loginPass"
+				id="jellyfin-loginPass"
 				type="password"
 				bind:value={password}
 				autocomplete="current-password"

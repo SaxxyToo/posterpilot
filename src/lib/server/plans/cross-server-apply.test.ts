@@ -424,8 +424,8 @@ describe('cross-server preview, confirmation, and execution', () => {
 		const preview = await previewFixture(fixture);
 		const applied = vi.fn();
 		const server = {
-			type: 'plex',
-			identity: { instanceId: 'server-b', name: 'B', type: 'plex' },
+			type: 'jellyfin',
+			identity: { instanceId: 'server-b', name: 'B', type: 'jellyfin' },
 			capabilities: {},
 			applyPosterUrl: applied
 		} as unknown as MediaServer;
@@ -474,8 +474,8 @@ describe('cross-server preview, confirmation, and execution', () => {
 		fixture.lookups['server-c'] = { serverState: 'enabled', items: [] };
 		const preview = await previewFixture(fixture);
 		const server = {
-			type: 'plex',
-			identity: { instanceId: 'server-b', name: 'B', type: 'plex' },
+			type: 'jellyfin',
+			identity: { instanceId: 'server-b', name: 'B', type: 'jellyfin' },
 			capabilities: {},
 			applyPosterUrl: vi.fn()
 		} as unknown as MediaServer;

@@ -69,14 +69,6 @@ beforeEach(() => {
 	h.store.clear();
 });
 
-describe('resolveConfig — apply method', () => {
-	it.each(['both', 'kometa'])('ignores a %s value left by an earlier version', async (value) => {
-		h.store.set('defaultApplyMethod', value);
-		h.env.DEFAULT_APPLY_METHOD = value;
-		expect((await resolveConfig()).defaultApplyMethod).toBe('plex');
-	});
-});
-
 describe('resolveConfig — TMDB artwork language', () => {
 	it('defaults to browsing every language when neither source sets it', async () => {
 		expect((await resolveConfig()).tmdbArtworkLanguage).toBe('any');

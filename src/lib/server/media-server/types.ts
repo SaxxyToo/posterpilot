@@ -1,21 +1,16 @@
 /**
  * The `MediaServer` provider abstraction.
  *
- * Captures everything the rest of the app needs from a media server (Plex,
- * Jellyfin, Emby) behind one interface so sync/discover/apply never speak a
- * provider's HTTP dialect. Each provider is constructed with its credentials
- * bound (see `media-server/index.ts`); callers receive a `MediaServer` and
+ * Captures everything the rest of the app needs from the media server behind one
+ * interface so sync/discover/apply never speak Jellyfin's HTTP dialect. The provider
+ * is constructed with its credentials bound (see `media-server/index.ts`); callers
  * invoke neutral verbs (`applyPosterUrl`, `lockField`) — never a `baseUrl`/token.
- *
- * The normalized types mirror the existing Plex domain types but are
- * server-neutral: `ServerLibrary` ≈ `PlexSection`, `ServerItem` ≈ `PlexItem`,
- * `ConnectionResult` ≈ `PlexConnectionResult`.
  */
 
-import type { PlexGuids } from '$lib/server/types';
+import type { ExternalGuids } from '$lib/server/types';
 
 /** The supported media-server backends. */
-export type ServerType = 'plex' | 'jellyfin' | 'emby';
+export type ServerType = 'jellyfin';
 
 /** Stable non-secret identity carried by every credentials-bound provider. */
 export interface MediaServerIdentity {
@@ -56,7 +51,7 @@ export interface ServerArtwork {
 
 /** A movie or show library/section on a media server. */
 export interface ServerLibrary {
-	/** Provider-native library id/key (Plex section key, Jellyfin/Emby item id). */
+	/** Provider-native library id/key (Jellyfin item id). */
 	key: string;
 	title: string;
 	type: 'movie' | 'show';
@@ -64,13 +59,13 @@ export interface ServerLibrary {
 
 /** A normalized library item with the metadata the app resolves/applies against. */
 export interface ServerItem {
-	/** Provider-native stable id (Plex ratingKey, Jellyfin/Emby item id). */
+	/** Provider-native stable id (Jellyfin item id). */
 	id: string;
 	title: string;
 	year: number | null;
 	type: 'movie' | 'show';
 	/** External ids (tmdb/imdb/tvdb); empty object when the item is unresolvable. */
-	guids: PlexGuids;
+	guids: ExternalGuids;
 	/** Absolute URL of the item's current poster, or null. */
 	currentPosterUrl: string | null;
 	/** Absolute URL of the item's current background/art, or null when unsupported. */
@@ -112,7 +107,7 @@ export interface ServerNativeCollection {
  * number, so number-keyed artwork (season N / episode N) can be mapped to it.
  */
 export interface ServerChild {
-	/** Provider-native stable id (Plex ratingKey, Jellyfin/Emby item id). */
+	/** Provider-native stable id (Jellyfin item id). */
 	id: string;
 	/** Season number (for seasons) or episode number (for episodes). */
 	number: number;
@@ -137,8 +132,8 @@ export interface ConnectionResult {
 export type LockField = 'poster' | 'background';
 
 /**
- * The media-server provider interface. Every backend (Plex, Jellyfin, Emby)
- * implements it; the application depends only on this surface.
+ * The media-server provider interface. The application depends only on this
+ * surface.
  */
 export interface MediaServer {
 	/** Which backend this provider talks to. */
@@ -214,7 +209,7 @@ export interface MediaServer {
 
 	/**
 	 * Lock or unlock a field so the server's automatic agents do not overwrite an
-	 * applied image. Jellyfin/Emby have no per-field lock, so there it sets the
+	 * applied image. Jellyfin has no per-field lock, so it sets the
 	 * item-level `LockData` (capability limitation `field_lock_item_level`).
 	 */
 	lockField(itemId: string, field: LockField, locked: boolean): Promise<void>;
@@ -224,14 +219,4 @@ export interface MediaServer {
 	 * never mistaken for PosterPilot's own. Absent where it cannot be read.
 	 */
 	readFieldLock?(itemId: string, field: LockField): Promise<boolean>;
-}
-
-/** A discovered plex.tv server connection (local or remote). */
-export interface ConnectionCandidate {
-	serverName: string;
-	uri: string;
-	address: string;
-	local: boolean;
-	relay: boolean;
-	https: boolean;
 }

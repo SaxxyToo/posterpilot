@@ -54,12 +54,12 @@ describe('server base URL normalization', () => {
 
 describe('server instance primitive validation', () => {
 	it('accepts only supported server types', () => {
-		for (const value of ['plex', 'jellyfin', 'emby']) {
-			expect(() => assertServerInstanceType(value)).not.toThrow();
+		expect(() => assertServerInstanceType('jellyfin')).not.toThrow();
+		for (const type of ['plex', 'emby', 'kodi']) {
+			expect(() => assertServerInstanceType(type)).toThrowError(
+				expect.objectContaining<Partial<ServerInstanceError>>({ code: 'invalid_server_type' })
+			);
 		}
-		expect(() => assertServerInstanceType('other')).toThrowError(
-			expect.objectContaining<Partial<ServerInstanceError>>({ code: 'invalid_server_type' })
-		);
 	});
 
 	it('treats omitted, blank, and masked credentials as preservation, not replacement', () => {

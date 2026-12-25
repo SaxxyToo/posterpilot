@@ -1,26 +1,26 @@
 /**
- * Pure parsing/mapping helpers for the Jellyfin/Emby provider.
+ * Pure parsing/mapping helpers for the Jellyfin provider.
  *
- * Like `plex/parse.ts`, these functions avoid any framework or I/O imports
+ * These functions avoid any framework or I/O imports
  * ($env, db, config, http) so they can be unit-tested without a network. All
- * logic that maps Jellyfin/Emby JSON shapes into our neutral domain lives here.
+ * logic that maps Jellyfin JSON shapes into our neutral domain lives here.
  */
 
-import type { PlexGuids } from '$lib/server/types';
+import type { ExternalGuids } from '$lib/server/types';
 import type { ServerChild, ServerItem, ServerLibrary, ServerNativeCollection } from './types';
 
-/** External-id sources we extract from Jellyfin/Emby `ProviderIds`, in domain order. */
+/** External-id sources we extract from Jellyfin `ProviderIds`, in domain order. */
 const PROVIDER_ID_MAP = {
 	tmdb: 'tmdb',
 	imdb: 'imdb',
 	tvdb: 'tvdb'
 } as const;
 
-/** A Jellyfin/Emby `ProviderIds` map (keys are case-insensitive in practice). */
+/** A Jellyfin `ProviderIds` map (keys are case-insensitive in practice). */
 export type RawProviderIds = Record<string, string | number | undefined | null>;
 
-/** Minimal shape of a Jellyfin/Emby `/Items` entry we consume. */
-export interface RawEmbyItem {
+/** Minimal shape of a Jellyfin `/Items` entry we consume. */
+export interface RawJellyfinItem {
 	Id: string;
 	Name?: string;
 	ProductionYear?: number | null;
@@ -40,11 +40,11 @@ export interface RawEmbyItem {
 }
 
 /** Shape of the `/Items` (and `/Library/MediaFolders`) response envelope. */
-export interface RawEmbyItemsResponse {
-	Items?: RawEmbyItem[];
+export interface RawJellyfinItemsResponse {
+	Items?: RawJellyfinItem[];
 }
 
-/** Minimal shape of a Jellyfin/Emby `/Users/AuthenticateByName` response. */
+/** Minimal shape of a Jellyfin `/Users/AuthenticateByName` response. */
 export interface RawAuthResult {
 	AccessToken?: string | null;
 	User?: { Id?: string | null; Name?: string | null } | null;
@@ -71,7 +71,7 @@ export function parseAuthResult(json: RawAuthResult | undefined | null): AuthRes
 	};
 }
 
-/** Map a Jellyfin/Emby `CollectionType` to our movie/show library type, or null. */
+/** Map a Jellyfin `CollectionType` to our movie/show library type, or null. */
 export function collectionTypeToLibraryType(
 	collectionType: string | undefined | null
 ): 'movie' | 'show' | null {
@@ -82,7 +82,7 @@ export function collectionTypeToLibraryType(
 	return null;
 }
 
-/** Map a Jellyfin/Emby item `Type` to our movie/show item type, or null. */
+/** Map a Jellyfin item `Type` to our movie/show item type, or null. */
 export function itemTypeToMediaType(type: string | undefined | null): 'movie' | 'show' | null {
 	if (!type) return null;
 	const t = type.toLowerCase();
@@ -92,20 +92,20 @@ export function itemTypeToMediaType(type: string | undefined | null): 'movie' | 
 }
 
 /**
- * Extract tmdb/imdb/tvdb ids from a Jellyfin/Emby `ProviderIds` map.
+ * Extract tmdb/imdb/tvdb ids from a Jellyfin `ProviderIds` map.
  *
  * Provider keys arrive with varying casing (`Tmdb`, `Imdb`, `Tvdb`); matching is
  * case-insensitive. Unknown providers are ignored; values are stringified. The
  * first value seen for a given source wins.
  */
-export function parseProviderIds(providerIds: RawProviderIds | undefined | null): PlexGuids {
-	const guids: PlexGuids = {};
+export function parseProviderIds(providerIds: RawProviderIds | undefined | null): ExternalGuids {
+	const guids: ExternalGuids = {};
 	if (!providerIds || typeof providerIds !== 'object') return guids;
 
 	for (const [rawKey, rawValue] of Object.entries(providerIds)) {
 		if (rawValue === undefined || rawValue === null || rawValue === '') continue;
 		const key = rawKey.toLowerCase();
-		const target = (PROVIDER_ID_MAP as Record<string, keyof PlexGuids>)[key];
+		const target = (PROVIDER_ID_MAP as Record<string, keyof ExternalGuids>)[key];
 		if (target && guids[target] === undefined) {
 			guids[target] = String(rawValue);
 		}
@@ -124,7 +124,7 @@ function parseIsoDate(value: string | null | undefined): Date | null {
  * Build an absolute, API-key-authenticated URL for an item's Primary (poster)
  * image. Returns null when the item has no Primary image tag.
  */
-export function buildEmbyImageUrl(
+export function buildJellyfinImageUrl(
 	baseUrl: string,
 	itemId: string,
 	imageType: 'Primary' | 'Backdrop',
@@ -139,10 +139,12 @@ export function buildEmbyImageUrl(
 }
 
 /**
- * Map a Jellyfin/Emby `/Library/MediaFolders` (or `/Items` of folders) response to
+ * Map a Jellyfin `/Library/MediaFolders` (or `/Items` of folders) response to
  * the app's movie/show libraries, excluding non-media collection types.
  */
-export function mapLibraries(response: RawEmbyItemsResponse | undefined | null): ServerLibrary[] {
+export function mapLibraries(
+	response: RawJellyfinItemsResponse | undefined | null
+): ServerLibrary[] {
 	const items = response?.Items ?? [];
 	const libraries: ServerLibrary[] = [];
 	for (const item of items) {
@@ -155,12 +157,12 @@ export function mapLibraries(response: RawEmbyItemsResponse | undefined | null):
 }
 
 /**
- * Map a Jellyfin/Emby `/Items` response of Season or Episode children to neutral
+ * Map a Jellyfin `/Items` response of Season or Episode children to neutral
  * `ServerChild[]`, keyed by `IndexNumber`. Children without a numeric IndexNumber
  * (or id) are dropped so the caller only matches numbered slots.
  */
 export function mapChildren(
-	response: RawEmbyItemsResponse | undefined | null,
+	response: RawJellyfinItemsResponse | undefined | null,
 	baseUrl?: string,
 	apiKey?: string
 ): ServerChild[] {
@@ -173,10 +175,16 @@ export function mapChildren(
 				id: item.Id,
 				number: item.IndexNumber,
 				currentPosterUrl: canBuildImages
-					? buildEmbyImageUrl(baseUrl!, item.Id, 'Primary', item.ImageTags?.Primary, apiKey!)
+					? buildJellyfinImageUrl(baseUrl!, item.Id, 'Primary', item.ImageTags?.Primary, apiKey!)
 					: null,
 				currentBackgroundUrl: canBuildImages
-					? buildEmbyImageUrl(baseUrl!, item.Id, 'Backdrop', item.BackdropImageTags?.[0], apiKey!)
+					? buildJellyfinImageUrl(
+							baseUrl!,
+							item.Id,
+							'Backdrop',
+							item.BackdropImageTags?.[0],
+							apiKey!
+						)
 					: null,
 				serverUpdatedAt: parseIsoDate(item.DateLastModified)
 			});
@@ -186,7 +194,7 @@ export function mapChildren(
 }
 
 /**
- * Map a Jellyfin/Emby `/Items` response to neutral `ServerItem[]`.
+ * Map a Jellyfin `/Items` response to neutral `ServerItem[]`.
  *
  * Items whose `Type` is neither Movie nor Series are dropped (e.g. folders). An
  * item with no tmdb/imdb/tvdb id is still returned with an empty `guids` object
@@ -196,7 +204,7 @@ export function mapChildren(
  * @param apiKey API key embedded in the built image URLs.
  */
 export function mapItems(
-	response: RawEmbyItemsResponse | undefined | null,
+	response: RawJellyfinItemsResponse | undefined | null,
 	baseUrl: string,
 	apiKey: string
 ): ServerItem[] {
@@ -212,14 +220,20 @@ export function mapItems(
 			year: typeof item.ProductionYear === 'number' ? item.ProductionYear : null,
 			type,
 			guids: parseProviderIds(item.ProviderIds),
-			currentPosterUrl: buildEmbyImageUrl(
+			currentPosterUrl: buildJellyfinImageUrl(
 				baseUrl,
 				item.Id,
 				'Primary',
 				item.ImageTags?.Primary,
 				apiKey
 			),
-			currentBackgroundUrl: buildEmbyImageUrl(baseUrl, item.Id, 'Backdrop', backdropTag, apiKey),
+			currentBackgroundUrl: buildJellyfinImageUrl(
+				baseUrl,
+				item.Id,
+				'Backdrop',
+				backdropTag,
+				apiKey
+			),
 			serverUpdatedAt: parseIsoDate(item.DateLastModified),
 			addedAt: parseIsoDate(item.DateCreated),
 			watched: item.UserData?.Played === true
@@ -229,23 +243,23 @@ export function mapItems(
 }
 
 /** One selected library and the exact items returned from its recursive listing. */
-export interface EmbyLibraryItemsSnapshot {
+export interface JellyfinLibraryItemsSnapshot {
 	libraryKey: string;
-	response: RawEmbyItemsResponse | undefined | null;
+	response: RawJellyfinItemsResponse | undefined | null;
 }
 
 /** Selected-library membership keyed by the provider's immutable item id. */
-export type EmbyLibraryMembershipIndex = ReadonlyMap<string, readonly string[]>;
+export type JellyfinLibraryMembershipIndex = ReadonlyMap<string, readonly string[]>;
 
 /**
- * Index the exact selected-library membership reported by Jellyfin/Emby.
+ * Index the exact selected-library membership reported by Jellyfin.
  *
  * BoxSets live in a server-wide virtual Collections view and therefore cannot
  * safely inherit the library keys supplied to collection discovery. Matching
  * the BoxSet's immutable member ids against this index proves its actual scope.
  */
-export function buildEmbyLibraryMembershipIndex(
-	snapshots: readonly EmbyLibraryItemsSnapshot[]
+export function buildJellyfinLibraryMembershipIndex(
+	snapshots: readonly JellyfinLibraryItemsSnapshot[]
 ): Map<string, string[]> {
 	const membership = new Map<string, string[]>();
 	for (const snapshot of snapshots) {
@@ -265,11 +279,11 @@ export function buildEmbyLibraryMembershipIndex(
  * derive the collection's library keys from those intersections. Display names
  * are deliberately ignored: native ids are the only grouping identity.
  */
-export function scopeEmbyCollectionMembers(
-	membersResponse: RawEmbyItemsResponse | undefined | null,
-	membership: EmbyLibraryMembershipIndex
-): { membersResponse: RawEmbyItemsResponse; libraryKeys: string[] } {
-	const members: RawEmbyItem[] = [];
+export function scopeJellyfinCollectionMembers(
+	membersResponse: RawJellyfinItemsResponse | undefined | null,
+	membership: JellyfinLibraryMembershipIndex
+): { membersResponse: RawJellyfinItemsResponse; libraryKeys: string[] } {
+	const members: RawJellyfinItem[] = [];
 	const libraryKeys: string[] = [];
 	const seenMemberIds = new Set<string>();
 	const seenLibraryKeys = new Set<string>();
@@ -293,8 +307,8 @@ export function scopeEmbyCollectionMembers(
 
 /** Map one BoxSet plus its exact child ids into the neutral native collection contract. */
 export function mapNativeCollection(
-	collection: RawEmbyItem,
-	membersResponse: RawEmbyItemsResponse | undefined | null,
+	collection: RawJellyfinItem,
+	membersResponse: RawJellyfinItemsResponse | undefined | null,
 	baseUrl: string,
 	apiKey: string,
 	libraryKeys: string[]
@@ -311,14 +325,14 @@ export function mapNativeCollection(
 		id: collection.Id,
 		name: collection.Name?.trim() || collection.Id,
 		members,
-		currentPosterUrl: buildEmbyImageUrl(
+		currentPosterUrl: buildJellyfinImageUrl(
 			baseUrl,
 			collection.Id,
 			'Primary',
 			collection.ImageTags?.Primary,
 			apiKey
 		),
-		currentBackgroundUrl: buildEmbyImageUrl(
+		currentBackgroundUrl: buildJellyfinImageUrl(
 			baseUrl,
 			collection.Id,
 			'Backdrop',

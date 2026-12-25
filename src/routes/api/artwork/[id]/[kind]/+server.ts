@@ -39,13 +39,12 @@ export const GET: RequestHandler = async ({ params }) => {
 		(await getRootArtworkVersion(item.id, item.serverInstanceId, params.kind)) ??
 		item.artworkVersion;
 	const storedSource = versionedArtworkUrl(
-		params.kind === 'poster' ? resizedPosterUrl(connection.type, original, 1080) : original,
+		params.kind === 'poster' ? resizedPosterUrl(original, 1080) : original,
 		artworkVersion
 	);
 	const source =
 		params.kind === 'poster' || item.currentBackgroundUrl
 			? authenticateServerArtworkUrl({
-					serverType: connection.type,
 					baseUrl: connection.baseUrl!,
 					credential: connection.credential!,
 					storedUrl: storedSource

@@ -9,7 +9,7 @@ function summary(overrides: Partial<ServerInstanceSummary> = {}): ServerInstance
 	return {
 		id: 'server-1',
 		name: 'Home Plex',
-		type: 'plex',
+		type: 'jellyfin',
 		baseUrl: 'http://plex:32400',
 		credentialSet: true,
 		enabled: true,
@@ -86,14 +86,14 @@ describe('server management domain service', () => {
 
 		const result = await service.add({
 			name: 'Living Room',
-			type: 'plex',
+			type: 'jellyfin',
 			baseUrl: 'http://PLEX:32400/',
 			credential: 'new-token'
 		});
 
 		expect(providerFactory).toHaveBeenCalledWith({
 			serverId: null,
-			type: 'plex',
+			type: 'jellyfin',
 			baseUrl: 'http://plex:32400',
 			credential: 'new-token',
 			connectionSettings: null
@@ -118,7 +118,7 @@ describe('server management domain service', () => {
 		await expect(
 			service.add({
 				name: 'Rejected',
-				type: 'plex',
+				type: 'jellyfin',
 				baseUrl: 'http://plex:32400',
 				credential: 'new-token'
 			})

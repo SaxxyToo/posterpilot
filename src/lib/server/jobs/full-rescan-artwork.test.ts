@@ -195,7 +195,7 @@ describe('full rescan external observation history', () => {
 			finalizeGroup: vi.fn().mockResolvedValue({})
 		} as unknown as NonNullable<FullRescanArtworkObserverOptions['ledger']>;
 		const server = {
-			type: 'plex' as const,
+			type: 'jellyfin' as const,
 			readArtwork: vi.fn(async (_id: string, kind: 'poster' | 'background') =>
 				kind === 'poster' ? artwork('poster', [9, 8, 7]) : null
 			)

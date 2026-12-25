@@ -33,7 +33,6 @@ test.describe.serial('first-run bootstrap and durable library jobs', () => {
 		await page.getByRole('button', { name: t('setup_next') }).click();
 		await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2');
 		expect(languageWrites).toHaveLength(1);
-		await page.getByLabel(t('settings_media_server')).selectOption('jellyfin');
 		await page.getByLabel(t('settings_server_url')).fill(runtime.fakeJellyfinUrl);
 		await page.getByLabel(t('settings_username')).fill('e2e');
 		await page.getByLabel(t('settings_password')).fill('posterpilot');

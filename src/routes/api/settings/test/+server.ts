@@ -8,23 +8,21 @@ import { getActiveServerInstance, resolveMediaServerInstance } from '$lib/server
 export const POST: RequestHandler = async () => {
 	const config = await resolveConfig();
 	const active = await getActiveServerInstance();
-	let serverType = config.serverType;
-	let plex: { ok: boolean; error?: string; serverName?: string; version?: string };
+	let server: { ok: boolean; error?: string; serverName?: string; version?: string };
 	if (!active) {
-		plex = { ok: false, error: 'server_instance_not_found' };
+		server = { ok: false, error: 'server_instance_not_found' };
 	} else {
 		try {
 			const resolved = await resolveMediaServerInstance(active.id, { requireEnabled: true });
-			serverType = resolved.connection.type;
 			const result = await resolved.server.testConnection();
-			plex = result.ok
+			server = result.ok
 				? result
 				: {
 						ok: false,
 						error: result.unauthorized ? 'connection_unauthorized' : 'connection_unreachable'
 					};
 		} catch {
-			plex = { ok: false, error: 'connection_unreachable' };
+			server = { ok: false, error: 'connection_unreachable' };
 		}
 	}
 
@@ -44,5 +42,5 @@ export const POST: RequestHandler = async () => {
 		}
 	}
 
-	return json({ serverType, plex, tmdb });
+	return json({ server, tmdb });
 };

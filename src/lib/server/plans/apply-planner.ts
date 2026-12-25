@@ -34,8 +34,6 @@ import {
 	type TmdbArtworkLanguage
 } from '$lib/tmdb-artwork-language';
 
-export type ApplyMethodInput = ApplyPlanMethod | 'plex';
-
 export interface ApplyItemRef {
 	serverInstanceId: string;
 	mediaItemId: number;
@@ -69,12 +67,12 @@ export interface PlanArtworkApplyRequest {
 	context: ApplyPlanContextRequest;
 	targets: ApplyPlanTargetRequest[];
 	selectionMode: ApplySelectionMode;
-	method?: ApplyMethodInput;
+	method?: ApplyPlanMethod;
 	ttlMs?: number;
 }
 
 export interface ApplyPlannerDefaults {
-	defaultMethod: ApplyMethodInput;
+	defaultMethod: ApplyPlanMethod;
 	providerPriority: readonly string[];
 	scoreWeights: ScoreWeights;
 	/**
@@ -302,8 +300,8 @@ function validSlot(slot: ApplySlot): boolean {
 	return slot.episode === null;
 }
 
-function normalizeMethod(method: ApplyMethodInput): ApplyPlanMethod {
-	if (method === 'plex' || method === 'server') return 'server';
+function normalizeMethod(method: ApplyPlanMethod): ApplyPlanMethod {
+	if (method === 'server') return 'server';
 	throw new ApplyPlannerError('invalid_defaults', 'Unsupported apply method');
 }
 

@@ -9,7 +9,6 @@ const repositoryRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const fetchBridgeFile = fileURLToPath(new URL('./fetch-bridge.mjs', import.meta.url));
 const appPort = Number(process.env.POSTERPILOT_E2E_PORT ?? 14170);
 const jellyfinPort = Number(process.env.POSTERPILOT_E2E_JELLYFIN_PORT ?? appPort + 1);
-const plexPort = Number(process.env.POSTERPILOT_E2E_PLEX_PORT ?? appPort + 2);
 const runId = process.env.POSTERPILOT_E2E_RUN_ID;
 if (!runId || !/^[a-zA-Z0-9_-]+$/.test(runId)) {
 	throw new Error('The Playwright config must provide a safe POSTERPILOT_E2E_RUN_ID.');
@@ -24,7 +23,6 @@ const databaseFile = join(dataDirectory, 'posterpilot.db');
 const runtime = {
 	appUrl: `http://127.0.0.1:${appPort}`,
 	fakeJellyfinUrl: `http://127.0.0.1:${jellyfinPort}`,
-	fakePlexUrl: `http://127.0.0.1:${plexPort}`,
 	fakeMediuxUrl: 'https://api.mediux.pro/e2e-assets',
 	dataDirectory,
 	databaseFile
@@ -33,7 +31,7 @@ let fakeServers;
 try {
 	// Acquire the fake-server sockets before publishing metadata. A competing run
 	// on the same ports therefore fails without touching this run's state.
-	fakeServers = await startFakeMediaServers({ jellyfinPort, plexPort });
+	fakeServers = await startFakeMediaServers({ jellyfinPort });
 	writeFileSync(runtimeFile, `${JSON.stringify(runtime, null, 2)}\n`, { mode: 0o600 });
 } catch (error) {
 	for (const path of [runtimeFile, scenarioFile]) {
@@ -67,19 +65,12 @@ const inheritedEnvironment = Object.fromEntries(
 );
 const isolatedPosterPilotEnvironment = Object.fromEntries(
 	[
-		'SERVER_TYPE',
-		'PLEX_URL',
-		'PLEX_TOKEN',
-		'PLEX_CLIENT_ID',
 		'JELLYFIN_URL',
 		'JELLYFIN_API_KEY',
-		'EMBY_URL',
-		'EMBY_API_KEY',
 		'TMDB_KEY',
 		'MEDIUX_REQUEST_DELAY_MS',
 		'MEDIUX_CONCURRENCY',
 		'HTTP_CACHE_TTL_DAYS',
-		'DEFAULT_APPLY_METHOD',
 		'INCLUDED_SECTIONS',
 		'PROVIDER_MEDIUX',
 		'PROVIDER_TMDB',

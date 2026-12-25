@@ -1,3 +1,4 @@
+import type { StoredServerInstanceType } from '$lib/server/server-instances/validation';
 import { and, eq } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import * as schema from '$lib/server/db/schema';
@@ -120,17 +121,10 @@ export interface NativeCollectionArtworkServiceDependencies {
 }
 
 export type NativeCollectionAvailabilityReason =
-	| 'not_native'
-	| 'provider_unknown'
-	| 'server_unavailable'
-	| 'server_scope_mismatch'
-	| null;
+	'not_native' | 'provider_unknown' | 'server_unavailable' | 'server_scope_mismatch' | null;
 
 export type NativeCollectionCandidateSourceReason =
-	| 'member_identity_incomplete'
-	| 'provider_unavailable'
-	| 'no_candidates'
-	| null;
+	'member_identity_incomplete' | 'provider_unavailable' | 'no_candidates' | null;
 
 export interface PublicNativeCollectionArtworkCandidate {
 	id: string;
@@ -147,7 +141,7 @@ export interface NativeCollectionArtworkWorkspace {
 		id: string;
 		name: string;
 		source: 'tmdb' | 'native';
-		provider: 'plex' | 'jellyfin' | 'emby' | null;
+		provider: StoredServerInstanceType | null;
 		localMemberCount: number;
 	};
 	entity: {

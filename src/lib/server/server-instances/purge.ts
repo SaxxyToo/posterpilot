@@ -1,3 +1,4 @@
+import type { StoredServerInstanceType } from '$lib/server/server-instances/validation';
 import {
 	and,
 	asc,
@@ -127,7 +128,7 @@ export interface ServerPurgePlanPayload {
 	server: {
 		id: string;
 		name: string;
-		type: 'plex' | 'jellyfin' | 'emby';
+		type: StoredServerInstanceType;
 		disconnectedAt: string;
 		updatedAt: string;
 	};

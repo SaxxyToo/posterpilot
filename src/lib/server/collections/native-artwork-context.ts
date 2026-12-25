@@ -7,14 +7,14 @@ import {
 	mediaCollections,
 	mediaItems
 } from '$lib/server/db/schema';
-import type { CapabilitySupport, ServerType } from '$lib/server/media-server';
+import type { CapabilitySupport } from '$lib/server/media-server';
+import type { StoredServerInstanceType } from '$lib/server/server-instances/validation';
 import { hashCanonicalJson } from '$lib/server/plans/canonical-json';
 
 type Database = LibSQLDatabase<typeof schema>;
 
 export type NativeCollectionArtworkContextErrorCode =
-	| 'invalid_native_collection_request'
-	| 'collection_not_found';
+	'invalid_native_collection_request' | 'collection_not_found';
 
 class NativeCollectionArtworkContextError extends Error {
 	constructor(readonly code: NativeCollectionArtworkContextErrorCode) {
@@ -29,7 +29,7 @@ export interface NativeCollectionArtworkContext {
 	name: string;
 	source: 'tmdb' | 'native';
 	sourceId: string;
-	nativeProvider: ServerType | null;
+	nativeProvider: StoredServerInstanceType | null;
 	currentPosterUrl: string | null;
 	currentBackgroundUrl: string | null;
 	capabilities: {
@@ -60,7 +60,7 @@ function support(value: unknown): CapabilitySupport {
 			: 'unknown';
 }
 
-function serverType(value: string | null): ServerType | null {
+function serverType(value: string | null): StoredServerInstanceType | null {
 	return value === 'plex' || value === 'jellyfin' || value === 'emby' ? value : null;
 }
 

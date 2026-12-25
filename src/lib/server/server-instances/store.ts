@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, isNull, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import * as schema from '$lib/server/db/schema';
 import {
@@ -20,7 +20,8 @@ import {
 	hasCredentialReplacement,
 	normalizeServerBaseUrl,
 	normalizeServerInstanceName,
-	type ServerInstanceType
+	type ServerInstanceType,
+	type StoredServerInstanceType
 } from './validation';
 
 export const ACTIVE_SERVER_INSTANCE_KEY = 'activeServerInstanceId';
@@ -31,7 +32,7 @@ type Executor = Pick<Database, 'select' | 'insert' | 'update' | 'delete'>;
 export interface ServerInstanceSummary {
 	id: string;
 	name: string;
-	type: ServerInstanceType;
+	type: StoredServerInstanceType;
 	baseUrl: string | null;
 	credentialSet: boolean;
 	enabled: boolean;
@@ -471,6 +472,29 @@ export function createServerInstanceStore(
 		return fallback ? toSummary(fallback) : null;
 	}
 
+	/** Switch off servers this version can no longer talk to; their history stays. */
+	async function retireUnsupported(): Promise<string[]> {
+		const stale = await database
+			.select({ id: serverInstances.id, name: serverInstances.name })
+			.from(serverInstances)
+			.where(and(ne(serverInstances.type, 'jellyfin'), eq(serverInstances.enabled, true)));
+		if (stale.length === 0) return [];
+		const ids = stale.map((row) => row.id);
+		await database.transaction(async (tx) => {
+			const now = clock();
+			await tx
+				.update(automationSchedules)
+				.set({ enabled: false, pausedAt: now, nextRunAt: null, updatedAt: now })
+				.where(inArray(automationSchedules.serverInstanceId, ids));
+			await tx
+				.update(serverInstances)
+				.set({ enabled: false, connectionStatus: 'disabled', updatedAt: now })
+				.where(inArray(serverInstances.id, ids));
+			await ensureActive(tx);
+		});
+		return stale.map((row) => row.name);
+	}
+
 	async function materializeLegacy(
 		connection: LegacyServerConnection
 	): Promise<ServerInstanceSummary | null> {
@@ -548,7 +572,12 @@ export function createServerInstanceStore(
 					// merely because old environment/settings values still exist.
 					if (configured && row.disconnectedAt === null) {
 						const baseUrl = normalizeServerBaseUrl(connection.baseUrl!);
-						if (row.type !== connection.type) changes.type = connection.type;
+						if (row.type !== connection.type) {
+							// A retired Plex/Emby default is being pointed at Jellyfin.
+							changes.type = connection.type;
+							changes.enabled = true;
+							changes.connectionStatus = 'unknown';
+						}
 						if (row.baseUrl !== baseUrl) changes.baseUrl = baseUrl;
 						if (
 							connection.connectionSettings !== null &&
@@ -601,7 +630,8 @@ export function createServerInstanceStore(
 		getConnection,
 		setActive,
 		getActive,
-		materializeLegacy
+		materializeLegacy,
+		retireUnsupported
 	};
 }
 

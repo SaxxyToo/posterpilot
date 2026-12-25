@@ -19,7 +19,7 @@ import { getActiveServerInstance } from '$lib/server/server-instances';
  *
  * Read through `readItemCoverage` rather than the store directly, so evidence older
  * than the staleness window is re-observed before it is drawn. Nothing tells us when
- * somebody re-postered a title in Plex by hand, and a detail pane is where a silently
+ * somebody re-postered a title in Jellyfin by hand, and a detail pane is where a silently
  * green badge does the most damage.
  *
  * Assembled here rather than folded into `getItemDetail` because that query also
@@ -109,7 +109,6 @@ export const load: PageServerLoad = async ({ params, url }) => {
 		...detail,
 		coverage,
 		suggestPreselect: config.suggestPreselect,
-		defaultApplyMethod: config.defaultApplyMethod,
 		// The preference travels as-is; the page resolves it against the active UI
 		// locale so `ui` follows whichever language the visitor is actually reading.
 		tmdbArtworkLanguage: config.tmdbArtworkLanguage,

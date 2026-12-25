@@ -9,7 +9,7 @@
   <Privileged>false</Privileged>
   <Support>https://forums.unraid.net/topic/199615-support-posterpilot-posterartwork-manager-for-plexjellyfinemby/</Support>
   <Project>https://github.com/diegopeixoto/posterpilot</Project>
-  <Overview>PosterPilot is a self-hosted artwork manager for Jellyfin, Emby and Plex. Browse your library, find covers across MediUX, Fanart.tv, TMDB and ThePosterDB, and apply them directly to your media server. Credentials can be set here or in the in-app Settings page (including Jellyfin/Emby sign-in and Plex login).</Overview>
+  <Overview>PosterPilot is a self-hosted artwork manager for Jellyfin. Browse your library, find covers across MediUX, Fanart.tv, TMDB and ThePosterDB, and apply them directly to your server. Credentials can be set here or in the in-app Settings page (including Jellyfin sign-in).</Overview>
   <Category>MediaApp:Video MediaServer:Video Tools:Utilities</Category>
   <WebUI>http://[IP]:[PORT:3000]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/diegopeixoto/posterpilot/main/unraid/posterpilot.xml</TemplateURL>
@@ -20,17 +20,12 @@
   <DateInstalled/>
   <DonateText/>
   <DonateLink/>
-  <Description>Self-hosted artwork manager for Jellyfin, Emby and Plex — find covers across MediUX, Fanart.tv, TMDB and ThePosterDB and apply them to your server. Multi-language UI; configure here or in the Settings page.</Description>
+  <Description>Self-hosted artwork manager for Jellyfin — find covers across MediUX, Fanart.tv, TMDB and ThePosterDB and apply them to your server. Multi-language UI; configure here or in the Settings page.</Description>
   <Config Name="WebUI Port" Target="3000" Default="3000" Mode="tcp" Description="HTTP port for the PosterPilot web UI." Type="Port" Display="always" Required="true" Mask="false">3000</Config>
   <Config Name="App data (/data)" Target="/data" Default="/mnt/user/appdata/posterpilot" Mode="rw" Description="Persistent SQLite database, settings, history and the rotating log file (/data/logs). Keep this on a mounted volume so state survives updates; no extra log volume is needed." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/posterpilot</Config>
-  <Config Name="Server type" Target="SERVER_TYPE" Default="jellyfin" Mode="" Description="Which media server to manage: jellyfin, emby, or plex. Default jellyfin." Type="Variable" Display="always" Required="false" Mask="false">jellyfin</Config>
   <Config Name="TMDB key" Target="TMDB_KEY" Default="" Mode="" Description="TMDB v3 API key or v4 bearer/JWT (auto-detected). Required for metadata + TMDB artwork. Or set it in Settings." Type="Variable" Display="always" Required="false" Mask="true"></Config>
   <Config Name="Jellyfin URL" Target="JELLYFIN_URL" Default="" Mode="" Description="Jellyfin base URL, e.g. http://192.168.1.10:8096 — or sign in with username + password in the app." Type="Variable" Display="always" Required="false" Mask="false"></Config>
   <Config Name="Jellyfin API key" Target="JELLYFIN_API_KEY" Default="" Mode="" Description="Jellyfin API key. Leave blank to sign in with username + password in the app." Type="Variable" Display="always" Required="false" Mask="true"></Config>
-  <Config Name="Emby URL" Target="EMBY_URL" Default="" Mode="" Description="Emby base URL (when Server type = emby)." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
-  <Config Name="Emby API key" Target="EMBY_API_KEY" Default="" Mode="" Description="Emby API key (when Server type = emby)." Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
-  <Config Name="Plex URL" Target="PLEX_URL" Default="" Mode="" Description="Plex base URL (when Server type = plex), e.g. http://192.168.1.10:32400 — or use the in-app Plex login / connection discovery." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
-  <Config Name="Plex token" Target="PLEX_TOKEN" Default="" Mode="" Description="Your X-Plex-Token (when Server type = plex). Leave blank to acquire it via the in-app Plex login." Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
   <Config Name="Fanart.tv key" Target="FANART_KEY" Default="" Mode="" Description="Fanart.tv personal API key — enables the Fanart.tv artwork provider." Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
   <Config Name="UI language" Target="LANGUAGE" Default="en" Mode="" Description="UI locale: en (default), es, zh, ja, or pt-BR." Type="Variable" Display="advanced" Required="false" Mask="false">en</Config>
   <Config Name="Log directory" Target="LOG_DIR" Default="/data/logs" Mode="" Description="Folder for the rotating log file (posterpilot.log). Default /data/logs — already inside the /data volume, so no extra mount is needed." Type="Variable" Display="advanced" Required="false" Mask="false">/data/logs</Config>

@@ -6,7 +6,7 @@
  * ledger says *we wrote this, and this is the fingerprint we expected to end up
  * there*; `artwork_slot_states` says *this is what the server serves right now*.
  * Coverage is the agreement between them, which is why an item someone
- * re-postered in Plex reports `externally_changed` instead of quietly staying
+ * re-postered in Jellyfin reports `externally_changed` instead of quietly staying
  * green.
  *
  * Pure by design: the caller supplies the evidence, so nothing here needs a

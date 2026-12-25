@@ -322,13 +322,7 @@
 								class="input w-full py-1 text-sm disabled:opacity-60 lg:max-w-48"
 							>
 								{#each data.serverSelection.servers as server (server.id)}
-									<option value={server.id}
-										>{server.name} · {server.type === 'jellyfin'
-											? 'Jellyfin'
-											: server.type === 'emby'
-												? 'Emby'
-												: 'Plex'}</option
-									>
+									<option value={server.id}>{server.name}</option>
 								{/each}
 							</select>
 						</label>

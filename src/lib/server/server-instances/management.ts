@@ -116,7 +116,7 @@ export function createServerManagementService(
 		input: TestManagedServerInput,
 		current?: ServerInstanceConnection
 	): Promise<ServerConnectionCandidate> {
-		const type = input.type ?? current?.type;
+		const type: string | undefined = input.type ?? current?.type;
 		if (!type) throw new ServerInstanceError('invalid_server_type');
 		assertServerInstanceType(type);
 

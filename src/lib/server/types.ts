@@ -1,38 +1,14 @@
 /**
- * Shared domain types across server modules (plex, tmdb, mediux, posters, jobs).
+ * Shared domain types across server modules (media server, tmdb, mediux, posters, jobs).
  * Keeping these in one place lets each module be built and tested independently.
  */
 
-// --- Plex ---
+// --- Media server ---
 
-export interface PlexSection {
-	key: string;
-	title: string;
-	type: 'movie' | 'show';
-}
-
-export interface PlexGuids {
+export interface ExternalGuids {
 	tmdb?: string;
 	imdb?: string;
 	tvdb?: string;
-}
-
-export interface PlexItem {
-	ratingKey: string;
-	title: string;
-	year: number | null;
-	type: 'movie' | 'show';
-	guids: PlexGuids;
-	/** Provider-returned poster URL; callers must sanitize it before persistence. */
-	currentPosterUrl: string | null;
-	/** Provider-returned background URL; callers must sanitize it before persistence. */
-	currentBackgroundUrl: string | null;
-	/** Plex's own last-modified time for this item (from `updatedAt`), or null. */
-	serverUpdatedAt: Date | null;
-	/** When the item was added to the library (from `addedAt`), or null. */
-	addedAt: Date | null;
-	/** Played state: movie played at least once, show fully played. */
-	watched: boolean;
 }
 
 // --- TMDB ---

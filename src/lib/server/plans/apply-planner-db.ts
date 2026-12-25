@@ -306,7 +306,7 @@ async function loadEffectiveDefaults(): Promise<ApplyPlannerDefaults> {
 		getProviderPriority()
 	]);
 	return {
-		defaultMethod: config.defaultApplyMethod,
+		defaultMethod: 'server',
 		providerPriority,
 		scoreWeights,
 		// The raw preference; the planner resolves it once and freezes the result

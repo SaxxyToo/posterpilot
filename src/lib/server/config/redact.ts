@@ -1,13 +1,6 @@
 import type { AppConfig } from './index';
 
-const SECRET_FIELDS = [
-	'plexToken',
-	'jellyfinApiKey',
-	'embyApiKey',
-	'tmdbKey',
-	'fanartKey',
-	'thePosterDbPassword'
-] as const;
+const SECRET_FIELDS = ['jellyfinApiKey', 'tmdbKey', 'fanartKey', 'thePosterDbPassword'] as const;
 
 /** Redact known configured secret values without importing runtime environment state. */
 export function redact(text: string, config: AppConfig): string {

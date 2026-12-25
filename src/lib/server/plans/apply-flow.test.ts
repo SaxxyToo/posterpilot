@@ -194,7 +194,7 @@ function setup() {
 	const planner = createApplyPlanner({
 		loadItemData,
 		loadDefaults: async () => ({
-			defaultMethod: 'plex',
+			defaultMethod: 'server',
 			providerPriority: ['mediux'],
 			scoreWeights: DEFAULT_SCORE_WEIGHTS
 		}),
@@ -355,8 +355,8 @@ describe('frozen apply flow', () => {
 					serverInstanceId: 'server-a',
 					fingerprint: 'server-fingerprint',
 					server: {
-						type: 'plex',
-						identity: { instanceId: 'server-a', name: 'Server A', type: 'plex' },
+						type: 'jellyfin',
+						identity: { instanceId: 'server-a', name: 'Server A', type: 'jellyfin' },
 						capabilities: {
 							posterWrite: 'supported',
 							backgroundWrite: 'supported',
@@ -433,7 +433,7 @@ describe('frozen apply flow', () => {
 						serverInstanceId: 'server-a',
 						fingerprint: 'server-fingerprint',
 						server: {
-							type: 'plex',
+							type: 'jellyfin',
 							applyPosterUrl,
 							applyPosterBytes: vi.fn(),
 							applyBackgroundUrl,
@@ -488,7 +488,7 @@ describe('frozen apply flow', () => {
 					resolve: async () => ({
 						serverInstanceId: 'server-a',
 						fingerprint: 'server-fingerprint',
-						server: { type: 'plex' } as never
+						server: { type: 'jellyfin' } as never
 					})
 				},
 				prepareOperation,
@@ -528,7 +528,7 @@ describe('frozen apply flow', () => {
 					resolve: async () => ({
 						serverInstanceId: 'server-a',
 						fingerprint: 'server-fingerprint',
-						server: { type: 'plex' } as never
+						server: { type: 'jellyfin' } as never
 					})
 				},
 				prepareOperation: vi.fn(async () => undefined),
@@ -611,7 +611,7 @@ describe('frozen apply flow', () => {
 						serverInstanceId: 'server-a',
 						fingerprint: 'server-fingerprint',
 						server: {
-							type: 'plex',
+							type: 'jellyfin',
 							applyPosterUrl,
 							applyBackgroundUrl
 						} as never
@@ -671,8 +671,8 @@ describe('frozen apply flow', () => {
 							serverInstanceId: 'server-a',
 							fingerprint: 'server-fingerprint',
 							server: {
-								type: 'plex',
-								identity: { instanceId: 'server-a', name: 'Server A', type: 'plex' },
+								type: 'jellyfin',
+								identity: { instanceId: 'server-a', name: 'Server A', type: 'jellyfin' },
 								capabilities: {
 									posterWrite: 'supported',
 									backgroundWrite: 'supported',
@@ -741,8 +741,8 @@ describe('frozen apply flow', () => {
 						serverInstanceId: 'server-a',
 						fingerprint: 'server-fingerprint',
 						server: {
-							type: 'plex',
-							identity: { instanceId: 'server-a', name: 'Server A', type: 'plex' },
+							type: 'jellyfin',
+							identity: { instanceId: 'server-a', name: 'Server A', type: 'jellyfin' },
 							capabilities: {
 								posterWrite: 'supported',
 								backgroundWrite: 'supported',

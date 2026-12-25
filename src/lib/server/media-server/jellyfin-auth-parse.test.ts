@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseAuthResult } from './emby-parse';
+import { parseAuthResult } from './jellyfin-parse';
 
 describe('parseAuthResult', () => {
 	it('extracts the access token and user', () => {

@@ -34,7 +34,7 @@ import { POST as DISCONNECT } from './[id]/disconnect/+server';
 const SERVER = {
 	id: 'server-1',
 	name: 'Home Plex',
-	type: 'plex',
+	type: 'jellyfin',
 	baseUrl: 'http://plex:32400',
 	credentialSet: true,
 	enabled: true,
@@ -91,7 +91,7 @@ describe('server-management API routes', () => {
 			ADD,
 			event({
 				name: 'Home Plex',
-				type: 'plex',
+				type: 'jellyfin',
 				baseUrl: 'http://plex:32400',
 				credential: 'top-secret-token'
 			})
@@ -99,7 +99,7 @@ describe('server-management API routes', () => {
 		expect(res.status).toBe(201);
 		expect(h.add).toHaveBeenCalledWith({
 			name: 'Home Plex',
-			type: 'plex',
+			type: 'jellyfin',
 			baseUrl: 'http://plex:32400',
 			credential: 'top-secret-token',
 			connectionSettings: undefined
@@ -111,7 +111,7 @@ describe('server-management API routes', () => {
 		h.add.mockRejectedValueOnce(new ServerInstanceError('invalid_base_url'));
 		let res = await response(
 			ADD,
-			event({ name: 'A', type: 'plex', baseUrl: 'bad', credential: 'token' })
+			event({ name: 'A', type: 'jellyfin', baseUrl: 'bad', credential: 'token' })
 		);
 		expect(res.status).toBe(400);
 		expect(await res.json()).toEqual({ error: { code: 'invalid_base_url' } });
@@ -119,7 +119,7 @@ describe('server-management API routes', () => {
 		h.add.mockRejectedValueOnce(new ServerInstanceError('duplicate_name'));
 		res = await response(
 			ADD,
-			event({ name: 'A', type: 'plex', baseUrl: 'http://a', credential: 'token' })
+			event({ name: 'A', type: 'jellyfin', baseUrl: 'http://a', credential: 'token' })
 		);
 		expect(res.status).toBe(409);
 		expect(await res.json()).toEqual({ error: { code: 'duplicate_name' } });
@@ -127,7 +127,7 @@ describe('server-management API routes', () => {
 		h.add.mockRejectedValueOnce(new ServerInstanceError('connection_unauthorized'));
 		res = await response(
 			ADD,
-			event({ name: 'A', type: 'plex', baseUrl: 'http://a', credential: 'token' })
+			event({ name: 'A', type: 'jellyfin', baseUrl: 'http://a', credential: 'token' })
 		);
 		expect(res.status).toBe(401);
 		expect(await res.json()).toEqual({ error: { code: 'connection_unauthorized' } });
@@ -135,7 +135,7 @@ describe('server-management API routes', () => {
 		h.add.mockRejectedValueOnce(new ServerInstanceError('connection_unreachable'));
 		res = await response(
 			ADD,
-			event({ name: 'A', type: 'plex', baseUrl: 'http://a', credential: 'token' })
+			event({ name: 'A', type: 'jellyfin', baseUrl: 'http://a', credential: 'token' })
 		);
 		expect(res.status).toBe(502);
 		expect(await res.json()).toEqual({ error: { code: 'connection_unreachable' } });
@@ -150,7 +150,7 @@ describe('server-management API routes', () => {
 		});
 		const res = await response(
 			TEST,
-			event({ type: 'emby', baseUrl: 'http://emby:8096', credential: 'secret-key' })
+			event({ type: 'jellyfin', baseUrl: 'http://emby:8096', credential: 'secret-key' })
 		);
 		expect(res.status).toBe(200);
 		expect(await res.json()).toEqual({

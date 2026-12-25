@@ -1,7 +1,11 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { createMediaServer } from '$lib/server/media-server';
-import { getActiveServerInstance, getServerInstanceConnection } from '$lib/server/server-instances';
+import {
+	assertServerInstanceType,
+	getActiveServerInstance,
+	getServerInstanceConnection
+} from '$lib/server/server-instances';
 
 /**
  * Libraries on the active server where applied artwork can be overridden by older
@@ -15,8 +19,11 @@ export const GET: RequestHandler = async ({ setHeaders }) => {
 		if (!connection?.baseUrl || !connection.credential) {
 			return json({ checked: false, libraries: [] });
 		}
+		const { type } = connection;
+		assertServerInstanceType(type);
 		const server = createMediaServer({
 			...connection,
+			type,
 			baseUrl: connection.baseUrl,
 			credential: connection.credential
 		});

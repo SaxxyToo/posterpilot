@@ -1,5 +1,3 @@
-import type { ServerType } from './types';
-
 const SECRET_QUERY_KEY = /(token|api.?key|auth|credential|signature|secret|password)/i;
 const SECRET_MARKER =
 	/(?:^|[?&;])[^=]*(?:token|api.?key|auth|credential|signature|secret|password)[^=]*\s*=/i;
@@ -54,7 +52,6 @@ function pathBelongsToBase(pathname: string, basePathname: string): boolean {
  * optional base-path checks prevent sending a server token to a crafted host.
  */
 export function authenticateServerArtworkUrl(input: {
-	serverType: ServerType;
 	baseUrl: string;
 	credential: string;
 	storedUrl: string;
@@ -68,10 +65,7 @@ export function authenticateServerArtworkUrl(input: {
 		if (artwork.origin !== base.origin || !pathBelongsToBase(artwork.pathname, base.pathname)) {
 			return null;
 		}
-		artwork.searchParams.set(
-			input.serverType === 'plex' ? 'X-Plex-Token' : 'api_key',
-			input.credential
-		);
+		artwork.searchParams.set('api_key', input.credential);
 		return artwork.toString();
 	} catch {
 		return null;

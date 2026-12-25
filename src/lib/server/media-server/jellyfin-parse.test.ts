@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-	buildEmbyLibraryMembershipIndex,
-	buildEmbyImageUrl,
+	buildJellyfinLibraryMembershipIndex,
+	buildJellyfinImageUrl,
 	collectionTypeToLibraryType,
 	itemTypeToMediaType,
 	mapChildren,
@@ -9,9 +9,9 @@ import {
 	mapLibraries,
 	mapNativeCollection,
 	parseProviderIds,
-	scopeEmbyCollectionMembers,
-	type RawEmbyItemsResponse
-} from './emby-parse';
+	scopeJellyfinCollectionMembers,
+	type RawJellyfinItemsResponse
+} from './jellyfin-parse';
 
 describe('parseProviderIds', () => {
 	it('extracts tmdb, imdb, and tvdb ids (case-insensitive keys)', () => {
@@ -72,32 +72,32 @@ describe('itemTypeToMediaType', () => {
 	});
 });
 
-describe('buildEmbyImageUrl', () => {
+describe('buildJellyfinImageUrl', () => {
 	it('builds an absolute, api-key-bearing image URL', () => {
-		expect(buildEmbyImageUrl('http://jelly:8096', 'item1', 'Primary', 'tagABC', 'key1')).toBe(
+		expect(buildJellyfinImageUrl('http://jelly:8096', 'item1', 'Primary', 'tagABC', 'key1')).toBe(
 			'http://jelly:8096/Items/item1/Images/Primary?tag=tagABC&api_key=key1'
 		);
 	});
 	it('strips a trailing slash from the base url', () => {
-		expect(buildEmbyImageUrl('http://jelly:8096/', 'i', 'Backdrop', 't', 'k')).toBe(
+		expect(buildJellyfinImageUrl('http://jelly:8096/', 'i', 'Backdrop', 't', 'k')).toBe(
 			'http://jelly:8096/Items/i/Images/Backdrop?tag=t&api_key=k'
 		);
 	});
 	it('url-encodes id, tag, and key', () => {
-		expect(buildEmbyImageUrl('http://x', 'a b', 'Primary', 't/g', 'k=1')).toBe(
+		expect(buildJellyfinImageUrl('http://x', 'a b', 'Primary', 't/g', 'k=1')).toBe(
 			'http://x/Items/a%20b/Images/Primary?tag=t%2Fg&api_key=k%3D1'
 		);
 	});
 	it('returns null when no tag is present', () => {
-		expect(buildEmbyImageUrl('http://x', 'i', 'Primary', null, 'k')).toBeNull();
-		expect(buildEmbyImageUrl('http://x', 'i', 'Primary', undefined, 'k')).toBeNull();
-		expect(buildEmbyImageUrl('http://x', 'i', 'Primary', '', 'k')).toBeNull();
+		expect(buildJellyfinImageUrl('http://x', 'i', 'Primary', null, 'k')).toBeNull();
+		expect(buildJellyfinImageUrl('http://x', 'i', 'Primary', undefined, 'k')).toBeNull();
+		expect(buildJellyfinImageUrl('http://x', 'i', 'Primary', '', 'k')).toBeNull();
 	});
 });
 
 describe('mapLibraries', () => {
 	it('keeps only movie/show libraries with their type', () => {
-		const res: RawEmbyItemsResponse = {
+		const res: RawJellyfinItemsResponse = {
 			Items: [
 				{ Id: '1', Name: 'Movies', CollectionType: 'movies' },
 				{ Id: '2', Name: 'TV', CollectionType: 'tvshows' },
@@ -165,7 +165,7 @@ describe('mapItems', () => {
 	const key = 'apikey';
 
 	it('maps movies and series with guids and image URLs', () => {
-		const res: RawEmbyItemsResponse = {
+		const res: RawJellyfinItemsResponse = {
 			Items: [
 				{
 					Id: 'm1',
@@ -216,7 +216,7 @@ describe('mapItems', () => {
 	});
 
 	it('maps DateCreated to addedAt, null when missing or invalid', () => {
-		const res: RawEmbyItemsResponse = {
+		const res: RawJellyfinItemsResponse = {
 			Items: [
 				{ Id: 'a', Name: 'Dated', Type: 'Movie', DateCreated: '2024-05-06T07:08:09.000Z' },
 				{ Id: 'b', Name: 'Missing', Type: 'Movie' },
@@ -230,7 +230,7 @@ describe('mapItems', () => {
 	});
 
 	it('maps UserData.Played to watched, false when absent', () => {
-		const res: RawEmbyItemsResponse = {
+		const res: RawJellyfinItemsResponse = {
 			Items: [
 				{ Id: 'a', Name: 'Seen', Type: 'Movie', UserData: { Played: true } },
 				{ Id: 'b', Name: 'Unseen', Type: 'Movie', UserData: { Played: false } },
@@ -243,7 +243,7 @@ describe('mapItems', () => {
 	});
 
 	it('maps DateLastModified to serverUpdatedAt, null when missing or invalid', () => {
-		const res: RawEmbyItemsResponse = {
+		const res: RawJellyfinItemsResponse = {
 			Items: [
 				{ Id: 'a', Name: 'Dated', Type: 'Movie', DateLastModified: '2024-01-02T03:04:05.000Z' },
 				{ Id: 'b', Name: 'Missing', Type: 'Movie' },
@@ -257,7 +257,7 @@ describe('mapItems', () => {
 	});
 
 	it('drops non-movie/series items but keeps guid-less items flagged unresolvable', () => {
-		const res: RawEmbyItemsResponse = {
+		const res: RawJellyfinItemsResponse = {
 			Items: [
 				{ Id: 'f1', Name: 'Folder', Type: 'Folder' },
 				{ Id: 'm2', Name: 'No Ids', Type: 'Movie' }
@@ -322,7 +322,7 @@ describe('mapNativeCollection', () => {
 
 describe('native collection library scoping', () => {
 	it('keeps only exact member ids from selected libraries and derives real library intersections', () => {
-		const membership = buildEmbyLibraryMembershipIndex([
+		const membership = buildJellyfinLibraryMembershipIndex([
 			{
 				libraryKey: 'library-a',
 				response: {
@@ -343,7 +343,7 @@ describe('native collection library scoping', () => {
 			}
 		]);
 
-		const scoped = scopeEmbyCollectionMembers(
+		const scoped = scopeJellyfinCollectionMembers(
 			{
 				Items: [
 					{ Id: 'movie-a', Name: 'Selected A', Type: 'Movie' },
@@ -364,7 +364,7 @@ describe('native collection library scoping', () => {
 	});
 
 	it('returns no scope for a same-named collection whose members are all external', () => {
-		const membership = buildEmbyLibraryMembershipIndex([
+		const membership = buildJellyfinLibraryMembershipIndex([
 			{
 				libraryKey: 'selected-library',
 				response: { Items: [{ Id: 'selected-item', Name: 'Saga', Type: 'Movie' }] }
@@ -372,7 +372,7 @@ describe('native collection library scoping', () => {
 		]);
 
 		expect(
-			scopeEmbyCollectionMembers(
+			scopeJellyfinCollectionMembers(
 				{ Items: [{ Id: 'external-item', Name: 'Saga', Type: 'Movie' }] },
 				membership
 			)
@@ -380,7 +380,7 @@ describe('native collection library scoping', () => {
 	});
 
 	it('deduplicates duplicate library snapshots and member ids without using names', () => {
-		const membership = buildEmbyLibraryMembershipIndex([
+		const membership = buildJellyfinLibraryMembershipIndex([
 			{
 				libraryKey: 'library-a',
 				response: {
@@ -392,7 +392,7 @@ describe('native collection library scoping', () => {
 			},
 			{ libraryKey: 'library-a', response: { Items: [{ Id: 'member-1', Type: 'Movie' }] } }
 		]);
-		const scoped = scopeEmbyCollectionMembers(
+		const scoped = scopeJellyfinCollectionMembers(
 			{
 				Items: [
 					{ Id: 'member-1', Name: 'Original member', Type: 'Movie' },

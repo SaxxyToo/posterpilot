@@ -1,5 +1,5 @@
 import { fetchJson } from '$lib/server/http';
-import type { PlexGuids, TmdbMediaType, TmdbMetadata, TmdbResolution } from '$lib/server/types';
+import type { ExternalGuids, TmdbMediaType, TmdbMetadata, TmdbResolution } from '$lib/server/types';
 import { parseFindResult, pickExternalId, tmdbAuth, type TmdbAuth } from './auth';
 import {
 	parseTmdbManualSearchResults,
@@ -60,20 +60,20 @@ export interface ResolveTmdbOptions {
 }
 
 /**
- * Resolve a Plex/external GUID set to a canonical TMDB id and media type.
+ * Resolve an external GUID set to a canonical TMDB id and media type.
  *
  * Precedence is tmdb > imdb > tvdb. A direct TMDB id is validated only through the
  * expected movie or TV endpoint; an imdb/tvdb id is resolved through the TMDB `find`
  * endpoint and only the expected result bucket is accepted. Results are cached using
  * both the external identifier and expected media namespace.
  *
- * @param guids The GUIDs carried by a Plex item.
+ * @param guids The GUIDs carried by a library item.
  * @param key The TMDB credential (v3 API key or v4 bearer/JWT).
  * @param opts Expected media namespace and optional cache controls.
  * @returns The resolved TMDB id and media type, or null when nothing resolves.
  */
 export async function resolveTmdbStrict(
-	guids: PlexGuids,
+	guids: ExternalGuids,
 	key: string,
 	opts: ResolveTmdbOptions
 ): Promise<TmdbResolution | null> {
@@ -138,7 +138,7 @@ function otherTmdbMediaType(mediaType: TmdbMediaType): TmdbMediaType {
 
 /** Compatibility resolver: transient failures degrade to null for legacy callers. */
 export async function resolveTmdb(
-	guids: PlexGuids,
+	guids: ExternalGuids,
 	key: string,
 	opts: ResolveTmdbOptions
 ): Promise<TmdbResolution | null> {

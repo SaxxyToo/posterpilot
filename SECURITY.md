@@ -20,7 +20,7 @@ prefer to remain anonymous).
 ## Scope
 
 PosterPilot is a self-hosted application that holds credentials for your media
-server (Plex/Jellyfin/Emby) and TMDB. Reports affecting the confidentiality of
+server (Jellyfin) and TMDB. Reports affecting the confidentiality of
 those credentials, the SQLite database, or remote code execution are especially
 important.
 

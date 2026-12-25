@@ -5,7 +5,7 @@
   <img alt="PosterPilot" src="artwork/primary-logo.png" width="460" />
 </picture>
 
-### Self-hosted artwork manager for Jellyfin, Emby &amp; Plex
+### Self-hosted artwork manager for Jellyfin
 
 Find covers across **MediUX**, **Fanart.tv**, **TMDB** &amp; **ThePosterDB** and apply them
 to your media server — in a single Docker container.
@@ -19,11 +19,9 @@ to your media server — in a single Docker container.
 
 <br />
 
-**Media servers**
+**Media server**
 
 [![Jellyfin](https://img.shields.io/badge/Jellyfin-00A4DC?style=for-the-badge&logo=jellyfin&logoColor=white)](https://jellyfin.org)
-[![Emby](https://img.shields.io/badge/Emby-52B54B?style=for-the-badge&logo=emby&logoColor=white)](https://emby.media)
-[![Plex](https://img.shields.io/badge/Plex-282A2D?style=for-the-badge&logo=plex&logoColor=EBAF00)](https://www.plex.tv)
 
 **Artwork providers**
 
@@ -57,7 +55,7 @@ translating guides live at
 
 ## What it does
 
-1. **Sync** your Jellyfin / Emby / Plex movie & show libraries, resolving each
+1. **Sync** your Jellyfin movie & show libraries, resolving each
    title to a TMDB id with rich metadata (backdrop, logo, rating, genres, cast).
 2. **Find covers** across the enabled providers (MediUX, Fanart.tv, TMDB,
    ThePosterDB), grouped into collapsible artwork **sets** per provider, in the
@@ -73,17 +71,15 @@ translating guides live at
 3. **Apply** a chosen cover straight to the media server — poster and backdrop. On
    Jellyfin, turn on **Save artwork into media folders** for each library so an older
    image file next to the media can't replace it on the next scan; the dashboard warns
-   you when it is off. On Plex the field is locked, so a metadata refresh won't
-   overwrite it.
+   you when it is off.
 
    One apply writes every staged slot — show, seasons, and episodes. A **dry-run
    preview** shows the planned uploads and skips before a bulk apply runs, and
    **Revert** restores the original artwork for a whole show or a single season.
 
 A guided **first-install wizard** (language → server → TMDB → providers →
-libraries → first sync) gets you running fast; Jellyfin and Emby let you **sign in
-with username + password**, and for Plex it includes **PIN login** and **connection
-discovery** — so you never have to hunt down a token, URL, or API key.
+libraries → first sync) gets you running fast, and you can **sign in to Jellyfin
+with username + password** — no API key to hunt down.
 Stored credentials and API keys are **encrypted at rest** (zero-setup with an
 auto-generated key, or your own `APP_SECRET`). A metadata-rich item page (backdrop
 hero, cast, artwork grouped into sets), a Notion-style filtered/sorted library wall
@@ -153,22 +149,18 @@ Configuration is via environment variables (or the in-app **Settings** page).
 Core variables — see the [Configuration docs](https://diegopeixoto.github.io/posterpilot/configuration/)
 for the complete reference:
 
-| var                                                      | meaning                                                          |
-| -------------------------------------------------------- | ---------------------------------------------------------------- |
-| `SERVER_TYPE`                                            | active media server: `jellyfin` (default), `emby`, or `plex`     |
-| `JELLYFIN_URL` / `JELLYFIN_API_KEY`                      | Jellyfin server URL and API key (or sign in from the app)        |
-| `EMBY_URL` / `EMBY_API_KEY`                              | Emby server URL and API key                                      |
-| `PLEX_URL` / `PLEX_TOKEN`                                | Plex base URL and `X-Plex-Token` (or acquire via in-app login)   |
-| `PLEX_CLIENT_ID`                                         | stable per-install id for Plex PIN login / discovery (generated) |
-| `TMDB_KEY`                                               | TMDB v3 API key **or** v4 bearer/JWT (auto-detected)             |
-| `FANART_KEY`                                             | Fanart.tv API key (enables the Fanart.tv provider)               |
-| `PROVIDER_MEDIUX` / `_TMDB` / `_FANART` / `_THEPOSTERDB` | per-provider on/off toggles                                      |
-| `INCLUDED_SECTIONS`                                      | library section keys to sync (empty = all movie/show libraries)  |
-| `APP_LANGUAGE`                                           | UI locale: `en` (default), `es`, `zh`, `ja`, `pt-BR`, `fr`       |
-| `LOG_DIR`                                                | rotating log file folder (default `/data/logs` in Docker)        |
-| `EVENT_RETENTION`                                        | max activity-log rows kept in the db (default `2000`)            |
-| `DATABASE_URL`                                           | libsql file URL (default `file:/data/posterpilot.db` in Docker)  |
-| `PORT`                                                   | listen port (default `3000`)                                     |
+| var                                                      | meaning                                                         |
+| -------------------------------------------------------- | --------------------------------------------------------------- |
+| `JELLYFIN_URL` / `JELLYFIN_API_KEY`                      | Jellyfin server URL and API key (or sign in from the app)       |
+| `TMDB_KEY`                                               | TMDB v3 API key **or** v4 bearer/JWT (auto-detected)            |
+| `FANART_KEY`                                             | Fanart.tv API key (enables the Fanart.tv provider)              |
+| `PROVIDER_MEDIUX` / `_TMDB` / `_FANART` / `_THEPOSTERDB` | per-provider on/off toggles                                     |
+| `INCLUDED_SECTIONS`                                      | library section keys to sync (empty = all movie/show libraries) |
+| `APP_LANGUAGE`                                           | UI locale: `en` (default), `es`, `zh`, `ja`, `pt-BR`, `fr`      |
+| `LOG_DIR`                                                | rotating log file folder (default `/data/logs` in Docker)       |
+| `EVENT_RETENTION`                                        | max activity-log rows kept in the db (default `2000`)           |
+| `DATABASE_URL`                                           | libsql file URL (default `file:/data/posterpilot.db` in Docker) |
+| `PORT`                                                   | listen port (default `3000`)                                    |
 
 One volume matters:
 
@@ -193,10 +185,10 @@ https://raw.githubusercontent.com/diegopeixoto/posterpilot/main/unraid/posterpil
 
 It pre-fills the GHCR image, the WebUI port, the `/data` volume,
 and the credential fields (all optional — you can configure them in the in-app
-Settings page instead, including Jellyfin/Emby sign-in and Plex login).
+Settings page instead, including Jellyfin sign-in).
 
 Set your media-server and `TMDB_KEY` credentials in the container's environment
-(or leave them blank and configure via the Settings page — including Jellyfin/Emby sign-in and Plex login),
+(or leave them blank and configure via the Settings page — including Jellyfin sign-in),
 then browse to the container on port 3000.
 
 ## Health check
@@ -245,7 +237,7 @@ Scraping behavior is ported from the legacy Python tool `mediux-scraper-monorepo
 ## Disclaimer
 
 PosterPilot is an independent, community-built project. It is **not affiliated
-with, endorsed by, or sponsored by** Plex, Jellyfin, Emby, MediUX, Fanart.tv,
+with, endorsed by, or sponsored by** Jellyfin, MediUX, Fanart.tv,
 TMDB, ThePosterDB, or any other third-party service it integrates with.
 All product names, logos, and trademarks are the property of their respective
 owners and are used here for identification purposes only.

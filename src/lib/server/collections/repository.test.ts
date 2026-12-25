@@ -287,7 +287,7 @@ describe('collection repository source-qualified reconciliation', () => {
 		});
 		await repository.reconcileNativeCollections({
 			serverInstanceId: 'server-a',
-			provider: 'plex',
+			provider: 'jellyfin',
 			collections: [
 				nativeCollection('native-collection-77', 'Shared Name', [
 					{ id: 'native-1', title: 'First', year: 2001 },
@@ -310,7 +310,7 @@ describe('collection repository source-qualified reconciliation', () => {
 			mediaItemId: 1,
 			sourceMemberId: 'native-1',
 			availableLocally: true,
-			provenance: { sources: ['native'], provider: 'plex' }
+			provenance: { sources: ['native'], provider: 'jellyfin' }
 		});
 		expect(nativeMemberships[1]).toMatchObject({
 			mediaItemId: null,
@@ -323,7 +323,7 @@ describe('collection repository source-qualified reconciliation', () => {
 	it('never persists native artwork credentials', async () => {
 		await repository.reconcileNativeCollections({
 			serverInstanceId: 'server-a',
-			provider: 'plex',
+			provider: 'jellyfin',
 			collections: [
 				{
 					...nativeCollection('native-secure', 'Secure Collection'),
@@ -348,7 +348,7 @@ describe('collection repository source-qualified reconciliation', () => {
 		});
 		await repository.reconcileNativeCollections({
 			serverInstanceId: 'server-a',
-			provider: 'plex',
+			provider: 'jellyfin',
 			collections: [nativeCollection('native-77', 'Native Saga', [{ id: 'native-1' }])]
 		});
 
@@ -377,7 +377,7 @@ describe('collection repository source-qualified reconciliation', () => {
 
 		await repository.reconcileNativeCollections({
 			serverInstanceId: 'server-a',
-			provider: 'plex',
+			provider: 'jellyfin',
 			collections: [nativeCollection('native-77', 'Native Saga', [])]
 		});
 		expect(await repository.getItemMembershipProvenance('server-a', 1)).toBe('none');
@@ -394,7 +394,7 @@ describe('collection repository source-qualified reconciliation', () => {
 		});
 		await repository.reconcileNativeCollections({
 			serverInstanceId: 'server-a',
-			provider: 'plex',
+			provider: 'jellyfin',
 			collections: [nativeCollection('native-77', 'Native Saga', [{ id: 'native-1' }])]
 		});
 		now = new Date('2026-07-14T12:00:00.000Z');
@@ -434,7 +434,7 @@ describe('collection repository source-qualified reconciliation', () => {
 		});
 		await repository.reconcileNativeCollections({
 			serverInstanceId: 'server-a',
-			provider: 'emby',
+			provider: 'jellyfin',
 			collections: [
 				nativeCollection('native-by-id', 'Shared Display Name', [
 					{ id: 'different-native-id', title: 'Shared Display Name' }

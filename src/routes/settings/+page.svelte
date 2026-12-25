@@ -46,7 +46,7 @@
 		refreshingLibs = true;
 		libsError = null;
 		try {
-			const response = await fetch('/api/plex/sections');
+			const response = await fetch('/api/media-server/libraries');
 			if (!response.ok) throw new Error('library_refresh_failed');
 			const body = (await response.json()) as { sections?: Section[]; error?: string };
 			if (!Array.isArray(body.sections) || body.error) throw new Error('library_refresh_failed');
@@ -130,16 +130,9 @@
 
 	// Legacy/default connection settings remain one save transaction, but each tab
 	// renders through a focused component with an explicit binding contract.
-	let serverType = $state<'plex' | 'jellyfin' | 'emby'>(initialData.config.serverType);
-	let plexUrl = $state(initialData.config.plexUrl ?? '');
-	let plexToken = $state('');
-	let plexTokenSet = $state(initialData.config.plexTokenSet);
 	let jellyfinUrl = $state(initialData.config.jellyfinUrl ?? '');
 	let jellyfinApiKey = $state('');
 	let jellyfinApiKeySet = $state(initialData.config.jellyfinApiKeySet);
-	let embyUrl = $state(initialData.config.embyUrl ?? '');
-	let embyApiKey = $state('');
-	let embyApiKeySet = $state(initialData.config.embyApiKeySet);
 	let tmdbKey = $state('');
 	// Number inputs can become numbers through Svelte's numeric binding.
 	let mediuxDelayMs = $state<string | number>(String(initialData.config.mediuxDelayMs));
@@ -182,8 +175,7 @@
 	let testError = $state<string | null>(null);
 	let manualOpen = $state(false);
 	let testResult = $state<{
-		serverType?: string;
-		plex: { ok: boolean; error?: string };
+		server: { ok: boolean; error?: string };
 		tmdb: { ok: boolean; error?: string };
 	} | null>(null);
 
@@ -231,10 +223,7 @@
 		saveError = null;
 		try {
 			const payload: Record<string, unknown> = {
-				serverType,
-				plexUrl,
 				jellyfinUrl,
-				embyUrl,
 				mediuxDelayMs: String(mediuxDelayMs),
 				mediuxConcurrency: String(mediuxConcurrency),
 				httpCacheTtlDays: String(httpCacheTtlDays),
@@ -264,9 +253,7 @@
 					}
 				}
 			};
-			if (plexToken) payload.plexToken = plexToken;
 			if (jellyfinApiKey) payload.jellyfinApiKey = jellyfinApiKey;
-			if (embyApiKey) payload.embyApiKey = embyApiKey;
 			if (tmdbKey) payload.tmdbKey = tmdbKey;
 			if (fanartKey) payload.fanartKey = fanartKey;
 			if (thePosterDbPassword) payload.thePosterDbPassword = thePosterDbPassword;
@@ -281,9 +268,7 @@
 			if (!response.ok) {
 				throw new Error('settings_save_failed');
 			}
-			plexToken = '';
 			jellyfinApiKey = '';
-			embyApiKey = '';
 			tmdbKey = '';
 			fanartKey = '';
 			thePosterDbPassword = '';
@@ -316,10 +301,6 @@
 			testing = false;
 		}
 	}
-
-	const serverLabel = $derived(
-		serverType === 'jellyfin' ? 'Jellyfin' : serverType === 'emby' ? 'Emby' : 'Plex'
-	);
 </script>
 
 <svelte:head><title>{m.settings_title()} · PosterPilot</title></svelte:head>
@@ -370,16 +351,9 @@
 			onRefreshLibraries={() => refreshLibraries(true)}
 			onToggleSection={toggleSection}
 			onLogin={invalidateAll}
-			bind:serverType
-			bind:plexUrl
-			bind:plexToken
-			bind:plexTokenSet
 			bind:jellyfinUrl
 			bind:jellyfinApiKey
 			bind:jellyfinApiKeySet
-			bind:embyUrl
-			bind:embyApiKey
-			bind:embyApiKeySet
 			bind:manualOpen
 		/>
 	{:else if tab === 'providers'}
@@ -472,7 +446,7 @@
 		{#if testResult}
 			<div class="surface space-y-1 p-3 text-sm">
 				<p>
-					{serverLabel}: {testResult.plex.ok
+					Jellyfin: {testResult.server.ok
 						? m.settings_test_result_ok()
 						: m.settings_test_result_fail({ error: m.settings_test_failed() })}
 				</p>

@@ -11,32 +11,20 @@ import {
 } from '$lib/tmdb-artwork-language';
 import { getEncryptionKey } from '$lib/server/secrets/key';
 import { decryptSecret, encryptSecret } from '$lib/server/secrets/crypto';
-import { resolveServerType, type ServerType } from './server-type';
 import { LEGACY_SERVER_INSTANCE_ID } from '$lib/server/server-instances/legacy';
 
-export type ApplyMethod = 'plex';
-
 /** The active media-server backend. */
-export type { ServerType };
 
 /** Effective runtime configuration. Secrets are null when unset. */
 export interface AppConfig {
 	/** Which media-server backend is active. */
-	serverType: ServerType;
-	plexUrl: string | null;
-	plexToken: string | null;
-	/** Stable per-install identifier sent to plex.tv (PIN login / discovery). */
-	plexClientId: string | null;
 	jellyfinUrl: string | null;
 	jellyfinApiKey: string | null;
-	embyUrl: string | null;
-	embyApiKey: string | null;
 	tmdbKey: string | null;
 	mediuxDelayMs: number;
 	mediuxConcurrency: number;
 	httpCacheTtlDays: number;
-	defaultApplyMethod: ApplyMethod;
-	/** Plex section keys to sync; empty = all movie/show sections. */
+	/** Library keys to sync; empty = all movie/show sections. */
 	includedSections: string[];
 	/** Artwork provider enable flags. */
 	providerMediux: boolean;
@@ -69,9 +57,9 @@ export interface AppConfig {
 	/** Whether the UI pre-selects the top-scored candidate as a suggestion. */
 	suggestPreselect: boolean;
 	/**
-	 * Whether applying artwork on Jellyfin/Emby sets the item's `LockData`. That
+	 * Whether applying artwork on Jellyfin sets the item's `LockData`. That
 	 * lock covers the whole item — it also stops metadata refreshes — so it is
-	 * opt-in. Plex always locks the one applied field.
+	 * opt-in.
 	 */
 	jellyfinItemLock: boolean;
 	/** Whether library sync skips unchanged items by default. */
@@ -93,31 +81,17 @@ export interface AppConfig {
 }
 
 /** Config keys that are secrets — never returned to the client, redacted in logs. */
-const SECRET_KEYS = [
-	'plexToken',
-	'jellyfinApiKey',
-	'embyApiKey',
-	'tmdbKey',
-	'fanartKey',
-	'thePosterDbPassword'
-] as const;
+const SECRET_KEYS = ['jellyfinApiKey', 'tmdbKey', 'fanartKey', 'thePosterDbPassword'] as const;
 type ConfigKey = keyof AppConfig;
 
 /** Settings key -> environment variable name. Env always overrides persisted settings. */
 const ENV_MAP: Record<ConfigKey, string> = {
-	serverType: 'SERVER_TYPE',
-	plexUrl: 'PLEX_URL',
-	plexToken: 'PLEX_TOKEN',
-	plexClientId: 'PLEX_CLIENT_ID',
 	jellyfinUrl: 'JELLYFIN_URL',
 	jellyfinApiKey: 'JELLYFIN_API_KEY',
-	embyUrl: 'EMBY_URL',
-	embyApiKey: 'EMBY_API_KEY',
 	tmdbKey: 'TMDB_KEY',
 	mediuxDelayMs: 'MEDIUX_REQUEST_DELAY_MS',
 	mediuxConcurrency: 'MEDIUX_CONCURRENCY',
 	httpCacheTtlDays: 'HTTP_CACHE_TTL_DAYS',
-	defaultApplyMethod: 'DEFAULT_APPLY_METHOD',
 	includedSections: 'INCLUDED_SECTIONS',
 	providerMediux: 'PROVIDER_MEDIUX',
 	providerTmdb: 'PROVIDER_TMDB',
@@ -175,19 +149,12 @@ const DEFAULTS = {
 
 /** Persisted-settings keys that the UI is allowed to write. */
 const WRITABLE_KEYS: ConfigKey[] = [
-	'serverType',
-	'plexUrl',
-	'plexToken',
-	'plexClientId',
 	'jellyfinUrl',
 	'jellyfinApiKey',
-	'embyUrl',
-	'embyApiKey',
 	'tmdbKey',
 	'mediuxDelayMs',
 	'mediuxConcurrency',
 	'httpCacheTtlDays',
-	'defaultApplyMethod',
 	'includedSections',
 	'providerMediux',
 	'providerTmdb',
@@ -273,32 +240,15 @@ function parseSections(value: string | undefined): string[] {
 /** Resolve the effective configuration (env over persisted settings). Server-only. */
 export async function resolveConfig(): Promise<AppConfig> {
 	const persisted = await loadSettings();
-	const plexUrl = rawValue('plexUrl', persisted) ?? null;
-	const plexToken = rawValue('plexToken', persisted) ?? null;
 	const jellyfinUrl = rawValue('jellyfinUrl', persisted) ?? null;
 	const jellyfinApiKey = rawValue('jellyfinApiKey', persisted) ?? null;
-	const embyUrl = rawValue('embyUrl', persisted) ?? null;
-	const embyApiKey = rawValue('embyApiKey', persisted) ?? null;
 	return {
-		serverType: resolveServerType(rawValue('serverType', persisted), {
-			plexConfigured: Boolean(plexUrl || plexToken),
-			jellyfinConfigured: Boolean(jellyfinUrl || jellyfinApiKey),
-			embyConfigured: Boolean(embyUrl || embyApiKey)
-		}),
-		plexUrl,
-		plexToken,
-		plexClientId: rawValue('plexClientId', persisted) ?? null,
 		jellyfinUrl,
 		jellyfinApiKey,
-		embyUrl,
-		embyApiKey,
 		tmdbKey: rawValue('tmdbKey', persisted) ?? null,
 		mediuxDelayMs: toInt(rawValue('mediuxDelayMs', persisted), DEFAULTS.mediuxDelayMs),
 		mediuxConcurrency: toInt(rawValue('mediuxConcurrency', persisted), DEFAULTS.mediuxConcurrency),
 		httpCacheTtlDays: toInt(rawValue('httpCacheTtlDays', persisted), DEFAULTS.httpCacheTtlDays),
-		// The media server is the only destination. A stored or environment `both`/`kometa`
-		// from an earlier version must not keep writing files nothing reads.
-		defaultApplyMethod: 'plex',
 		includedSections: parseSections(rawValue('includedSections', persisted)),
 		providerMediux: toBool(rawValue('providerMediux', persisted), DEFAULTS.providerMediux),
 		providerTmdb: toBool(rawValue('providerTmdb', persisted), DEFAULTS.providerTmdb),
@@ -352,19 +302,6 @@ export function requireConfig(config: AppConfig, keys: ConfigKey[]): void {
 		(k) => config[k] === null || config[k] === undefined || config[k] === ''
 	);
 	if (missing.length) throw new MissingConfigError(missing);
-}
-
-/**
- * Return the stable plex.tv client identifier, generating and persisting one on
- * first use. Sent as `X-Plex-Client-Identifier` for PIN login and discovery so
- * plex.tv treats this install as a single consistent client.
- */
-export async function ensurePlexClientId(): Promise<string> {
-	const config = await resolveConfig();
-	if (config.plexClientId) return config.plexClientId;
-	const id = crypto.randomUUID();
-	await saveSettings({ plexClientId: id });
-	return id;
 }
 
 /** A cached media-server library entry (persisted so Settings renders instantly). */
@@ -592,18 +529,12 @@ export async function saveSettings(values: Partial<Record<ConfigKey, string>>): 
  * key reports whether it is environment-managed (read-only in the UI).
  */
 export interface PublicConfig {
-	serverType: ServerType;
-	plexUrl: string | null;
-	plexTokenSet: boolean;
 	jellyfinUrl: string | null;
 	jellyfinApiKeySet: boolean;
-	embyUrl: string | null;
-	embyApiKeySet: boolean;
 	tmdbKeySet: boolean;
 	mediuxDelayMs: number;
 	mediuxConcurrency: number;
 	httpCacheTtlDays: number;
-	defaultApplyMethod: ApplyMethod;
 	includedSections: string[];
 	providerMediux: boolean;
 	providerTmdb: boolean;
@@ -623,9 +554,9 @@ export interface PublicConfig {
 	/** Whether the UI pre-selects the top-scored candidate as a suggestion. */
 	suggestPreselect: boolean;
 	/**
-	 * Whether applying artwork on Jellyfin/Emby sets the item's `LockData`. That
+	 * Whether applying artwork on Jellyfin sets the item's `LockData`. That
 	 * lock covers the whole item — it also stops metadata refreshes — so it is
-	 * opt-in. Plex always locks the one applied field.
+	 * opt-in.
 	 */
 	jellyfinItemLock: boolean;
 	/** Whether library sync skips unchanged items by default. */
@@ -651,18 +582,12 @@ export async function publicConfig(serverInstanceId?: string): Promise<PublicCon
 	const envManaged: Partial<Record<ConfigKey, boolean>> = {};
 	for (const k of WRITABLE_KEYS) envManaged[k] = isEnvManaged(k);
 	return {
-		serverType: c.serverType,
-		plexUrl: c.plexUrl,
-		plexTokenSet: c.plexToken !== null,
 		jellyfinUrl: c.jellyfinUrl,
 		jellyfinApiKeySet: c.jellyfinApiKey !== null,
-		embyUrl: c.embyUrl,
-		embyApiKeySet: c.embyApiKey !== null,
 		tmdbKeySet: c.tmdbKey !== null,
 		mediuxDelayMs: c.mediuxDelayMs,
 		mediuxConcurrency: c.mediuxConcurrency,
 		httpCacheTtlDays: c.httpCacheTtlDays,
-		defaultApplyMethod: c.defaultApplyMethod,
 		includedSections,
 		providerMediux: c.providerMediux,
 		providerTmdb: c.providerTmdb,

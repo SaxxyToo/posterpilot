@@ -3,13 +3,8 @@ import { deriveSetupResumeStep, setupConfigurationReady, setupServerReady } from
 
 const ready = {
 	language: 'en',
-	serverType: 'plex' as const,
-	plexUrl: 'http://plex',
-	plexTokenSet: true,
-	jellyfinUrl: null,
-	jellyfinApiKeySet: false,
-	embyUrl: null,
-	embyApiKeySet: false,
+	jellyfinUrl: 'http://jellyfin',
+	jellyfinApiKeySet: true,
 	tmdbKeySet: true,
 	providerMediux: true,
 	providerTmdb: true,
@@ -18,17 +13,9 @@ const ready = {
 };
 
 describe('setup progress derivation', () => {
-	it('recognizes the credentials required by each server type', () => {
+	it('needs both a URL and an API key', () => {
 		expect(setupServerReady(ready)).toBe(true);
-		expect(
-			setupServerReady({
-				...ready,
-				serverType: 'jellyfin',
-				jellyfinUrl: 'http://jellyfin',
-				jellyfinApiKeySet: true
-			})
-		).toBe(true);
-		expect(setupServerReady({ ...ready, plexTokenSet: false })).toBe(false);
+		expect(setupServerReady({ ...ready, jellyfinApiKeySet: false })).toBe(false);
 	});
 
 	it('resumes at the first invalid persisted step', () => {
@@ -40,7 +27,7 @@ describe('setup progress derivation', () => {
 		).toBe(0);
 		expect(
 			deriveSetupResumeStep(
-				{ ...ready, plexTokenSet: false },
+				{ ...ready, jellyfinApiKeySet: false },
 				{ cachedLibraryCount: 2, successfulSync: false }
 			)
 		).toBe(1);

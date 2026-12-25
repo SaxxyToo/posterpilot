@@ -98,8 +98,8 @@ function harness(options: { backgroundFails?: boolean } = {}) {
 		current.background = artwork('background', [...new Uint8Array(data)]);
 	});
 	const server: MediaServer = {
-		type: 'plex',
-		identity: { instanceId: 'server-a', name: 'Primary', type: 'plex' },
+		type: 'jellyfin',
+		identity: { instanceId: 'server-a', name: 'Primary', type: 'jellyfin' },
 		capabilities: {
 			posterWrite: 'supported',
 			backgroundWrite: 'supported',

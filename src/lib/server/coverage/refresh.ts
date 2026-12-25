@@ -73,7 +73,7 @@ export type CoverageRefreshTrigger = 'sync' | 'apply' | 'undo' | 'stale_read';
 /**
  * How old an item's evidence may be before a read re-observes it.
  *
- * Nothing tells us when someone re-postered a title in Plex directly, so the
+ * Nothing tells us when someone re-postered a title in Jellyfin directly, so the
  * only defence against silently green coverage is to re-observe on a cadence.
  * Fifteen minutes keeps an item-detail page honest without turning every page
  * load into a write.
@@ -95,7 +95,7 @@ export interface CoverageRefreshDependencies {
 	 *
 	 * Only the stale sweep uses it, and only it can make that sweep mean anything:
 	 * reconciling alone rereads the fingerprints we already had, so a poster
-	 * swapped directly in Plex would never be noticed while the row's `observedAt`
+	 * swapped directly in Jellyfin would never be noticed while the row's `observedAt`
 	 * advanced anyway — the projection would claim fresh evidence it never
 	 * gathered. Injected because this is the one network call in a module that is
 	 * otherwise database-only, and absent in tests by design.
@@ -214,7 +214,7 @@ export function createCoverageRefresher(dependencies: CoverageRefreshDependencie
 	 *
 	 * The ledger says what we wrote and what fingerprint we expected; the slot
 	 * states say what the server serves now. Both are read here and compared by
-	 * the pure reconciler, which is why an item somebody re-postered in Plex comes
+	 * the pure reconciler, which is why an item somebody re-postered in Jellyfin comes
 	 * back `externally_changed` instead of quietly staying green.
 	 */
 	async function refreshServerScope(scope: CoverageRefreshScope): Promise<CoverageRefreshResult> {
@@ -414,7 +414,7 @@ export function createCoverageRefresher(dependencies: CoverageRefreshDependencie
 		}
 		// Observe before reconciling, exactly as the sweep does. Reconciling alone
 		// rereads the fingerprints already stored while advancing `observedAt`, so
-		// opening the detail page on a poster someone swapped in Plex would keep
+		// opening the detail page on a poster someone swapped in Jellyfin would keep
 		// reporting it applied *and* mark that evidence fresh — retiring the row
 		// from the stale sweep that would otherwise have caught the change.
 		const refreshed = await swallow(

@@ -3,6 +3,7 @@ import { confirmApplyPlan, type ConfirmApplyPlanDependencies } from './apply-api
 import {
 	APPLY_PLAN_KIND,
 	type ApplyItemIdentity,
+	type ApplyPlanMethod,
 	type ApplyPlanPayloadV1,
 	type CrossServerMatchResolution,
 	type ExactExternalMatch
@@ -11,7 +12,6 @@ import { assertApplyPlanPayload } from './apply-plan-validation';
 import {
 	ApplyPlannerError,
 	type ApplyItemRef,
-	type ApplyMethodInput,
 	type PlanArtworkApplyRequest
 } from './apply-planner';
 import { OperationPlanError } from './operation-plan-store';
@@ -42,7 +42,7 @@ export interface CrossServerApplyMatchRequest {
 
 export interface CrossServerApplyPreviewRequest extends CrossServerApplyMatchRequest {
 	selectionMode: 'auto' | 'stored';
-	method?: ApplyMethodInput;
+	method?: ApplyPlanMethod;
 	ttlMs?: number;
 }
 

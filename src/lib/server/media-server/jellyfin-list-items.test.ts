@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { embyLikeProvider } from './emby';
+import { jellyfinProvider } from './jellyfin';
 
 /**
  * Jellyfin returns each merged version (MergeVersions) as its own top-level item on the
@@ -69,7 +69,7 @@ describe('listItems reads the library the way the user sees it', () => {
 			throw new Error(`Unexpected request: ${url.pathname}?${url.searchParams}`);
 		});
 		vi.stubGlobal('fetch', fetchMock);
-		const provider = embyLikeProvider('http://jellyfin.local', 'secret', 'jellyfin');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		const items = await provider.listItems('lib-1');
 
@@ -95,7 +95,7 @@ describe('listItems reads the library the way the user sees it', () => {
 			throw new Error(`Unexpected request: ${url.pathname}`);
 		});
 		vi.stubGlobal('fetch', fetchMock);
-		const provider = embyLikeProvider('http://jellyfin.local', 'secret', 'jellyfin');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		const items = await provider.listItems('lib-1');
 
@@ -112,7 +112,7 @@ describe('listItems reads the library the way the user sees it', () => {
 			throw new Error(`Unexpected request: ${url.pathname}`);
 		});
 		vi.stubGlobal('fetch', fetchMock);
-		const provider = embyLikeProvider('http://jellyfin.local', 'secret', 'jellyfin');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		const items = await provider.listItems('lib-1');
 
@@ -135,7 +135,7 @@ describe('listItems reads the library the way the user sees it', () => {
 			throw new Error(`Unexpected request: ${url.pathname}`);
 		});
 		vi.stubGlobal('fetch', fetchMock);
-		const provider = embyLikeProvider('http://jellyfin.local', 'secret', 'jellyfin');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		const items = await provider.listItems('lib-1');
 
@@ -161,7 +161,7 @@ describe('listItems reads the library the way the user sees it', () => {
 			throw new Error(`Unexpected request: ${url.pathname}`);
 		});
 		vi.stubGlobal('fetch', fetchMock);
-		const provider = embyLikeProvider('http://jellyfin.local', 'secret', 'jellyfin');
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
 
 		await provider.listItems('lib-1'); // /Users down: userless fallback for this call
 		usersHealthy = true;

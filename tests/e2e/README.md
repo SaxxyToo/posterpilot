@@ -4,7 +4,7 @@ This is a real Playwright suite against PosterPilot, not a component mock. Its w
 
 - starts the SvelteKit application on an isolated port;
 - creates a run-specific SQLite database and data directory under the operating-system temp folder;
-- starts local Jellyfin- and Plex-compatible HTTP fakes that implement the provider contracts used by setup, sync, artwork reads/writes, verification, undo, and native collections;
+- starts a local Jellyfin-compatible HTTP fake that implements the provider contracts used by setup, sync, artwork reads/writes, verification, undo, and native collections;
 - gives every invocation a unique runtime/artifact namespace, including concurrent runs;
 - gracefully removes the database, application data, one-time metadata, and fake servers when Playwright stops.
 

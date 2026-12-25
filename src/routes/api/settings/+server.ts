@@ -54,17 +54,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		await setIncludedSectionsForServer(active.id, includedSections);
 	}
 	await saveSettings(payload);
-	if (
-		[
-			'serverType',
-			'plexUrl',
-			'plexToken',
-			'jellyfinUrl',
-			'jellyfinApiKey',
-			'embyUrl',
-			'embyApiKey'
-		].some((key) => key in payload)
-	) {
+	if (['jellyfinUrl', 'jellyfinApiKey'].some((key) => key in payload)) {
 		await materializeLegacyServerInstance();
 	}
 	if (ranking) await setArtworkRankingSettings(ranking);

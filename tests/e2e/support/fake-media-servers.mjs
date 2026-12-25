@@ -160,38 +160,6 @@ function jellyfinFixture() {
 	return { items, artwork, enriched, nextRevision: () => ++revision };
 }
 
-function plexFixture() {
-	const items = [
-		{ ratingKey: 'plex-aurora', title: 'Aurora Archive', year: 2019, type: 'movie' },
-		{ ratingKey: 'plex-borealis', title: 'Borealis Cut', year: 2024, type: 'movie' }
-	];
-	const artwork = new Map();
-	let revision = 0;
-	for (const item of items) {
-		artwork.set(item.ratingKey, {
-			poster: {
-				tag: `original-${item.ratingKey}-poster`,
-				bytes: colorFromText(`${item.ratingKey}:poster`)
-			},
-			background: {
-				tag: `original-${item.ratingKey}-background`,
-				bytes: colorFromText(`${item.ratingKey}:background`)
-			}
-		});
-	}
-	artwork.set('plex-collection', {
-		poster: {
-			tag: 'original-plex-collection-poster',
-			bytes: colorFromText('plex-collection:poster')
-		},
-		background: {
-			tag: 'original-plex-collection-background',
-			bytes: colorFromText('plex-collection:background')
-		}
-	});
-	return { items, artwork, nextRevision: () => ++revision };
-}
-
 function createJellyfinServer() {
 	const fixture = jellyfinFixture();
 	return createServer(async (request, response) => {
@@ -346,139 +314,6 @@ function createJellyfinServer() {
 	});
 }
 
-function createPlexServer() {
-	const fixture = plexFixture();
-	function metadata(item) {
-		const current = fixture.artwork.get(item.ratingKey);
-		return {
-			...item,
-			thumb: current?.poster
-				? `/images/${encodeURIComponent(item.ratingKey)}/poster/${current.poster.tag}`
-				: undefined,
-			art: current?.background
-				? `/images/${encodeURIComponent(item.ratingKey)}/background/${current.background.tag}`
-				: undefined,
-			updatedAt: 1782900000,
-			addedAt: 1780308000,
-			Guid: []
-		};
-	}
-	return createServer(async (request, response) => {
-		const url = new URL(request.url ?? '/', 'http://127.0.0.1');
-		const path = url.pathname;
-		const token = request.headers['x-plex-token'] ?? url.searchParams.get('X-Plex-Token');
-		if (token === 'bad-token') {
-			sendJson(response, { error: 'unauthorized' }, 401);
-			return;
-		}
-
-		if (request.method === 'GET' && path === '/identity') {
-			sendJson(response, {
-				MediaContainer: {
-					machineIdentifier: 'plex-e2e-b',
-					friendlyName: 'Cinema B',
-					version: '1.41.0-e2e'
-				}
-			});
-			return;
-		}
-		if (request.method === 'GET' && path === '/') {
-			sendJson(response, { MediaContainer: { friendlyName: 'Cinema B', version: '1.41.0-e2e' } });
-			return;
-		}
-		if (request.method === 'GET' && path === '/library/sections') {
-			sendJson(response, {
-				MediaContainer: {
-					Directory: [{ key: 'plex-movies-b', title: 'Movies B', type: 'movie' }]
-				}
-			});
-			return;
-		}
-		if (request.method === 'GET' && path === '/library/sections/plex-movies-b/all') {
-			sendJson(response, { MediaContainer: { Metadata: fixture.items.map(metadata) } });
-			return;
-		}
-		if (request.method === 'GET' && path === '/library/sections/plex-movies-b/collections') {
-			sendJson(response, {
-				MediaContainer: {
-					Metadata: [
-						metadata({
-							ratingKey: 'plex-collection',
-							title: 'Plex E2E Collection',
-							type: 'collection'
-						})
-					]
-				}
-			});
-			return;
-		}
-		if (request.method === 'GET' && path === '/library/metadata/plex-collection/children') {
-			sendJson(response, { MediaContainer: { Metadata: fixture.items.map(metadata) } });
-			return;
-		}
-
-		const imageMatch = path.match(/^\/images\/([^/]+)\/(poster|background)\/[^/]+$/);
-		if (request.method === 'GET' && imageMatch) {
-			const [, rawId, kind] = imageMatch;
-			const current = fixture.artwork.get(decodeURIComponent(rawId));
-			if (!current?.[kind]) notFound(response);
-			else sendImage(response, current[kind].bytes);
-			return;
-		}
-
-		const childrenMatch = path.match(/^\/library\/metadata\/([^/]+)\/children$/);
-		if (request.method === 'GET' && childrenMatch) {
-			sendJson(response, { MediaContainer: { Metadata: [] } });
-			return;
-		}
-
-		const artworkWrite = path.match(/^\/library\/metadata\/([^/]+)\/(posters|arts)$/);
-		if (request.method === 'POST' && artworkWrite) {
-			const id = decodeURIComponent(artworkWrite[1]);
-			const kind = artworkWrite[2] === 'posters' ? 'poster' : 'background';
-			const externalUrl = url.searchParams.get('url');
-			let bytes = await bodyBuffer(request);
-			if (externalUrl) {
-				const result = await fetch(externalUrl);
-				bytes = Buffer.from(await result.arrayBuffer());
-			}
-			const slots = fixture.artwork.get(id) ?? {};
-			slots[kind] = {
-				tag: `upload-${fixture.nextRevision()}-${kind}`,
-				bytes: bytes.length ? bytes : colorFromText(`fallback:${id}:${kind}`)
-			};
-			fixture.artwork.set(id, slots);
-			response.writeHead(201);
-			response.end();
-			return;
-		}
-
-		const metadataMatch = path.match(/^\/library\/metadata\/([^/]+)$/);
-		if (metadataMatch && request.method === 'PUT') {
-			response.writeHead(200);
-			response.end();
-			return;
-		}
-		if (metadataMatch && request.method === 'GET') {
-			const id = decodeURIComponent(metadataMatch[1]);
-			const item =
-				fixture.items.find((candidate) => candidate.ratingKey === id) ??
-				(id === 'plex-collection'
-					? { ratingKey: id, title: 'Plex E2E Collection', type: 'collection' }
-					: null);
-			if (!item) notFound(response);
-			else sendJson(response, { MediaContainer: { Metadata: [metadata(item)] } });
-			return;
-		}
-
-		if (request.method === 'GET' && path.startsWith('/assets/')) {
-			sendImage(response, colorFromText(path));
-			return;
-		}
-		notFound(response);
-	});
-}
-
 function listen(server, port) {
 	return new Promise((resolve, reject) => {
 		server.once('error', reject);
@@ -493,13 +328,12 @@ function close(server) {
 	return new Promise((resolve) => server.close(() => resolve()));
 }
 
-export async function startFakeMediaServers({ jellyfinPort, plexPort }) {
+export async function startFakeMediaServers({ jellyfinPort }) {
 	const jellyfin = createJellyfinServer();
-	const plex = createPlexServer();
-	await Promise.all([listen(jellyfin, jellyfinPort), listen(plex, plexPort)]);
+	await listen(jellyfin, jellyfinPort);
 	return {
 		async close() {
-			await Promise.all([close(jellyfin), close(plex)]);
+			await close(jellyfin);
 		}
 	};
 }

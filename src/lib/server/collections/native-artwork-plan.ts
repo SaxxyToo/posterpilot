@@ -1,3 +1,4 @@
+import type { StoredServerInstanceType } from '$lib/server/server-instances/validation';
 import { hashCanonicalJson } from '$lib/server/plans/canonical-json';
 import type { CapabilitySupport } from '$lib/server/media-server';
 import type {
@@ -64,7 +65,7 @@ export interface NativeCollectionArtworkPlanPayloadV1 {
 		serverInstanceId: string;
 		mediaCollectionId: string;
 		nativeSourceId: string;
-		nativeProvider: 'plex' | 'jellyfin' | 'emby';
+		nativeProvider: StoredServerInstanceType;
 		linkedTmdbCollectionId: string;
 		entityFingerprint: string;
 		serverFingerprint: string;

@@ -19,7 +19,7 @@ const h = vi.hoisted(() => {
 });
 
 vi.mock('$lib/server/config', () => ({ saveSettings: h.saveSettings }));
-vi.mock('$lib/server/media-server/emby', () => ({
+vi.mock('$lib/server/media-server/jellyfin', () => ({
 	MediaServerLoginError: h.LoginError,
 	loginByName: h.login
 }));
@@ -30,12 +30,11 @@ vi.mock('$lib/server/server-instances', () => ({
 
 import { POST } from './+server';
 
-function request(flavor: 'jellyfin' | 'emby' = 'jellyfin') {
+function request() {
 	return new Request('http://localhost/api/media-server/login', {
 		method: 'POST',
 		headers: { 'content-type': 'application/json' },
 		body: JSON.stringify({
-			flavor,
 			baseUrl: 'http://media.invalid',
 			username: 'admin',
 			password: 'secret'
@@ -49,22 +48,15 @@ beforeEach(() => {
 });
 
 describe('POST /api/media-server/login', () => {
-	it.each([
-		[
-			'jellyfin',
-			{
-				serverType: 'jellyfin',
-				jellyfinUrl: 'http://media.invalid',
-				jellyfinApiKey: 'access-token'
-			}
-		],
-		['emby', { serverType: 'emby', embyUrl: 'http://media.invalid', embyApiKey: 'access-token' }]
-	] as const)('saves the %s settings and materializes the server', async (flavor, settings) => {
-		const response = await POST({ request: request(flavor) } as Parameters<typeof POST>[0]);
+	it('saves the login and materializes the server', async () => {
+		const response = await POST({ request: request() } as Parameters<typeof POST>[0]);
 
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual({ ok: true, userName: 'Admin' });
-		expect(h.saveSettings).toHaveBeenCalledWith(settings);
+		expect(h.saveSettings).toHaveBeenCalledWith({
+			jellyfinUrl: 'http://media.invalid',
+			jellyfinApiKey: 'access-token'
+		});
 		expect(h.materialize).toHaveBeenCalledWith();
 	});
 });

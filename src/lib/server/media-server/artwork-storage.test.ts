@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { librariesNotSavingArtwork } from './artwork-storage';
-import { embyLikeProvider } from './emby';
+import { jellyfinProvider } from './jellyfin';
 
 const folder = (Name: string, CollectionType: string | null, SaveLocalMetadata?: boolean) => ({
 	Name,
@@ -35,11 +35,7 @@ describe('provider librariesNotSavingArtwork', () => {
 			return Response.json([folder('Anime', 'tvshows', false)]);
 		});
 		vi.stubGlobal('fetch', fetchMock);
-		const server = embyLikeProvider('http://jf/', 'key', 'jellyfin');
+		const server = jellyfinProvider('http://jf/', 'key');
 		await expect(server.librariesNotSavingArtwork?.()).resolves.toEqual(['Anime']);
-	});
-
-	it('is absent on Emby, where the behaviour is unverified', () => {
-		expect(embyLikeProvider('http://e', 'key', 'emby').librariesNotSavingArtwork).toBeUndefined();
 	});
 });

@@ -16,7 +16,7 @@
  * never summed, and each slot keeps the status the reconciler gave it.
  *
  * And the wording is the contract, not decoration. `missing` reads "Not applied by
- * PosterPilot" because a title someone postered by hand in Plex is `missing` here
+ * PosterPilot" because a title someone postered by hand in Jellyfin is `missing` here
  * and still has a poster; `externally_changed` is its own state because a user who
  * reads it as "missing" will reapply without ever learning what happened.
  */

@@ -8,10 +8,10 @@
  * serves.
  *
  * Ownership is what keeps this safe on servers whose lock covers the whole item
- * (Jellyfin/Emby `LockData`):
+ * (Jellyfin `LockData`):
  *
  * - A lock already in place before PosterPilot wrote the artwork is the person's
- *   own. It is read before the write (Plex locks the field as part of the upload,
+ *   own. It is read before the write (a server may lock as part of the upload,
  *   so afterwards every slot looks locked), left alone and never recorded, so
  *   undo can never clear it. A lock state that cannot be read is treated the
  *   same way: PosterPilot only claims a lock it knows it took.

@@ -1,6 +1,9 @@
 import { hashCanonicalJson } from './canonical-json';
 import { createMediaServer, type MediaServer } from '$lib/server/media-server';
-import { getServerInstanceConnection } from '$lib/server/server-instances';
+import {
+	assertServerInstanceType,
+	getServerInstanceConnection
+} from '$lib/server/server-instances';
 
 /** One credentials-bound provider plus a non-secret identity used for stale checks. */
 export interface ApplyServerBinding {
@@ -21,6 +24,7 @@ export function createDatabaseApplyServerRegistry(): ApplyServerRegistry {
 			const connection = await getServerInstanceConnection(serverInstanceId, {
 				requireEnabled: true
 			});
+			assertServerInstanceType(connection.type);
 			if (!connection.baseUrl || !connection.credential) {
 				throw new Error(`Server instance ${serverInstanceId} is not configured`);
 			}

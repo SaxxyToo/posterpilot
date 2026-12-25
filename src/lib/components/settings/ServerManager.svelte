@@ -5,6 +5,7 @@
 	import { readLocaleNeutralApiError } from '$lib/i18n/api-errors';
 	import ServerPurgeDialog from './ServerPurgeDialog.svelte';
 
+	// Plex and Emby rows can remain from earlier versions, to disconnect and purge.
 	type ServerType = 'plex' | 'jellyfin' | 'emby';
 	type ServerSummary = {
 		id: string;
@@ -68,11 +69,9 @@
 	let purgePreview = $state<ServerPurgePreview | null>(null);
 
 	let addName = $state('');
-	let addType = $state<ServerType>('jellyfin');
 	let addBaseUrl = $state('');
 	let addCredential = $state('');
 	let editName = $state('');
-	let editType = $state<ServerType>('plex');
 	let editBaseUrl = $state('');
 	let editCredential = $state('');
 	let addNameInput: HTMLInputElement | null = $state(null);
@@ -200,7 +199,7 @@
 			const body = await api('/api/servers/test', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ type: addType, baseUrl: addBaseUrl, credential: addCredential })
+				body: JSON.stringify({ type: 'jellyfin', baseUrl: addBaseUrl, credential: addCredential })
 			});
 			testResult = body.result as typeof testResult;
 			if (!testResult?.ok) {
@@ -226,7 +225,7 @@
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({
 					name: addName,
-					type: addType,
+					type: 'jellyfin',
 					baseUrl: addBaseUrl,
 					credential: addCredential
 				})
@@ -256,7 +255,6 @@
 		resetFeedback();
 		editingId = server.id;
 		editName = server.name;
-		editType = server.type;
 		editBaseUrl = server.baseUrl ?? '';
 		editCredential = '';
 		await tick();
@@ -278,7 +276,6 @@
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({
 					name: editName,
-					type: editType,
 					baseUrl: editBaseUrl,
 					...(editCredential ? { credential: editCredential } : {})
 				})
@@ -465,23 +462,13 @@
 					class="input mt-1 w-full"
 				/>
 			</label>
-			<label class="text-sm text-text-secondary">
-				{m.server_manager_type()}
-				<select bind:value={addType} aria-label={m.server_manager_type()} class="input mt-1 w-full">
-					<option value="jellyfin">Jellyfin</option>
-					<option value="emby">Emby</option>
-					<option value="plex">Plex</option>
-				</select>
-			</label>
 			<label class="text-sm text-text-secondary sm:col-span-2">
 				{m.server_manager_url()}
 				<input
 					bind:value={addBaseUrl}
 					required
 					type="url"
-					placeholder={addType === 'plex'
-						? 'http://192.168.1.10:32400'
-						: 'http://192.168.1.10:8096'}
+					placeholder="http://192.168.1.10:8096"
 					class="input mt-1 w-full"
 				/>
 			</label>
@@ -489,7 +476,7 @@
 				{m.server_manager_credential()}
 				<input bind:value={addCredential} required type="password" class="input mt-1 w-full" />
 				<span class="mt-1 block text-xs text-text-faint">
-					{m.server_manager_credential_new_hint({ server: typeLabel(addType) })}
+					{m.server_manager_credential_new_hint({ server: 'Jellyfin' })}
 				</span>
 			</label>
 			<div class="flex flex-wrap gap-2 sm:col-span-2">
@@ -561,41 +548,43 @@
 											: m.server_manager_make_active()}
 									</button>
 								{/if}
-								<button
-									type="button"
-									class="btn btn-subtle px-2.5 py-1.5 text-xs"
-									disabled={busy !== null || !server.credentialSet}
-									onclick={() => serverAction(server, 'test')}
-								>
-									{busy === `test:${server.id}`
-										? m.server_manager_testing()
-										: m.server_manager_test()}
-								</button>
-								{#if !server.protected}
+								{#if server.type === 'jellyfin'}
 									<button
-										id={`server-edit-${server.id}`}
+										type="button"
+										class="btn btn-subtle px-2.5 py-1.5 text-xs"
+										disabled={busy !== null || !server.credentialSet}
+										onclick={() => serverAction(server, 'test')}
+									>
+										{busy === `test:${server.id}`
+											? m.server_manager_testing()
+											: m.server_manager_test()}
+									</button>
+									{#if !server.protected}
+										<button
+											id={`server-edit-${server.id}`}
+											type="button"
+											class="btn btn-ghost px-2.5 py-1.5 text-xs"
+											disabled={busy !== null}
+											aria-expanded={editingId === server.id}
+											aria-controls={`server-edit-form-${server.id}`}
+											onclick={() => void beginEdit(server)}
+										>
+											{m.server_manager_edit()}
+										</button>
+									{/if}
+									<button
 										type="button"
 										class="btn btn-ghost px-2.5 py-1.5 text-xs"
 										disabled={busy !== null}
-										aria-expanded={editingId === server.id}
-										aria-controls={`server-edit-form-${server.id}`}
-										onclick={() => void beginEdit(server)}
+										aria-expanded={confirmingDisconnectId === server.id}
+										aria-describedby={confirmingDisconnectId === server.id
+											? `server-disconnect-warning-${server.id}`
+											: undefined}
+										onclick={() => serverAction(server, server.enabled ? 'disable' : 'enable')}
 									>
-										{m.server_manager_edit()}
+										{server.enabled ? m.server_manager_disable() : m.server_manager_enable()}
 									</button>
 								{/if}
-								<button
-									type="button"
-									class="btn btn-ghost px-2.5 py-1.5 text-xs"
-									disabled={busy !== null}
-									aria-expanded={confirmingDisconnectId === server.id}
-									aria-describedby={confirmingDisconnectId === server.id
-										? `server-disconnect-warning-${server.id}`
-										: undefined}
-									onclick={() => serverAction(server, server.enabled ? 'disable' : 'enable')}
-								>
-									{server.enabled ? m.server_manager_disable() : m.server_manager_enable()}
-								</button>
 								<button
 									type="button"
 									class="btn px-2.5 py-1.5 text-xs {confirmingDisconnectId === server.id
@@ -627,6 +616,10 @@
 						{/if}
 					</div>
 
+					{#if server.type !== 'jellyfin' && !server.disconnectedAt}
+						<p class="mt-3 text-xs text-amber-400">{m.server_manager_error_invalid_type()}</p>
+					{/if}
+
 					{#if confirmingDisconnectId === server.id}
 						<p
 							id={`server-disconnect-warning-${server.id}`}
@@ -656,18 +649,6 @@
 									maxlength="80"
 									class="input mt-1 w-full"
 								/>
-							</label>
-							<label class="text-sm text-text-secondary">
-								{m.server_manager_type()}
-								<select
-									bind:value={editType}
-									aria-label={m.server_manager_type()}
-									class="input mt-1 w-full"
-								>
-									<option value="jellyfin">Jellyfin</option>
-									<option value="emby">Emby</option>
-									<option value="plex">Plex</option>
-								</select>
 							</label>
 							<label class="text-sm text-text-secondary sm:col-span-2">
 								{m.server_manager_url()}

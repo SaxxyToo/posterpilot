@@ -12,6 +12,7 @@ import {
 	type ProviderId
 } from '$lib/server/posters/providers';
 import {
+	assertServerInstanceType,
 	getServerInstanceConnection,
 	listServerInstances,
 	type ServerInstanceConnection,
@@ -72,6 +73,7 @@ function serverDefinition(
 			let connection: ServerInstanceConnection;
 			try {
 				connection = await getServerInstanceConnection(server.id, { requireEnabled: true });
+				assertServerInstanceType(connection.type);
 			} catch {
 				throw new DiagnosticCheckError(
 					'network_unavailable',
@@ -81,7 +83,7 @@ function serverDefinition(
 			const provider = createMediaServer({
 				instanceId: connection.id,
 				name: connection.name,
-				type: connection.type,
+				type: 'jellyfin',
 				baseUrl: connection.baseUrl!,
 				credential: connection.credential!,
 				capabilities: connection.capabilities

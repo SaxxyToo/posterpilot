@@ -1,9 +1,4 @@
-import type {
-	CapabilitySupport,
-	MediaServerCapabilities,
-	MediaServerIdentity,
-	ServerType
-} from './types';
+import type { CapabilitySupport, MediaServerCapabilities, MediaServerIdentity } from './types';
 
 const EVIDENCE = new Set<MediaServerCapabilities['evidence']>([
 	'provider_contract',
@@ -20,25 +15,21 @@ function support(value: unknown, fallback: CapabilitySupport): CapabilitySupport
 }
 
 /** Provider contracts are conservative: unsupported operations stay explicit. */
-export function defaultMediaServerCapabilities(type: ServerType): MediaServerCapabilities {
+export function defaultMediaServerCapabilities(): MediaServerCapabilities {
 	return {
 		posterWrite: 'supported',
 		backgroundWrite: 'supported',
 		seasonWrite: 'supported',
 		episodeWrite: 'supported',
-		// Jellyfin/Emby lock via the item-level `LockData` flag (no per-image lock
-		// exists); Plex locks the artwork fields directly. Both protect applied
-		// artwork from the server's automatic metadata agents.
+		// Jellyfin locks via the item-level `LockData` flag (no per-image lock exists),
+		// which protects applied artwork from its automatic metadata agents.
 		fieldLock: 'supported',
 		currentImageRetrieval: 'supported',
-		artworkDelete: type === 'plex' ? 'unsupported' : 'supported',
+		artworkDelete: 'supported',
 		nativeCollectionDiscovery: 'supported',
 		collectionArtwork: 'supported',
 		evidence: 'provider_contract',
-		limitations:
-			type === 'plex'
-				? ['artwork_delete_unavailable']
-				: ['field_lock_item_level', 'field_lock_blocks_item_metadata_refresh']
+		limitations: ['field_lock_item_level', 'field_lock_blocks_item_metadata_refresh']
 	};
 }
 
@@ -46,10 +37,9 @@ const FIELD_LOCK_LIMITATION = 'field_lock_';
 
 /** Merge stored advertised/verified values into the conservative provider contract. */
 export function normalizeMediaServerCapabilities(
-	type: ServerType,
 	value: Record<string, unknown> | null | undefined
 ): MediaServerCapabilities {
-	const fallback = defaultMediaServerCapabilities(type);
+	const fallback = defaultMediaServerCapabilities();
 	if (!value) return fallback;
 	const rawEvidence = value.evidence;
 	const evidence =
@@ -63,7 +53,7 @@ export function normalizeMediaServerCapabilities(
 		seasonWrite: support(value.seasonWrite, fallback.seasonWrite),
 		episodeWrite: support(value.episodeWrite, fallback.episodeWrite),
 		// fieldLock is a shipped code contract, not a discovered capability: older
-		// stored snapshots predate the Jellyfin/Emby LockData implementation and
+		// stored snapshots predate the Jellyfin LockData implementation and
 		// claim "unsupported". A stale cache must not keep locking disabled, so the
 		// contract always wins for this field.
 		fieldLock: fallback.fieldLock,
@@ -90,9 +80,8 @@ export function normalizeMediaServerCapabilities(
 }
 
 export function mediaServerIdentity(
-	type: ServerType,
 	instanceId?: string | null,
 	name?: string | null
 ): MediaServerIdentity {
-	return { type, instanceId: instanceId || null, name: name?.trim() || null };
+	return { type: 'jellyfin', instanceId: instanceId || null, name: name?.trim() || null };
 }

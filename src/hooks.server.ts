@@ -9,7 +9,10 @@ import {
 	configureAutomationScheduler,
 	startAutomationScheduler
 } from '$lib/server/automation/scheduler-runtime';
-import { materializeLegacyServerInstance } from '$lib/server/server-instances';
+import {
+	materializeLegacyServerInstance,
+	retireUnsupportedServers
+} from '$lib/server/server-instances';
 import { paraglideMiddleware } from '$lib/paraglide/server';
 import { registerServerLocaleStrategy } from '$lib/i18n/strategy.server';
 import { getAuthState } from '$lib/server/config';
@@ -23,6 +26,7 @@ import { maintenanceMode } from '$lib/server/maintenance';
 import { maintenanceBlocksRequest } from '$lib/server/maintenance-http';
 import { reconcileThumbCacheDisk } from '$lib/server/posters/thumb-cache';
 import { getAppearanceState } from '$lib/server/appearance';
+import { logEvent } from '$lib/server/events';
 import { formatRequestError } from '$lib/server/db/error-detail';
 
 // Run database migrations once at server startup, before any request is handled.
@@ -34,6 +38,12 @@ await finalizeApplicationRestoreBoot(restoreBootResult);
 
 // Preserve the existing environment/persisted single-server connection as the
 // protected default instance before any scoped job or request can resolve it.
+const retiredServers = await retireUnsupportedServers();
+if (retiredServers.length) {
+	await logEvent('warn', 'settings', 'Plex and Emby are no longer supported; servers disabled', {
+		servers: retiredServers
+	});
+}
 await materializeLegacyServerInstance();
 
 // Migration 0008 wiped the thumbnail index (credential-bearing cached URLs must

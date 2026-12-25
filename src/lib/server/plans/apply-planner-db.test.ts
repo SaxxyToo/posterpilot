@@ -13,7 +13,7 @@ vi.mock('$lib/server/posters/score-weights', () => ({
 	})
 }));
 vi.mock('$lib/server/config', () => ({
-	resolveConfig: async () => ({ defaultApplyMethod: 'plex' })
+	resolveConfig: async () => ({ defaultApplyMethod: 'server' })
 }));
 vi.mock('$lib/server/db', async () => {
 	const { createClient } = await import('@libsql/client');
@@ -67,7 +67,7 @@ describe('database apply-planner snapshot', () => {
 			id: 'server-a',
 			name: 'Cinema',
 			normalizedName: 'cinema',
-			type: 'plex'
+			type: 'jellyfin'
 		});
 		const [item] = await db
 			.insert(mediaItems)
@@ -231,7 +231,7 @@ describe('database apply-planner snapshot', () => {
 			id: 'server-a',
 			name: 'Cinema',
 			normalizedName: 'cinema',
-			type: 'plex'
+			type: 'jellyfin'
 		});
 		const [item] = await db
 			.insert(mediaItems)
@@ -322,7 +322,7 @@ describe('database apply-planner snapshot', () => {
 			id: 'server-a',
 			name: 'Cinema',
 			normalizedName: 'cinema',
-			type: 'plex'
+			type: 'jellyfin'
 		});
 		const [item] = await db
 			.insert(mediaItems)

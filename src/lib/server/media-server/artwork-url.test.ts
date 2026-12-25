@@ -17,7 +17,6 @@ describe('media-server artwork URL safety', () => {
 	it('rehydrates credentials only for the configured server origin and base path', () => {
 		expect(
 			authenticateServerArtworkUrl({
-				serverType: 'jellyfin',
 				baseUrl: 'https://media.test/jellyfin',
 				credential: 'private-key',
 				storedUrl: 'https://media.test/jellyfin/Items/1/Images/Primary?tag=v1'
@@ -25,7 +24,6 @@ describe('media-server artwork URL safety', () => {
 		).toBe('https://media.test/jellyfin/Items/1/Images/Primary?tag=v1&api_key=private-key');
 		expect(
 			authenticateServerArtworkUrl({
-				serverType: 'plex',
 				baseUrl: 'https://media.test',
 				credential: 'private-token',
 				storedUrl: 'https://attacker.test/image'
