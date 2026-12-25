@@ -25,7 +25,12 @@
 import { and, eq, inArray, isNull, type SQL } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import type * as schema from '$lib/server/db/schema';
-import { artworkRevisions, artworkSlotStates, mediaItems } from '$lib/server/db/schema';
+import {
+	artworkRevisions,
+	artworkSlotStates,
+	artworkSnapshots,
+	mediaItems
+} from '$lib/server/db/schema';
 import { db } from '$lib/server/db';
 import { logEvent } from '$lib/server/events';
 import { observeServerArtworkForCoverage } from './observe-server';
@@ -233,11 +238,13 @@ export function createCoverageRefresher(dependencies: CoverageRefreshDependencie
 					outcome: artworkRevisions.outcome,
 					verification: artworkRevisions.verification,
 					proposedFingerprint: artworkRevisions.proposedFingerprint,
+					servedFingerprint: artworkSnapshots.sha256,
 					createdAt: artworkRevisions.createdAt,
 					completedAt: artworkRevisions.completedAt
 				})
 				.from(artworkRevisions)
 				.innerJoin(mediaItems, eq(mediaItems.id, artworkRevisions.mediaItemId))
+				.leftJoin(artworkSnapshots, eq(artworkSnapshots.id, artworkRevisions.afterSnapshotId))
 				.where(
 					and(
 						eq(artworkRevisions.serverInstanceId, scope.serverInstanceId),
@@ -300,6 +307,7 @@ export function createCoverageRefresher(dependencies: CoverageRefreshDependencie
 				outcome: row.outcome,
 				verification: row.verification,
 				proposedFingerprint: row.proposedFingerprint,
+				servedFingerprint: row.servedFingerprint,
 				createdAt: row.createdAt,
 				completedAt: row.completedAt
 			});
