@@ -15,7 +15,7 @@ PosterPilot est une application SvelteKit qui s'exécute avec [Bun](https://bun.
 
 ```sh
 bun install
-cp .env.example .env          # fill PLEX_URL / PLEX_TOKEN / TMDB_KEY (or use the Settings UI)
+cp .env.example .env          # fill JELLYFIN_URL / JELLYFIN_API_KEY / TMDB_KEY (or use the Settings UI)
 bun run db:generate           # generate SQL migrations from the Drizzle schema (already committed)
 bun run dev                   # http://localhost:5173
 ```

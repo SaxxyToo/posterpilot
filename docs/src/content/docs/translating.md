@@ -50,7 +50,7 @@ You can also edit a catalog by hand: copy a new key from `messages/en.json` into
 `messages/<locale>.json`, translate the value, and open a PR.
 
 - Keep keys identical to the source; only translate the **values**.
-- Leave technical proper nouns untranslated: **Plex, MediUX, TMDB, Kometa,
+- Leave technical proper nouns untranslated: **Jellyfin, MediUX, TMDB,
   Fanart.tv**.
 
 ## How the active language is chosen

@@ -243,15 +243,6 @@ Em massa, a prévia congela todos os IDs e pode descobrir candidatos de forma n�
 destrutiva; execução não redescobre nem troca escolhas. Temporada/episódio sem filho
 correspondente é skip; falha de um slot não interrompe os demais.
 
-### Como o Kometa consome a exportação
-
-`posterpilot-movies.yml` usa IDs TMDB, com IMDb como fallback quando não há um ID
-TMDB. `posterpilot-shows.yml` usa IDs TVDB, com IMDb como fallback quando não há um
-ID TVDB, e aninha temporadas e episódios. Inclua o arquivo correspondente
-em `metadata_files`; o [Gerenciador do Kometa](../kometa-config-sync/) pode manter
-o vínculo e explica a diferença entre o caminho físico e o prefixo `file:` visto
-pelo runtime do Kometa.
-
 ## Cobertura das artes
 
 A linha do tempo responde _o que o PosterPilot fez_. A cobertura responde a outra

@@ -106,16 +106,6 @@ retentés indépendamment.
 
 ![Chronologie de l'historique des visuels dans PosterPilot montrant une révision appliquée et vérifiée, avec une entrée par destination et par emplacement, chacune dotée de sa propre action d'annulation](/posterpilot/screenshots/item-artwork-history.webp)
 
-## Sécurité de la configuration Kometa
-
-La synchronisation structurée, l'enregistrement du YAML brut et la restauration
-d'une sauvegarde possèdent chacun leur propre prévisualisation et leur propre
-confirmation. Les diffs affichés dans le navigateur masquent les secrets gérés.
-Une écriture confirmée passe par un chemin atomique de sauvegarde puis
-remplacement ; les plans périmés, expirés, modifiés ou réutilisés n'écrivent rien.
-Consultez le [gestionnaire Kometa](../kometa-config-sync/) pour l'organisation des
-fichiers et l'avertissement sur les secrets en clair.
-
 ## Bonnes pratiques d'exploitation
 
 - Gardez `/data` persistant et incluez `.app-key` dans vos sauvegardes lorsque

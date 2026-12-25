@@ -54,10 +54,6 @@ PosterPilot 将每次海报或配置写入都视为需要审核的操作。建�
 
 ![PosterPilot 的封面历史时间线，显示一次已验证的应用记录，按目标与插槽逐条列出，每条均可单独撤销](/posterpilot/screenshots/item-artwork-history.webp)
 
-## Kometa 配置安全
-
-结构化同步、原始 YAML 保存和备份恢复都有独立的预览与确认。浏览器中的 diff 会隐藏密钥；确认写入采用原子备份替换。已更改、过期、陈旧或重复使用的计划不会写入任何内容。参阅 [Kometa 管理器](../kometa-config-sync/)。
-
 ## 安全操作习惯
 
 - 持久化 `/data`；未设置 `APP_SECRET` 时将 `.app-key` 一并备份。

@@ -86,13 +86,6 @@ continuam visíveis e podem ser tentados separadamente.
 
 ![Linha do tempo do histórico de artes do PosterPilot com uma revisão aplicada e verificada, uma entrada por destino e slot, cada uma com sua própria ação de desfazer](/posterpilot/screenshots/item-artwork-history.webp)
 
-## Segurança da configuração do Kometa
-
-Sincronização estruturada, salvamento de YAML bruto e restauração de backup têm
-prévia e confirmação próprias. O diff no navegador oculta segredos. A gravação
-confirmada usa backup e substituição atômica; planos alterados, expirados, obsoletos
-ou reutilizados não gravam nada. Veja o [Gerenciador do Kometa](../kometa-config-sync/).
-
 ## Hábitos seguros
 
 - Persista `/data` e inclua `.app-key` nos backups quando `APP_SECRET` não estiver definido.

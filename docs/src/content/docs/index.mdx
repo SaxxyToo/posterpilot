@@ -1,9 +1,9 @@
 ---
 title: PosterPilot
-description: Self-hosted web app to browse your media library, find artwork covers across multiple providers, and apply them to Jellyfin/Emby/Plex and/or via Kometa YAML.
+description: Self-hosted web app to browse your media library, find artwork covers across multiple providers, and apply them to Jellyfin.
 template: splash
 hero:
-  tagline: Browse your library, find better artwork, and apply it — directly to your media server or as Kometa-ready YAML.
+  tagline: Browse your library, find better artwork, and apply it directly to Jellyfin.
   actions:
     - text: Get started
       link: /posterpilot/installation/
@@ -17,17 +17,13 @@ hero:
 
 import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
 
-PosterPilot is a self-hosted web app that browses a media library
-([Jellyfin](https://jellyfin.org/), [Emby](https://emby.media/), or
-[Plex](https://www.plex.tv/) — one active at a time), finds artwork covers across
-multiple providers, and applies a chosen cover to your media server — directly via
-its API and/or by exporting [Kometa](https://kometa.wiki/)/PMM-compatible YAML. It
-runs as a single Docker container on a Mac or on an Unraid server.
+PosterPilot is a self-hosted web app that browses your
+[Jellyfin](https://jellyfin.org/) library, finds artwork covers across multiple
+providers, and applies a chosen cover to your server through its API. It runs as a single Docker container on a Mac or on an Unraid server.
 
 A guided first-install wizard walks you from picking a language through connecting
-your server, TMDB key, and providers, choosing libraries, and a first sync —
-Jellyfin and Emby sign in with a username and password, and Plex gets a PIN login
-and connection discovery, so you never have to hunt down a token or URL.
+your server, TMDB key, and providers, choosing libraries, and a first sync.
+Sign in with your Jellyfin username and password; there is no API key to hunt down.
 
 ![PosterPilot library wall with filter and sort controls above a grid of movie posters](/posterpilot/screenshots/library.webp)
 
@@ -44,8 +40,8 @@ and connection discovery, so you never have to hunt down a token or URL.
 		providers, or assemble a custom set from a pasted URL or an uploaded file.
 	</Card>
 	<Card title="Apply covers" icon="approve-check">
-		Apply a chosen cover via the media-server API (uploads and locks the field, instantly) and/or
-		via a Kometa YAML export that your Kometa instance consumes on its next run.
+		Apply a chosen cover through the Jellyfin API. Preview it first, check it landed, and undo it
+		later if you change your mind.
 	</Card>
 	<Card title="Stay localized" icon="translate">
 		The UI ships in English, Spanish, Simplified Chinese, Japanese, and Brazilian Portuguese, with

@@ -40,10 +40,6 @@ PosterPilot は複数の Plex、Jellyfin、Emby を管理し、ライブラリ�
 
 ![PosterPilot のメディアサーバー設定。接続済みの 2 台（アクティブな既定の Plex と正常な Jellyfin）が、接続テスト・無効化・切断の操作とともに表示されています](/posterpilot/screenshots/settings-servers.webp)
 
-## Kometa のバインド
-
-Kometa は Plex 専用です。`KOMETA_SERVER_INSTANCE_ID` または設定画面で名前付き Plex を選びます。プレビューでバインドを検証し、Jellyfin／Emby や別 Plex の資格情報を暗黙に借りることは拒否します。
-
 ## サーバー間適用
 
 必ず明示操作で、共有する正確な TMDB、IMDb、TVDB ID が必要です。似たタイトルだけでは対象にしません。プレビューはサーバー／項目、機能、スロット、現在状態、選択、スキップを表示し、各宛先に独立したリビジョンと検証を作ります。

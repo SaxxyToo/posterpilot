@@ -50,7 +50,7 @@ Weblate コンポーネントは `messages/*.json` に対して、ソース言�
 `messages/<locale>.json` にコピーし、値を翻訳して、PR を開きます。
 
 - キーはソースと同一に保ちます。翻訳するのは **値** だけです。
-- 技術的な固有名詞は翻訳しないでください：**Plex、MediUX、TMDB、Kometa、Fanart.tv**。
+- 技術的な固有名詞は翻訳しないでください：**Jellyfin、MediUX、TMDB、Fanart.tv**。
 
 ## アクティブな言語が選ばれる方法
 

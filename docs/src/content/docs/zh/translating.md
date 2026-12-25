@@ -50,7 +50,7 @@ Weblate 组件配置为针对 `messages/*.json`，以 `en` 作为
 `messages/<locale>.json`，翻译其值，然后打开一个 PR。
 
 - 保持键与源完全一致；只翻译 **值**。
-- 不要翻译技术专有名词：**Plex、MediUX、TMDB、Kometa、
+- 不要翻译技术专有名词：**Jellyfin、MediUX、TMDB、
   Fanart.tv**。
 
 ## 如何选择活动语言

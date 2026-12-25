@@ -54,12 +54,6 @@ capacidades de artwork são específicas por instância e versão.
 
 ![Configurações de Servidor de mídia do PosterPilot listando dois servidores conectados, o Plex padrão ativo e um Jellyfin saudável, com ações de testar, desativar e desconectar](/posterpilot/screenshots/settings-servers.webp)
 
-## Vínculo do Kometa
-
-Kometa é específico do Plex. Defina `KOMETA_SERVER_INSTANCE_ID` ou escolha uma instância
-Plex em Configurações. Prévia e confirmação validam esse vínculo; Jellyfin/Emby e o
-empréstimo implícito de outra credencial Plex são recusados.
-
 ## Aplicação entre servidores
 
 É sempre explícita e exige identificador TMDB, IMDb ou TVDB exato compartilhado; título

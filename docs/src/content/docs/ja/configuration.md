@@ -57,12 +57,6 @@ TMDB の取り込みは以前、**アートワークの種類ごと**に 20 件�
 
 サムネイルキャッシュ（`THUMB_CACHE_TTL_DAYS`、`THUMB_CACHE_MAX_MB`）が保持するのは**閲覧用のプレビューだけ**です。拡大した原寸プレビューと実際に適用されるアセットは意図的にプロバイダーから直接取得し、オリジナルがこのキャッシュ本来のサムネイルを追い出さないようにしています。[使い方](../usage/)の「閲覧で実際にダウンロードされるもの」を参照してください。
 
-## Kometa と適用方法
-
-`DEFAULT_APPLY_METHOD` は `plex`（サーバー直接）、`kometa`、`both`。操作ごとの変更は保存済み既定値を変えません。
-
-`posterpilot-movies.yml`（TMDB）と `posterpilot-shows.yml`（TVDB、なければ IMDb）を `KOMETA_ASSETS_DIR` に出力します。`KOMETA_CONFIG_PATH` があれば `config.yml` と同じディレクトリです。`KOMETA_SERVER_INSTANCE_ID` は正確な Plex インスタンスを指定し、`KOMETA_METADATA_PATH_PREFIX` は物理パスではなく Kometa から見える相対参照を指定します。[Kometa マネージャー](../kometa-config-sync/)を参照してください。
-
 ## 自動化、バックアップ、診断
 
 - **自動化:** サーバー／ライブラリごとの間隔、毎日時刻、イベント。Review 向けに同期／検索し、自動適用しません。
@@ -77,21 +71,9 @@ TMDB の取り込みは以前、**アートワークの種類ごと**に 20 件�
 
 | 変数 | 既定 | 内容 |
 | --- | --- | --- |
-| `SERVER_TYPE` | `jellyfin` | 従来サーバーの種類: `jellyfin`、`emby`、`plex`。 |
-| `PLEX_URL` | — | 既定 Plex のベース URL。 |
-| `PLEX_TOKEN` | — | Plex トークン（シークレット）。 |
-| `PLEX_CLIENT_ID` | 生成 | PIN／検出用の安定 ID。 |
 | `JELLYFIN_URL` | — | Jellyfin ベース URL。 |
 | `JELLYFIN_API_KEY` | — | Jellyfin キー／トークン（シークレット）。 |
-| `EMBY_URL` | — | Emby ベース URL。 |
-| `EMBY_API_KEY` | — | Emby キー／トークン（シークレット）。 |
 | `TMDB_KEY` | — | TMDB v3 または v4 bearer/JWT（シークレット）。 |
-| `KOMETA_ASSETS_DIR` | `./data/kometa`（Docker: `/kometa`） | config path がない場合の型別 YAML 出力先。 |
-| `KOMETA_CONFIG_PATH` | — | `config.yml` 絶対パス。空ならマネージャー無効。 |
-| `KOMETA_CONFIG_MODE` | `merge` | `merge` または `own`。 |
-| `KOMETA_SERVER_INSTANCE_ID` | `legacy-default` | Kometa に結び付ける Plex。 |
-| `KOMETA_METADATA_PATH_PREFIX` | `config` | Kometa 実行環境から見える相対ディレクトリ。`.` はファイル名だけ。 |
-| `DEFAULT_APPLY_METHOD` | `both` | `plex`、`kometa`、`both`。 |
 | `INCLUDED_SECTIONS` | すべて | カンマ区切りキー。環境設定はサーバー別選択より優先。 |
 | `PROVIDER_MEDIUX` | 有効 | MediUX を有効化。 |
 | `PROVIDER_TMDB` | 有効 | TMDB 画像を有効化。 |

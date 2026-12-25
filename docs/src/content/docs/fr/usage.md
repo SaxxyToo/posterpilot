@@ -508,16 +508,6 @@ la confirmation n'écrit rien et exige un nouvel aperçu. Lisez
 [Sécurité, vérification et annulation](/posterpilot/fr/safety/) pour le contrat
 complet.
 
-### Comment Kometa consomme l'export
-
-PosterPilot écrit `posterpilot-movies.yml` et `posterpilot-shows.yml` dans son
-répertoire de sortie Kometa. Les films utilisent les identifiants TMDB, avec IMDb
-comme solution de repli ; les séries, TVDB avec le même repli vers IMDb. Ajoutez le fichier correspondant
-à chaque médiathèque sous `metadata_files`. Le
-[gestionnaire Kometa](../kometa-config-sync/) peut maintenir ces références et
-explique la différence entre le chemin physique et le préfixe `file:` visible par
-le runtime Kometa.
-
 ## Couverture des visuels
 
 La chronologie des visuels répond à la question _qu'a fait PosterPilot_. La

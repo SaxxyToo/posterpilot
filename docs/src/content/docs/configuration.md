@@ -1,6 +1,6 @@
 ---
 title: Configuration
-description: Connect a media server, set your TMDB key, enable artwork providers, configure the Kometa export, and use the full environment-variable reference.
+description: Connect a media server, set your TMDB key, enable artwork providers, and use the full environment-variable reference.
 ---
 
 PosterPilot is configured two ways, and they work together:
@@ -9,11 +9,8 @@ PosterPilot is configured two ways, and they work together:
   and secret management.
 - **The in-app Settings page** — entered in the UI and persisted to the SQLite
   database under `/data` so they survive restarts. Settings is organized into
-  **Servers**, **Metadata & providers**, **Kometa & advanced**, **Diagnostics**,
-  **Backup & restore**, **Automation**, **Security**, **Language**, and **Activity**.
-  Managing Kometa's own
-  `config.yml` lives on its own [Kometa manager page](/posterpilot/kometa-config-sync/)
-  (the **Kometa** item in the main nav), not in Settings. A guided
+  **Servers**, **Metadata & providers**, **Advanced**, **Diagnostics**,
+  **Backup & restore**, **Automation**, **Security**, **Language**, and **Activity**. A guided
   [first-install wizard](/posterpilot/installation/#first-run) at `/setup` covers
   the same ground in order for a fresh install.
 
@@ -27,15 +24,14 @@ UI — so the source of truth is unambiguous.
 If a value is set in neither place, the documented default (if any) applies, or
 the feature that depends on it stays unconfigured until you set it.
 
-Secrets (the Plex token, the Jellyfin/Emby API keys, the TMDB credential, the
+Secrets (the Jellyfin API key, the TMDB credential, the
 Fanart.tv key, and the ThePosterDB account password) are never echoed back to the
 browser after they are saved and are redacted from logs — the Settings page only
 indicates that a secret _is set_.
 
 ## Secrets and encryption
 
-Those same secrets — the Plex token, the Jellyfin and Emby API keys / access
-tokens, the TMDB credential, the Fanart.tv key, and the ThePosterDB account
+Those same secrets — the Jellyfin API key / access token, the TMDB credential, the Fanart.tv key, and the ThePosterDB account
 password — are **encrypted at rest** with
 AES-256-GCM before they are written to the SQLite database. Each stored value is
 self-describing (it carries an `enc:v1:` prefix), so PosterPilot can tell encrypted
@@ -117,66 +113,48 @@ migration and no change to how the container runs.
 
 ## Named media servers
 
-PosterPilot can store multiple named Plex, Jellyfin, and Emby instances. One enabled
+PosterPilot can store multiple named Jellyfin servers. One enabled
 instance is active at a time for Library, Review, Collections, FUN, jobs, and
 mutations. Add and test instances in **Settings → Servers**; with two or more enabled
 instances, the app shell also shows a switcher.
 
-`SERVER_TYPE` plus `PLEX_*`, `JELLYFIN_*`, or `EMBY_*` remain the environment form
-of the protected legacy/default instance. On upgrade, existing single-server data is
+`JELLYFIN_URL` and `JELLYFIN_API_KEY` remain the environment form of the protected legacy/default instance. On upgrade, existing single-server data is
 assigned to that named instance in place. Additional servers are stored separately
 with encrypted credentials; the legacy variables do not define a list of servers.
 See [Multi-server migration](../multi-server-migration/).
 
 Every server reports its own capabilities. Preview disables or skips unsupported
 poster, background, season, episode, read, lock, or delete operations instead of
-assuming that every Plex/Jellyfin/Emby version behaves identically.
+assuming that every Jellyfin version behaves identically.
 
 ### Jellyfin
 
 Jellyfin needs a base URL (`JELLYFIN_URL`) and an access token, stored as the API
-key (`JELLYFIN_API_KEY`). It is the default server type, so `SERVER_TYPE` can stay unset.
+key (`JELLYFIN_API_KEY`).
 The simplest way to connect is to **sign in with your Jellyfin username and
 password** in Settings — PosterPilot authenticates against the server and stores
 the returned access token for you (encrypted at rest), so you never have to
 generate an API key by hand; the password is used only for that one request and is
 never persisted. Pasting an API key directly stays available as a fallback.
 Posters and backgrounds are uploaded to the Jellyfin image API (`Primary` for
-poster, `Backdrop` for background). There is no PIN login or connection discovery
-as there is for Plex.
+poster, `Backdrop` for background).
+#### Keep applied artwork from being replaced
 
-:::note
-The Plex path is the most battle-tested; the Jellyfin and Emby integrations are
-newer. They run behind the same media-server interface, so sync, discover, and
-apply work identically — but if you hit a server-specific quirk, please file an
-issue.
+Jellyfin can prefer an older image file sitting next to your media over the one
+PosterPilot uploaded, so a poster applies and then changes back after a scan. In
+Jellyfin, open **Dashboard → Libraries → Manage library** and turn on **Save artwork
+into media folders** for each movie and TV library. Jellyfin needs write access to
+those folders; PosterPilot does not. The Dashboard warns you about libraries that
+have it off.
+
+Also turn off image downloads in Radarr and Sonarr (**Settings → Metadata**), and
+avoid Jellyfin's **Replace existing images** refresh, which fetches new artwork.
+
+:::note[Plex and Emby are no longer supported]
+Servers added by an earlier version are switched off at startup and their
+automations paused. Their history stays until you disconnect and purge them in
+**Settings → Servers**. `SERVER_TYPE`, `PLEX_*`, and `EMBY_*` are ignored.
 :::
-
-### Emby
-
-Emby needs a base URL (`EMBY_URL`) and an access token, stored as the API key
-(`EMBY_API_KEY`). Set `SERVER_TYPE=emby` to make it the active server. Like
-Jellyfin, Emby lets you **sign in with your username and password** — PosterPilot
-exchanges them for an access token and stores it (encrypted) so you do not have to
-find an API key, with manual API-key entry as a fallback. There is no PIN login or
-connection discovery.
-
-### Plex
-
-Plex needs a base URL and an `X-Plex-Token`. You can supply them three ways:
-
-- **PIN login (recommended).** In Settings, start a Plex login. PosterPilot
-  creates a strong PIN with plex.tv, shows you a code and an authorization link,
-  and polls until you authorize it — then it stores the acquired token for you, so
-  you never have to find and paste a raw token. If the PIN expires before you
-  authorize, just start a new login.
-- **Connection discovery.** Once a token is available, PosterPilot can discover
-  your Plex servers and their connections from plex.tv, labelling each connection
-  **local** or **remote** (relays are flagged). Pick one instead of typing a URL;
-  the chosen connection is verified with a connection test before it is saved as
-  the active Plex base URL.
-- **Manual.** Paste the base URL (e.g. `http://192.168.1.10:32400`) and an
-  `X-Plex-Token` directly.
 
 ## TMDB key
 
@@ -356,7 +334,7 @@ neither was ever something you could have picked.
 
 ## Performance and tuning
 
-A handful of advanced settings (in the **Kometa & advanced** Settings tab, or via
+A handful of advanced settings (in the **Advanced** Settings tab, or via
 the environment) tune how PosterPilot scores, syncs, applies, and caches. They
 follow the usual precedence — an environment variable overrides the persisted value
 and locks the control in the UI.
@@ -365,11 +343,10 @@ and locks the control in the UI.
   review views compute and label the highest-scored candidate per slot. Accepting or
   staging that suggestion remains an explicit action; page load does not silently
   persist it. Turn it off to hide automatic suggestions.
-- **Lock artwork applied on Jellyfin/Emby** (`JELLYFIN_ITEM_LOCK`, default off).
-  Plex always locks the one field PosterPilot applied so its agents cannot replace
-  it. Jellyfin and Emby have no per-image lock, only the item-wide `LockData`,
+- **Lock artwork applied on Jellyfin** (`JELLYFIN_ITEM_LOCK`, default off).
+  Jellyfin has no per-image lock, only the item-wide `LockData`,
   which also stops the item's other metadata from refreshing (for a show, its
-  seasons and episodes too), so there it is opt-in. Undo releases only locks
+  seasons and episodes too), so it is opt-in. Undo releases only locks
   PosterPilot set: a lock you set by hand stays, and an item stays locked until
   the last artwork PosterPilot applied to it is undone. A "Replace all images"
   refresh you start in Jellyfin still overrides the lock. A lock that cannot be
@@ -443,30 +420,9 @@ deleted, or restored through preflight and confirmation. Restore requires a cont
 restart after the protected safety backup and marker are prepared.
 
 **Settings → Diagnostics** checks every server, TMDB, provider, and configured
-data/Kometa/backup path without mutating them, and can explicitly export a redacted
+data and backup path without mutating them, and can explicitly export a redacted
 support bundle. See [Automation and recovery](../automation-recovery/) for key modes,
 restore readiness, and rollback.
-
-## Kometa export
-
-When you apply a cover with the Kometa method, PosterPilot writes two
-Kometa/PMM-compatible YAML files (`url_poster` / `url_background`) into the
-directory named by `KOMETA_ASSETS_DIR` (default `/kometa` in Docker). Movies use
-TMDB ids in `posterpilot-movies.yml`; shows use TVDB ids with IMDb fallback in
-`posterpilot-shows.yml`. If
-`KOMETA_CONFIG_PATH` is set, the effective output directory is the directory that
-contains that `config.yml`. Mount it read/write so Kometa can consume the files on
-its next run. See [Usage](../usage/#apply-a-cover).
-
-That export is a _metadata_ file. PosterPilot can also surgically manage Kometa's
-**own `config.yml`** — every service connector, per-library collections, overlays
-and operations, global settings and webhooks, plus a raw editor for anything else
-— and wire the matching typed metadata file into each library. Physical output
-paths and Kometa-visible `file:` references are separate; configure the latter
-with `KOMETA_METADATA_PATH_PREFIX`. This lives on its own
-[Kometa manager page](/posterpilot/kometa-config-sync/).
-
-![PosterPilot Kometa manager showing the config path, management mode, and connection sections](/posterpilot/screenshots/kometa-manager.webp)
 
 ## Language
 
@@ -501,21 +457,9 @@ and are locked in the UI.
 
 | Variable                  | Setting                   | Default                               | Meaning                                                                                       |
 | ------------------------- | ------------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `SERVER_TYPE`             | Server type               | `jellyfin`                            | Active media server: `jellyfin`, `emby`, or `plex`. Unset with only `PLEX_*` set stays Plex.  |
-| `PLEX_URL`                | Plex URL                  | —                                     | Plex base URL, e.g. `http://192.168.1.10:32400`.                                              |
-| `PLEX_TOKEN`              | Plex token (secret)       | —                                     | Your `X-Plex-Token`.                                                                          |
-| `PLEX_CLIENT_ID`          | Plex client id            | generated                             | Stable per-install identifier sent to plex.tv for PIN login / discovery.                      |
-| `JELLYFIN_URL`            | Jellyfin URL              | —                                     | Jellyfin base URL (when `SERVER_TYPE=jellyfin`).                                              |
+| `JELLYFIN_URL`            | Jellyfin URL              | —                                     | Jellyfin base URL .                                              |
 | `JELLYFIN_API_KEY`        | Jellyfin API key (secret) | —                                     | Jellyfin API key.                                                                             |
-| `EMBY_URL`                | Emby URL                  | —                                     | Emby base URL (when `SERVER_TYPE=emby`).                                                      |
-| `EMBY_API_KEY`            | Emby API key (secret)     | —                                     | Emby API key.                                                                                 |
 | `TMDB_KEY`                | TMDB key (secret)         | —                                     | TMDB v3 API key **or** v4 bearer/JWT (auto-detected).                                         |
-| `KOMETA_ASSETS_DIR`       | Kometa assets dir         | `./data/kometa` (`/kometa` in Docker) | Directory the exported Kometa YAML is written to.                                             |
-| `KOMETA_CONFIG_PATH`      | Kometa config path        | —                                     | Path to Kometa's own `config.yml` to manage. Empty/unset = Kometa manager off.                |
-| `KOMETA_CONFIG_MODE`      | Kometa config mode        | `merge`                               | `merge` (surgical — preserves your other keys and comments) or `own` (regenerate the whole file). |
-| `KOMETA_SERVER_INSTANCE_ID` | Kometa Plex binding     | `legacy-default`                      | Exact named Plex instance used by every Kometa preview/write; non-Plex bindings are rejected. |
-| `KOMETA_METADATA_PATH_PREFIX` | Kometa metadata reference prefix | `config`                       | Relative directory visible to Kometa at runtime; `.` uses bare filenames.                     |
-| `DEFAULT_APPLY_METHOD`    | Default apply method      | `both`                                | Default apply method: `plex`, `kometa`, or `both`.                                            |
 | `INCLUDED_SECTIONS`       | Included sections         | all movie/show                        | Library section keys to sync; comma-separated (env) or a JSON array (persisted). Empty = all. |
 | `PROVIDER_MEDIUX`         | MediUX provider           | on                                    | Enable the MediUX provider.                                                                   |
 | `PROVIDER_TMDB`           | TMDB provider             | on                                    | Enable the TMDB-artwork provider.                                                             |
@@ -530,7 +474,7 @@ and are locked in the UI.
 | `HTTP_CACHE_TTL_DAYS`     | HTTP cache TTL            | `7`                                   | How long cached HTTP responses (scrapes) are reused, in days.                                 |
 | `APPLY_CONCURRENCY`       | Apply concurrency         | `4`                                   | How many items a bulk apply processes concurrently.                                           |
 | `SUGGEST_PRESELECT`       | Suggested artwork         | on                                    | Compute and label top-scored candidates; accepting/staging remains explicit.                  |
-| `JELLYFIN_ITEM_LOCK`      | Lock artwork on Jellyfin/Emby | off                               | Set the item's `LockData` after applying artwork. Also stops that item's metadata refreshes until undo. |
+| `JELLYFIN_ITEM_LOCK`      | Lock artwork on Jellyfin | off                               | Set the item's `LockData` after applying artwork. Also stops that item's metadata refreshes until undo. |
 | `INCREMENTAL_SYNC`        | Incremental sync          | on                                    | Skip unchanged items on repeat syncs (a full rescan stays available).                         |
 | `LIBRARY_DEFAULT_SORT`    | Library default sort      | `title`                               | Sort the library wall opens with: `title`, `year`, `rating`, `runtime`, `recent`, or `added`. |
 | `FUN_ENABLED`             | FUN section               | off                                   | Show the picker, Poster Match, ambient gallery, and session planner.                           |

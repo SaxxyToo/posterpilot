@@ -249,15 +249,6 @@ En lote congela todos los IDs y puede descubrir sin mutar para construir el plan
 la ejecución no redescubre ni sustituye. Una temporada/episodio sin destino se omite
 y un fallo no aborta las demás ranuras.
 
-### Cómo consume Kometa la exportación
-
-`posterpilot-movies.yml` usa IDs TMDB y recurre a IMDb cuando no hay un ID TMDB.
-`posterpilot-shows.yml` usa IDs TVDB y recurre a IMDb cuando no hay un ID TVDB;
-además, anida temporadas y episodios. Incluye el archivo que
-corresponda en `metadata_files`; el [Gestor de Kometa](../kometa-config-sync/)
-puede vincularlo y explica la diferencia entre la ruta física y la referencia
-visible para el runtime de Kometa.
-
 ## Cobertura de ilustraciones
 
 La cronología responde a _qué hizo PosterPilot_. La cobertura responde a otra cosa —_qué

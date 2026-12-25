@@ -59,7 +59,7 @@ removes it. Treat the token as a secret and do not put it in a URL or log.
 ## Diagnose before retrying
 
 Open **Settings → Diagnostics** to run independent, non-mutating checks for every
-named server, TMDB, artwork providers, Kometa paths, the data directory, and backup
+named server, TMDB, artwork providers, the data directory, and backup
 storage. Results distinguish unavailable services, missing or rejected credentials,
 timeouts, and read/write path problems; server capability checks show which artwork
 operations are supported.
@@ -77,8 +77,7 @@ manifest.
 Open **Settings → Backup & restore** and select **Create backup**. PosterPilot makes
 a consistent SQLite snapshot and stores an application-managed bundle under the
 data directory. The manifest includes checksums, schema/app versions, key mode, and
-external path references. It does not copy your media server or externally mounted
-Kometa content.
+external path references. It does not copy your media server.
 
 Backups using the generated `.app-key` include that key. In `APP_SECRET` mode, the
 secret is never included; restore requires the same effective `APP_SECRET`.
@@ -107,7 +106,7 @@ checksum, database, newer-schema, path, or key incompatibility is blocking.
 
 :::caution
 Do not replace the live SQLite file manually. Use the previewed restore flow, and
-keep the pre-restore safety backup until libraries, credentials, Kometa paths,
+keep the pre-restore safety backup until libraries, credentials,
 schedules, and server scopes have been checked.
 :::
 

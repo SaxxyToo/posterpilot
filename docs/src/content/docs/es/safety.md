@@ -82,13 +82,6 @@ temporada; Kometa no reescribe YAML ajeno. Los resultados mixtos siguen auditabl
 
 ![Cronología del historial de arte de PosterPilot con una revisión aplicada y verificada, una entrada por destino y ranura, cada una con su propia acción de deshacer](/posterpilot/screenshots/item-artwork-history.webp)
 
-## Seguridad de Kometa
-
-La sincronización estructurada, el YAML bruto y la restauración de copias tienen
-vista previa y confirmación propias. El diff oculta secretos. La escritura usa copia
-y reemplazo atómico; planes alterados, caducados, obsoletos o reutilizados no escriben
-nada. Consulta el [Gestor de Kometa](../kometa-config-sync/).
-
 ## Hábitos seguros
 
 - Conserva `/data` e incluye `.app-key` si no usas `APP_SECRET`.

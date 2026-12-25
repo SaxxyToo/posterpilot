@@ -57,12 +57,6 @@ TMDB 采集过去**按图片类型**各截取 20 张——海报与背景图分�
 
 缩略图缓存（`THUMB_CACHE_TTL_DAYS`、`THUMB_CACHE_MAX_MB`）只保存**浏览用的预览图**：放大后的原尺寸预览以及真正被应用的资源都刻意直接从提供方获取，这样原图就不会挤掉这个缓存本该提供的缩略图。参阅[使用](../usage/)里的“浏览时实际下载了什么”。
 
-## Kometa 与应用方式
-
-`DEFAULT_APPLY_METHOD` 可为 `plex`（直接服务器）、`kometa` 或 `both`。单次操作切换不会修改已保存默认值。
-
-导出把 `posterpilot-movies.yml`（TMDB）和 `posterpilot-shows.yml`（TVDB，没有时回退 IMDb）写入 `KOMETA_ASSETS_DIR`；设置 `KOMETA_CONFIG_PATH` 后会与 `config.yml` 同目录。`KOMETA_SERVER_INSTANCE_ID` 必须指向准确的 Plex 实例；`KOMETA_METADATA_PATH_PREFIX` 指定 Kometa 可见的相对引用，而非物理路径。参阅 [Kometa 管理器](../kometa-config-sync/)。
-
 ## 自动化、备份与诊断
 
 - **自动化**：按服务器／媒体库设置间隔、每天时间或事件；同步／发现到 Review，绝不自动应用。
@@ -77,21 +71,9 @@ TMDB 采集过去**按图片类型**各截取 20 张——海报与背景图分�
 
 | 变量 | 默认值 | 含义 |
 | --- | --- | --- |
-| `SERVER_TYPE` | `jellyfin` | 旧版服务器类型：`jellyfin`、`emby`、`plex`。 |
-| `PLEX_URL` | — | 默认 Plex 基础 URL。 |
-| `PLEX_TOKEN` | — | Plex 令牌（密钥）。 |
-| `PLEX_CLIENT_ID` | 自动生成 | PIN／发现使用的稳定 ID。 |
 | `JELLYFIN_URL` | — | Jellyfin 基础 URL。 |
 | `JELLYFIN_API_KEY` | — | Jellyfin 密钥／令牌。 |
-| `EMBY_URL` | — | Emby 基础 URL。 |
-| `EMBY_API_KEY` | — | Emby 密钥／令牌。 |
 | `TMDB_KEY` | — | TMDB v3 或 v4 bearer/JWT。 |
-| `KOMETA_ASSETS_DIR` | `./data/kometa`（Docker `/kometa`） | 未设置 config path 时分类 YAML 的目录。 |
-| `KOMETA_CONFIG_PATH` | — | `config.yml` 绝对路径；空值禁用管理器。 |
-| `KOMETA_CONFIG_MODE` | `merge` | `merge` 或 `own`。 |
-| `KOMETA_SERVER_INSTANCE_ID` | `legacy-default` | Kometa 绑定的准确 Plex 实例。 |
-| `KOMETA_METADATA_PATH_PREFIX` | `config` | Kometa 运行时可见的相对目录；`.` 仅使用文件名。 |
-| `DEFAULT_APPLY_METHOD` | `both` | `plex`、`kometa` 或 `both`。 |
 | `INCLUDED_SECTIONS` | 全部 | 逗号分隔的媒体库键；环境值覆盖各服务器选择。 |
 | `PROVIDER_MEDIUX` | 开 | 启用 MediUX。 |
 | `PROVIDER_TMDB` | 开 | 启用 TMDB 图片。 |

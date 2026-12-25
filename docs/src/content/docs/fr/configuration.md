@@ -13,7 +13,7 @@ PosterPilot se configure de deux manières, qui fonctionnent de concert :
   fournisseurs**, **Kometa et avancé**, **Diagnostics**, **Sauvegarde et
   restauration**, **Automatisation**, **Sécurité**, **Langue** et **Activité**.
   La gestion du `config.yml` propre à Kometa se fait sur sa propre
-  [page du gestionnaire Kometa](/posterpilot/fr/kometa-config-sync/)
+  page du gestionnaire Kometa
   (l'entrée **Kometa** de la navigation principale), pas dans les paramètres. Un
   [assistant de première installation](/posterpilot/fr/installation/) guidé, accessible
   à `/setup`, couvre les mêmes étapes dans l'ordre pour une installation neuve.
@@ -152,26 +152,6 @@ opérations non prises en charge — affiche, arrière-plan, saison, épisode,
 lecture, verrouillage ou suppression — au lieu de supposer que chaque version de
 Plex/Jellyfin/Emby se comporte à l'identique.
 
-### Plex
-
-Plex a besoin d'une URL de base et d'un `X-Plex-Token`. Vous pouvez les fournir
-de trois manières :
-
-- **Connexion par PIN (recommandée).** Dans les paramètres, lancez une connexion
-  Plex. PosterPilot crée un PIN fort auprès de plex.tv, vous montre un code et un
-  lien d'autorisation, puis interroge plex.tv jusqu'à ce que vous l'autorisiez —
-  il stocke alors le jeton obtenu pour vous, si bien que vous n'avez jamais à
-  trouver et coller un jeton brut. Si le PIN expire avant votre autorisation,
-  relancez simplement une connexion.
-- **Découverte des connexions.** Une fois un jeton disponible, PosterPilot peut
-  découvrir vos serveurs Plex et leurs connexions depuis plex.tv, en étiquetant
-  chaque connexion **locale** ou **distante** (les relais sont signalés).
-  Choisissez-en une au lieu de saisir une URL ; la connexion choisie est vérifiée
-  par un test de connexion avant d'être enregistrée comme URL de base Plex
-  active.
-- **Manuelle.** Collez directement l'URL de base
-  (p. ex. `http://192.168.1.10:32400`) et un `X-Plex-Token`.
-
 ### Jellyfin
 
 Jellyfin a besoin d'une URL de base (`JELLYFIN_URL`) et d'un jeton d'accès,
@@ -194,16 +174,6 @@ donc la synchronisation, la découverte et l'application fonctionnent à
 l'identique — mais si vous rencontrez une bizarrerie propre à un serveur, merci
 d'ouvrir un ticket.
 :::
-
-### Emby
-
-Emby a besoin d'une URL de base (`EMBY_URL`) et d'un jeton d'accès, stocké comme
-clé API (`EMBY_API_KEY`). Définissez `SERVER_TYPE=emby` pour en faire le serveur
-actif. Comme Jellyfin, Emby vous laisse **vous identifier avec votre nom
-d'utilisateur et votre mot de passe** — PosterPilot les échange contre un jeton
-d'accès et le stocke (chiffré) pour que vous n'ayez pas à chercher une clé API,
-la saisie manuelle d'une clé API restant disponible en repli. Il n'y a ni
-connexion par PIN ni découverte des connexions.
 
 ## Clé TMDB
 
@@ -500,28 +470,6 @@ exporter explicitement un lot de support caviardé. Voir
 [Automatisation et récupération](../automation-recovery/) pour les modes de clé,
 l'état de préparation à la restauration et le retour en arrière.
 
-## Export Kometa
-
-Quand vous appliquez une couverture avec la méthode Kometa, PosterPilot écrit
-deux YAML compatibles Kometa/PMM (`url_poster` / `url_background`) dans le
-répertoire désigné par `KOMETA_ASSETS_DIR` (par défaut `/kometa` dans Docker).
-`posterpilot-movies.yml` utilise TMDB ; `posterpilot-shows.yml`, TVDB avec IMDb
-comme solution de repli. Si `KOMETA_CONFIG_PATH` est défini, le répertoire de
-sortie effectif est celui qui contient ce `config.yml`. Montez-le en
-lecture/écriture pour que Kometa puisse consommer les fichiers. Voir
-[Utilisation](../usage/).
-
-Cet export est un fichier de _métadonnées_. PosterPilot peut aussi gérer
-chirurgicalement le **`config.yml` propre** de Kometa — chaque connecteur de
-service, les collections par médiathèque, les overlays et opérations, les
-paramètres globaux et les webhooks, plus un éditeur brut pour tout le reste — et
-y raccorder le fichier typé correspondant. Le chemin physique et la référence
-`file:` visible par Kometa sont distincts ; configurez cette dernière avec
-`KOMETA_METADATA_PATH_PREFIX`. Tout cela vit sur sa propre
-[page du gestionnaire Kometa](/posterpilot/fr/kometa-config-sync/).
-
-![Gestionnaire Kometa de PosterPilot montrant le chemin de configuration, le mode de gestion et les sections de connexion](/posterpilot/screenshots/kometa-manager.webp)
-
 ## Langue
 
 La langue de l'interface est résolue à chaque requête : (1) le paramètre de
@@ -558,21 +506,9 @@ l'environnement, ils prennent la priorité et sont verrouillés dans l'interface
 
 | Variable                  | Paramètre                        | Par défaut                             | Signification                                                                                     |
 | ------------------------- | -------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `SERVER_TYPE`             | Type de serveur                  | `jellyfin`                             | Serveur multimédia actif : `jellyfin`, `emby` ou `plex`.                                          |
-| `PLEX_URL`                | URL Plex                         | —                                      | URL de base Plex, p. ex. `http://192.168.1.10:32400`.                                             |
-| `PLEX_TOKEN`              | Jeton Plex (secret)              | —                                      | Votre `X-Plex-Token`.                                                                             |
-| `PLEX_CLIENT_ID`          | Identifiant client Plex          | généré                                 | Identifiant stable par installation, envoyé à plex.tv pour la connexion par PIN / la découverte.  |
 | `JELLYFIN_URL`            | URL Jellyfin                     | —                                      | URL de base Jellyfin (quand `SERVER_TYPE=jellyfin`).                                              |
 | `JELLYFIN_API_KEY`        | Clé API Jellyfin (secret)        | —                                      | Clé API Jellyfin.                                                                                 |
-| `EMBY_URL`                | URL Emby                         | —                                      | URL de base Emby (quand `SERVER_TYPE=emby`).                                                      |
-| `EMBY_API_KEY`            | Clé API Emby (secret)            | —                                      | Clé API Emby.                                                                                     |
 | `TMDB_KEY`                | Clé TMDB (secret)                | —                                      | Clé API TMDB v3 **ou** jeton bearer/JWT v4 (détection automatique).                               |
-| `KOMETA_ASSETS_DIR`       | Répertoire des assets Kometa     | `./data/kometa` (`/kometa` dans Docker) | Répertoire où le YAML Kometa exporté est écrit.                                                   |
-| `KOMETA_CONFIG_PATH`      | Chemin de config Kometa          | —                                      | Chemin du `config.yml` propre à Kometa à gérer. Vide/non défini = gestionnaire Kometa désactivé.  |
-| `KOMETA_CONFIG_MODE`      | Mode de config Kometa            | `merge`                                | `merge` (chirurgical — préserve vos autres clés et commentaires) ou `own` (régénère tout le fichier). |
-| `KOMETA_SERVER_INSTANCE_ID` | Liaison Plex de Kometa         | `legacy-default`                       | Instance Plex nommée exacte utilisée par chaque aperçu/écriture Kometa ; les liaisons non-Plex sont rejetées. |
-| `KOMETA_METADATA_PATH_PREFIX` | Préfixe des métadonnées Kometa | `config`                              | Répertoire relatif visible par le runtime Kometa ; `.` utilise les noms de fichiers seuls. |
-| `DEFAULT_APPLY_METHOD`    | Méthode d'application par défaut | `both`                                 | Méthode d'application par défaut : `plex`, `kometa` ou `both`.                                    |
 | `INCLUDED_SECTIONS`       | Sections incluses                | toutes films/séries                    | Clés des sections de médiathèque à synchroniser ; séparées par des virgules (env) ou tableau JSON (persisté). Vide = toutes. |
 | `PROVIDER_MEDIUX`         | Fournisseur MediUX               | activé                                 | Active le fournisseur MediUX.                                                                     |
 | `PROVIDER_TMDB`           | Fournisseur TMDB                 | activé                                 | Active le fournisseur de visuels TMDB.                                                            |

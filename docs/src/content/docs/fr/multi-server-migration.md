@@ -85,13 +85,6 @@ capacités sont propres à chaque instance : un emplacement disponible sur Plex 
 
 ![Paramètres de serveur multimédia de PosterPilot listant deux serveurs connectés, le Plex par défaut actif et un Jellyfin en bonne santé, avec les actions de test, de désactivation et de déconnexion](/posterpilot/screenshots/settings-servers.webp)
 
-## Liaison Kometa
-
-Kometa est propre à Plex. Définissez `KOMETA_SERVER_INSTANCE_ID` ou choisissez la
-liaison Plex nommée dans les paramètres. La prévisualisation et la confirmation
-valident cette liaison. Sélectionner une instance Jellyfin ou Emby, ou emprunter
-silencieusement l'identifiant d'une autre instance Plex, est rejeté.
-
 ## Application de visuels entre serveurs
 
 L'application entre serveurs est toujours explicite. Une destination n'est éligible

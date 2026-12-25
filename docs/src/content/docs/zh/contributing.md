@@ -13,7 +13,7 @@ PosterPilot 是一个运行在 [Bun](https://bun.sh) 上的 SvelteKit 应用。
 
 ```sh
 bun install
-cp .env.example .env          # 填写 PLEX_URL / PLEX_TOKEN / TMDB_KEY（或使用设置界面）
+cp .env.example .env          # 填写 JELLYFIN_URL / JELLYFIN_API_KEY / TMDB_KEY（或使用设置界面）
 bun run db:generate           # 从 Drizzle schema 生成 SQL 迁移（已提交）
 bun run dev                   # http://localhost:5173
 ```

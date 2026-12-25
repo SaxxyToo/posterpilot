@@ -1,9 +1,9 @@
 ---
 title: Multi-server administration and migration
-description: Upgrade a single-server installation safely, manage named Plex/Jellyfin/Emby instances, and understand strict scope and cross-server apply contracts.
+description: Upgrade a single-server installation safely, manage named Jellyfin servers, and understand strict scope and cross-server apply contracts.
 ---
 
-PosterPilot can manage multiple named Plex, Jellyfin, and Emby instances while
+PosterPilot can manage multiple named Jellyfin servers while
 keeping libraries, items, jobs, revisions, collections, review state, and schedules
 strictly separated.
 
@@ -31,10 +31,17 @@ a destructive resync is not required. A fresh unconfigured installation creates 
 fake connection and continues to setup.
 
 :::note
-Legacy environment variables (`SERVER_TYPE`, `PLEX_*`, `JELLYFIN_*`, `EMBY_*`)
+Legacy environment variables (`JELLYFIN_URL`, `JELLYFIN_API_KEY`)
 describe the protected default connection. Additional named instances are created
 in Settings and stored with their own encrypted credentials; environment variables
 do not define an arbitrary list of servers.
+:::
+
+:::note[Upgrading from a Plex or Emby server]
+Plex and Emby are no longer supported. Those servers are switched off at startup and
+their automations paused; history stays until you disconnect and purge them. If the
+default server was Plex or Emby, signing in to Jellyfin in Settings turns it into a
+Jellyfin server.
 :::
 
 ## Post-upgrade checks
@@ -46,7 +53,7 @@ After startup:
 2. Run its connection test and then **Settings → Diagnostics**.
 3. Open Library, Review, Collections, Dashboard/jobs, and an item timeline. Counts
    and history should match the pre-upgrade installation.
-4. Confirm the selected libraries and Kometa Plex binding.
+4. Confirm the selected libraries.
 5. Run an incremental sync. Use full rescan only when you intentionally want every
    source item reread; it preserves revision history.
 
@@ -56,9 +63,8 @@ running against a partially copied database.
 
 ## Add and switch servers
 
-In **Settings → Servers**, choose **Add server**, enter a unique name, provider type,
-base URL, and provider-appropriate reusable credential, then test before adding.
-Plex uses a token; Jellyfin/Emby use an API key or access token. Stored secrets are
+In **Settings → Servers**, choose **Add server**, enter a unique name, base
+URL, and API key or access token, then test before adding. Stored secrets are
 never returned to the browser.
 
 When at least two enabled instances exist, use the shell switcher or **Make active**.
@@ -67,17 +73,8 @@ belong to their server and are not silently reused across an invalid scope.
 
 Jobs and schedules retain their named server. Independent jobs on different servers
 may run concurrently; overlapping work on one server is deduplicated or blocked.
-Capabilities are instance-specific, so a slot available on Plex may be unavailable
-on a Jellyfin/Emby version.
-
-![PosterPilot Media server settings listing two connected servers, the active Plex default and a healthy Jellyfin, with test, disable, and disconnect actions](/posterpilot/screenshots/settings-servers.webp)
-
-## Kometa binding
-
-Kometa is Plex-specific. Set `KOMETA_SERVER_INSTANCE_ID` or choose the named Plex
-binding in Settings. Preview and confirmation validate that binding. Selecting a
-Jellyfin/Emby instance, or silently borrowing another Plex instance's credential,
-is rejected.
+Capabilities are instance-specific, so a slot available on one Jellyfin version
+may be unavailable on another.
 
 ## Cross-server artwork application
 

@@ -35,13 +35,13 @@ Les volumes qui comptent :
   utilisez l'export Kometa.
 - **Le répertoire de configuration de Kometa** _(optionnel)_ — pour gérer le
   `config.yml` de Kometa lui-même avec le
-  [gestionnaire Kometa](/posterpilot/fr/kometa-config-sync/), montez ce répertoire
+  gestionnaire Kometa, montez ce répertoire
   en **lecture/écriture** et faites pointer `KOMETA_CONFIG_PATH` vers le
   `config.yml` qu'il contient (par ex. `/config/config.yml`). PosterPilot écrit
   `posterpilot-movies.yml` et `posterpilot-shows.yml` dans ce même répertoire
   physique ; `KOMETA_METADATA_PATH_PREFIX` décrit séparément les références vues
   par le runtime Kometa. Voir
-  [Monter la configuration de Kometa pour la synchronisation](#monter-la-configuration-de-kometa-pour-la-synchronisation).
+  Monter la configuration de Kometa pour la synchronisation.
 
 Le conteneur écoute par défaut sur le port **3000** (configurable via la variable
 d'environnement `PORT`). Publiez-le sur un port de l'hôte pour accéder à
@@ -80,38 +80,6 @@ ni l'historique. Suivez la
 [liste de contrôle de migration multi-serveur](/posterpilot/fr/multi-server-migration/)
 pour la validation post-mise à niveau et les consignes de retour arrière.
 
-## Monter la configuration de Kometa pour la synchronisation
-
-Le [gestionnaire Kometa](/posterpilot/fr/kometa-config-sync/) permet à PosterPilot
-de gérer le `config.yml` de Kometa lui-même. Pour l'utiliser, ce fichier doit être
-accessible et modifiable depuis l'intérieur du conteneur PosterPilot :
-
-1. **Montez le répertoire de configuration de Kometa en lecture/écriture.**
-   Montez (bind mount) dans le conteneur le répertoire de l'hôte qui contient le
-   `config.yml` de Kometa — par exemple sous `/config`. Les bind mounts sont en
-   lecture/écriture par défaut ; ne le marquez pas `:ro`, car le gestionnaire
-   écrit le fichier et laisse à côté une sauvegarde horodatée.
-2. **Faites pointer `KOMETA_CONFIG_PATH` vers le fichier monté** — par ex.
-   `/config/config.yml`. Le laisser vide garde le gestionnaire Kometa désactivé.
-
-Ce seul répertoire physique suffit : PosterPilot écrit les deux fichiers typés à
-côté de `config.yml`. Leurs valeurs `file:` doivent toutefois correspondre à la
-vue du **runtime Kometa**. La valeur par défaut
-`KOMETA_METADATA_PATH_PREFIX=config` produit
-`config/posterpilot-movies.yml` et `config/posterpilot-shows.yml`; `.` produit des
-noms seuls. N'utilisez ni chemin hôte ni chemin absolu du conteneur.
-Les montages peuvent porter des noms différents entre conteneurs tant que ces
-références correspondent à la vue de Kometa.
-
-:::caution
-Kometa lit le jeton Plex et la clé TMDB depuis `config.yml` en clair ; le
-gestionnaire écrit donc ces secrets dans le fichier (et dans ses sauvegardes) sur
-le volume monté. Gardez ce stockage digne de confiance et correctement protégé
-par des permissions. Voir
-[Gestionnaire Kometa](/posterpilot/fr/kometa-config-sync/) pour le comportement
-complet.
-:::
-
 ## Docker Compose (macOS)
 
 Créez un fichier `docker-compose.yml` :
@@ -138,24 +106,15 @@ services:
     environment:
       PORT: '3000'
       DATABASE_URL: file:/data/posterpilot.db
-      KOMETA_ASSETS_DIR: /kometa
       # Optional — you can also set these in the in-app Settings page instead:
-      PLEX_URL: ${PLEX_URL:-}
-      PLEX_TOKEN: ${PLEX_TOKEN:-}
+      JELLYFIN_URL: ${JELLYFIN_URL:-}
+      JELLYFIN_API_KEY: ${JELLYFIN_API_KEY:-}
       TMDB_KEY: ${TMDB_KEY:-}
       # Optional — derive the secrets encryption key (else auto-generated at data/.app-key):
       # APP_SECRET: ${APP_SECRET:-}
-      # Optional — manage Kometa's own config.yml (Kometa manager):
-      # KOMETA_CONFIG_PATH: /config/config.yml
-      # KOMETA_METADATA_PATH_PREFIX: config
-      # KOMETA_SERVER_INSTANCE_ID: legacy-default
     volumes:
       # Persistent app state (SQLite db + settings + history).
       - ./data:/data
-      # Mount your Kometa assets/config dir here so exported YAML is picked up.
-      - ./data/kometa:/kometa
-      # Optional — Kometa's config dir (read/write) for the Kometa manager.
-      # - ./data/kometa/config:/config
     restart: unless-stopped
 ```
 
@@ -192,7 +151,7 @@ Il préremplit l'image GHCR, le port de l'interface web, les volumes `/data` et
 TMDB, Fanart.tv, langue) — que vous pouvez tous configurer plus tard dans la page
 des paramètres.
 
-Pour utiliser aussi le [gestionnaire Kometa](/posterpilot/fr/kometa-config-sync/),
+Pour utiliser aussi le gestionnaire Kometa,
 ajoutez un mappage de chemin pour le répertoire de configuration de Kometa
 (lecture/écriture) et définissez `KOMETA_CONFIG_PATH` sur le `config.yml` monté —
 le même montage supplémentaire que dans les exemples Compose ci-dessous.
@@ -214,22 +173,14 @@ services:
     environment:
       PORT: '3000'
       DATABASE_URL: file:/data/posterpilot.db
-      KOMETA_ASSETS_DIR: /kometa
       # Optional — or configure these in the Settings page:
-      PLEX_URL: ${PLEX_URL:-}
-      PLEX_TOKEN: ${PLEX_TOKEN:-}
+      JELLYFIN_URL: ${JELLYFIN_URL:-}
+      JELLYFIN_API_KEY: ${JELLYFIN_API_KEY:-}
       TMDB_KEY: ${TMDB_KEY:-}
       # Optional — derive the secrets encryption key (else auto-generated at data/.app-key):
       # APP_SECRET: ${APP_SECRET:-}
-      # Optional — manage Kometa's own config.yml (Kometa manager):
-      # KOMETA_CONFIG_PATH: /config/config.yml
-      # KOMETA_METADATA_PATH_PREFIX: config
-      # KOMETA_SERVER_INSTANCE_ID: legacy-default
     volumes:
       - /mnt/user/appdata/posterpilot:/data
-      - /mnt/user/appdata/kometa/config:/kometa
-      # Optional — Kometa's config dir (read/write) for the Kometa manager.
-      # - /mnt/user/appdata/kometa/config:/config
     restart: unless-stopped
 ```
 

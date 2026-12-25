@@ -40,10 +40,6 @@ PosterPilot 可管理多个 Plex、Jellyfin 和 Emby 实例，同时严格隔离
 
 ![PosterPilot 媒体服务器设置页，列出两台已连接的服务器：处于活动状态的默认 Plex 与状态健康的 Jellyfin，并提供测试、停用和断开操作](/posterpilot/screenshots/settings-servers.webp)
 
-## Kometa 绑定
-
-Kometa 仅适用于 Plex。设置 `KOMETA_SERVER_INSTANCE_ID` 或在设置中选择命名 Plex 实例。预览会验证绑定；Jellyfin／Emby 或隐式借用另一 Plex 凭据会被拒绝。
-
 ## 跨服务器应用
 
 跨服务器应用始终是明确操作，必须共享精确 TMDB、IMDb 或 TVDB 标识；相似标题不够。预览会列出服务器／项目、能力、槽位、当前状态、选择和跳过项。每个目的地都有独立修订和验证。

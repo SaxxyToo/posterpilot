@@ -14,7 +14,7 @@ PosterPilot は [Bun](https://bun.sh) 上で動作する SvelteKit アプリで�
 
 ```sh
 bun install
-cp .env.example .env          # PLEX_URL / PLEX_TOKEN / TMDB_KEY を記入（または設定 UI を使用）
+cp .env.example .env          # JELLYFIN_URL / JELLYFIN_API_KEY / TMDB_KEY を記入（または設定 UI を使用）
 bun run db:generate           # Drizzle スキーマから SQL マイグレーションを生成（すでにコミット済み）
 bun run dev                   # http://localhost:5173
 ```

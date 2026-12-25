@@ -53,12 +53,6 @@ independiente puede ejecutarse en paralelo. Las capacidades dependen de cada ins
 
 ![Ajustes de Servidor multimedia de PosterPilot con dos servidores conectados, el Plex predeterminado activo y un Jellyfin correcto, con acciones de probar, desactivar y desconectar](/posterpilot/screenshots/settings-servers.webp)
 
-## Vinculación de Kometa
-
-Kometa es específico de Plex. Define `KOMETA_SERVER_INSTANCE_ID` o elige una instancia
-Plex en Ajustes. La vista previa valida el vínculo; Jellyfin/Emby y tomar credenciales
-de otro Plex implícitamente se rechazan.
-
 ## Aplicación entre servidores
 
 Siempre es explícita y exige un identificador TMDB, IMDb o TVDB exacto; un título

@@ -55,13 +55,6 @@ PosterPilot はシークレット設定（メディアサーバーのトーク�
 捨てずに保護された名前付き **Default server** へ移行します。
 [複数サーバー移行チェックリスト](../multi-server-migration/)に従ってください。
 
-## Kometa 設定のマウント
-
-[Kometa マネージャー](../kometa-config-sync/)を使うには、`config.yml` のディレクトリを
-読み書き可能でマウントし、例として `KOMETA_CONFIG_PATH=/config/config.yml` を設定します。
-`posterpilot-movies.yml` と `posterpilot-shows.yml` は物理的に同じ場所へ書かれます。
-`KOMETA_METADATA_PATH_PREFIX`（既定 `config`）は別に、Kometa の実行環境から見える相対参照を指定します。物理パスではありません。平文の Kometa シークレットを含むため、ボリュームの権限を保護してください。
-
 ## Docker Compose（macOS）
 
 `docker-compose.yml` を作成します：
@@ -88,18 +81,15 @@ services:
     environment:
       PORT: '3000'
       DATABASE_URL: file:/data/posterpilot.db
-      KOMETA_ASSETS_DIR: /kometa
       # 任意 — 代わりにアプリ内の設定ページでこれらを設定することもできます:
-      PLEX_URL: ${PLEX_URL:-}
-      PLEX_TOKEN: ${PLEX_TOKEN:-}
+      JELLYFIN_URL: ${JELLYFIN_URL:-}
+      JELLYFIN_API_KEY: ${JELLYFIN_API_KEY:-}
       TMDB_KEY: ${TMDB_KEY:-}
       # 任意 — シークレット暗号化キーを導出します（未設定の場合は data/.app-key に自動生成）:
       # APP_SECRET: ${APP_SECRET:-}
     volumes:
       # 永続的なアプリの状態（SQLite db + 設定 + 履歴）。
       - ./data:/data
-      # エクスポートされた YAML が取り込まれるよう、Kometa のアセット／設定ディレクトリをここにマウントします。
-      - ./data/kometa:/kometa
     restart: unless-stopped
 ```
 
@@ -149,16 +139,14 @@ services:
     environment:
       PORT: '3000'
       DATABASE_URL: file:/data/posterpilot.db
-      KOMETA_ASSETS_DIR: /kometa
       # 任意 — または設定ページでこれらを構成します:
-      PLEX_URL: ${PLEX_URL:-}
-      PLEX_TOKEN: ${PLEX_TOKEN:-}
+      JELLYFIN_URL: ${JELLYFIN_URL:-}
+      JELLYFIN_API_KEY: ${JELLYFIN_API_KEY:-}
       TMDB_KEY: ${TMDB_KEY:-}
       # 任意 — シークレット暗号化キーを導出します（未設定の場合は data/.app-key に自動生成）:
       # APP_SECRET: ${APP_SECRET:-}
     volumes:
       - /mnt/user/appdata/posterpilot:/data
-      - /mnt/user/appdata/kometa/config:/kometa
     restart: unless-stopped
 ```
 

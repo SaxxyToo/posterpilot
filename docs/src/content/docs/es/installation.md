@@ -63,16 +63,6 @@ Las actualizaciones ejecutan migraciones aditivas. Una instalación de un servid
 se convierte en un **Servidor predeterminado** nombrado y protegido, sin descartar
 elementos ni historial. Sigue la [lista de migración multiservidor](../multi-server-migration/).
 
-## Montar la configuración de Kometa
-
-Para usar el [Gestor de Kometa](../kometa-config-sync/), monta con lectura/escritura
-el directorio que contiene `config.yml` y define, por ejemplo,
-`KOMETA_CONFIG_PATH=/config/config.yml`. `posterpilot-movies.yml` y
-`posterpilot-shows.yml` se escriben físicamente junto a ese archivo.
-`KOMETA_METADATA_PATH_PREFIX` (por defecto `config`) define por separado las
-referencias relativas visibles desde el runtime de Kometa; no es una ruta física.
-El volumen contiene secretos Kometa en texto plano, así que protege sus permisos.
-
 ## Docker Compose (macOS)
 
 Crea un `docker-compose.yml`:
@@ -99,18 +89,15 @@ services:
     environment:
       PORT: '3000'
       DATABASE_URL: file:/data/posterpilot.db
-      KOMETA_ASSETS_DIR: /kometa
       # Opcional — también puedes definir estos valores en la página de Ajustes de la app:
-      PLEX_URL: ${PLEX_URL:-}
-      PLEX_TOKEN: ${PLEX_TOKEN:-}
+      JELLYFIN_URL: ${JELLYFIN_URL:-}
+      JELLYFIN_API_KEY: ${JELLYFIN_API_KEY:-}
       TMDB_KEY: ${TMDB_KEY:-}
       # Opcional — deriva la clave de cifrado de secretos (si no, se autogenera en data/.app-key):
       # APP_SECRET: ${APP_SECRET:-}
     volumes:
       # Estado persistente de la app (base de datos SQLite + ajustes + historial).
       - ./data:/data
-      # Monta aquí tu directorio de assets/config de Kometa para recoger el YAML exportado.
-      - ./data/kometa:/kometa
     restart: unless-stopped
 ```
 
@@ -163,16 +150,14 @@ services:
     environment:
       PORT: '3000'
       DATABASE_URL: file:/data/posterpilot.db
-      KOMETA_ASSETS_DIR: /kometa
       # Opcional — o configura estos valores en la página de Ajustes:
-      PLEX_URL: ${PLEX_URL:-}
-      PLEX_TOKEN: ${PLEX_TOKEN:-}
+      JELLYFIN_URL: ${JELLYFIN_URL:-}
+      JELLYFIN_API_KEY: ${JELLYFIN_API_KEY:-}
       TMDB_KEY: ${TMDB_KEY:-}
       # Opcional — deriva la clave de cifrado de secretos (si no, se autogenera en data/.app-key):
       # APP_SECRET: ${APP_SECRET:-}
     volumes:
       - /mnt/user/appdata/posterpilot:/data
-      - /mnt/user/appdata/kometa/config:/kometa
     restart: unless-stopped
 ```
 

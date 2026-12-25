@@ -54,13 +54,6 @@ PosterPilot 会对密钥设置（媒体服务器 token 和提供方 API 密钥�
 升级会运行增量数据库迁移。单服务器安装会迁移为受保护的命名 **Default server**，
 不会丢弃项目或历史。请遵循[多服务器迁移检查表](../multi-server-migration/)。
 
-## 挂载 Kometa 配置
-
-使用 [Kometa 管理器](../kometa-config-sync/)时，请把 `config.yml` 所在目录以
-可读写方式挂载，并设置如 `KOMETA_CONFIG_PATH=/config/config.yml`。
-`posterpilot-movies.yml` 和 `posterpilot-shows.yml` 会实际写在同一目录。
-`KOMETA_METADATA_PATH_PREFIX`（默认 `config`）另外指定 Kometa 运行时可见的相对引用，并不是物理路径。该卷包含 Kometa 明文密钥，请保护文件权限。
-
 ## Docker Compose（macOS）
 
 创建一个 `docker-compose.yml`：
@@ -87,18 +80,15 @@ services:
     environment:
       PORT: '3000'
       DATABASE_URL: file:/data/posterpilot.db
-      KOMETA_ASSETS_DIR: /kometa
       # 可选——你也可以改为在应用内的设置页面中设置这些：
-      PLEX_URL: ${PLEX_URL:-}
-      PLEX_TOKEN: ${PLEX_TOKEN:-}
+      JELLYFIN_URL: ${JELLYFIN_URL:-}
+      JELLYFIN_API_KEY: ${JELLYFIN_API_KEY:-}
       TMDB_KEY: ${TMDB_KEY:-}
       # 可选——派生静态加密密钥（否则会在 data/.app-key 自动生成）：
       # APP_SECRET: ${APP_SECRET:-}
     volumes:
       # 持久化应用状态（SQLite 数据库 + 设置 + 历史）。
       - ./data:/data
-      # 在此挂载你的 Kometa 资产/配置目录，以便拾取导出的 YAML。
-      - ./data/kometa:/kometa
     restart: unless-stopped
 ```
 
@@ -149,16 +139,14 @@ services:
     environment:
       PORT: '3000'
       DATABASE_URL: file:/data/posterpilot.db
-      KOMETA_ASSETS_DIR: /kometa
       # 可选——或在设置页面中配置这些：
-      PLEX_URL: ${PLEX_URL:-}
-      PLEX_TOKEN: ${PLEX_TOKEN:-}
+      JELLYFIN_URL: ${JELLYFIN_URL:-}
+      JELLYFIN_API_KEY: ${JELLYFIN_API_KEY:-}
       TMDB_KEY: ${TMDB_KEY:-}
       # 可选——派生静态加密密钥（否则会在 data/.app-key 自动生成）：
       # APP_SECRET: ${APP_SECRET:-}
     volumes:
       - /mnt/user/appdata/posterpilot:/data
-      - /mnt/user/appdata/kometa/config:/kometa
     restart: unless-stopped
 ```
 

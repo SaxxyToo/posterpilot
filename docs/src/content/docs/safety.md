@@ -9,8 +9,7 @@ write artwork by themselves.
 
 ## The write contract
 
-For direct media-server artwork, Kometa metadata, custom uploads, collection
-operations, and Kometa `config.yml` changes, the safe path is:
+For artwork, custom uploads, and collection operations, the safe path is:
 
 1. **Stage** the artwork or configuration input.
 2. **Preview** the exact targets, destinations, slots, writes, and skips.
@@ -21,7 +20,7 @@ operations, and Kometa `config.yml` changes, the safe path is:
 5. **Verify** each destination after writing.
 6. **Record** a destination- and slot-specific revision, including failures.
 
-If the selection, target artwork, collection membership, Kometa file, destination,
+If the selection, target artwork, collection membership, destination,
 or another bound input changes after preview, confirmation is rejected. Request a
 fresh preview; do not retry an old confirmation token.
 
@@ -38,8 +37,7 @@ short-lived, single-use, and executed frozen.
 
 Before a planned mutation, PosterPilot records the prior state for the affected
 slot. Where the media-server provider can read the image bytes, it stores a local,
-content-addressed snapshot under the application data directory. Kometa revisions
-retain the previous managed YAML value, including the fact that it was absent.
+content-addressed snapshot under the application data directory.
 
 The timeline is append-only. Applying again or undoing does not erase the original
 attempt. An uploaded file is represented by a safe content identity; credentials
@@ -53,17 +51,15 @@ before confirming it.
 
 ## Verification states
 
-- **Exact** — the destination can be compared with the intended content or exact
-  managed YAML value.
+- **Exact** — the destination can be compared with the intended content.
 - **Best effort** — the provider exposes a stable changed image identity, but not
   byte-for-byte evidence.
 - **Failed or unavailable** — the write failed, the destination differs, or the
   provider could not supply enough evidence. This is never shown as verified
   success.
 
-Server and Kometa outcomes remain independent. A “Both” operation can therefore be
-partially successful, and season or episode failures do not hide successful sibling
-slots.
+Each slot's outcome is independent: a season or episode failure does not hide
+successful sibling slots.
 
 ## Partial failures and retries
 
@@ -88,18 +84,10 @@ whole collection, say — reports progress and resumes after a restart instead o
 dying with the request that started it.
 
 Undo is scoped: restoring one season does not change the show poster or another
-season; restoring Kometa-managed metadata does not rewrite unrelated YAML. Mixed
+season. Mixed
 results remain visible and independently retryable.
 
 ![PosterPilot artwork history timeline showing a verified applied revision with one entry per destination and slot, each with its own undo action](/posterpilot/screenshots/item-artwork-history.webp)
-
-## Kometa configuration safety
-
-Structured sync, raw YAML save, and backup restore each have their own preview and
-confirmation. Diffs shown in the browser redact managed secrets. A confirmed write
-uses an atomic backup-and-replace path; stale, expired, changed, or reused plans write
-nothing. See the [Kometa manager](../kometa-config-sync/) for the file layout and
-plain-text secret warning.
 
 ## Safe operating habits
 

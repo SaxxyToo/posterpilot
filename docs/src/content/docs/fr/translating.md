@@ -54,7 +54,7 @@ Vous pouvez aussi modifier un catalogue à la main : copiez une nouvelle clé de
 une PR.
 
 - Gardez les clés identiques à la source ; ne traduisez que les **valeurs**.
-- Laissez les noms propres techniques non traduits : **Plex, MediUX, TMDB, Kometa,
+- Laissez les noms propres techniques non traduits : **Jellyfin, MediUX, TMDB,
   Fanart.tv**.
 
 ## Comment la langue active est choisie

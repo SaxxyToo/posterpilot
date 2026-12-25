@@ -53,7 +53,7 @@ También puedes editar un catálogo a mano: copia una nueva clave de
 `messages/en.json` a `messages/<locale>.json`, traduce el valor y abre una PR.
 
 - Mantén las claves idénticas a las de la fuente; traduce solo los **valores**.
-- Deja sin traducir los nombres propios técnicos: **Plex, MediUX, TMDB, Kometa,
+- Deja sin traducir los nombres propios técnicos: **Jellyfin, MediUX, TMDB,
   Fanart.tv**.
 
 ## Cómo se elige el idioma activo

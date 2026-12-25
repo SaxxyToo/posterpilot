@@ -1,6 +1,6 @@
 ---
 title: Usage
-description: Run the setup wizard, sync a library, repair TMDB matches, find covers across providers, apply them via the media-server API or Kometa export, read artwork coverage, build custom sets, filter and sort the library, and read the Activity log.
+description: Run the setup wizard, sync a library, repair TMDB matches, find covers across providers, apply them to Jellyfin, read artwork coverage, build custom sets, filter and sort the library, and read the Activity log.
 ---
 
 This page walks through the day-to-day workflow once PosterPilot is
@@ -13,11 +13,8 @@ On a fresh install a banner points you at the wizard at `/setup`. It walks you
 through six steps in order, persisting each as you go:
 
 1. **Language** — pick the UI locale.
-2. **Media server** — choose Plex, Jellyfin, or Emby. For Plex you can sign in
-   with a PIN (PosterPilot shows a code and an authorization link, then stores the
-   acquired token for you) and pick a discovered local/remote connection. Jellyfin
-   and Emby take a server URL and let you **sign in with your username and
-   password** — PosterPilot exchanges them for an access token, so you never have
+2. **Media server** — enter your Jellyfin URL and **sign in with your username and
+   password**. PosterPilot exchanges them for an access token, so you never have
    to hunt down an API key (the password is used only for that one request and is
    never stored; pasting a key by hand stays available as a fallback). A **Test**
    button verifies the connection.
@@ -87,8 +84,7 @@ item with its job detail and retry action.
 
 ## Correct a TMDB match
 
-Everything downstream — which artwork is even looked for, which Kometa entry is
-written, how two copies of one title are recognized as the same title — hangs off the
+Everything downstream — which artwork is even looked for, how two copies of one title are recognized as the same title — hangs off the
 TMDB identity PosterPilot resolved for an item. This section is about getting that
 identity right and repairing it when it is wrong.
 
@@ -196,7 +192,7 @@ The synced library renders as a poster grid with a Notion-style toolbar. You can
   rating, genre, missing poster, any artwork availability, true MediUX availability, change
   state (unchanged / still on the default poster), and ignored state. The Filter
   button shows a badge with the number of active facets.
-- **Filter by artwork coverage** — _Applied on this server_, _Exported to Kometa_,
+- **Filter by artwork coverage** — _Applied on this server_,
   _Needs artwork_, or _Coverage unknown_. Review carries the same control, and the
   values mean the same thing in both places, so a link is portable. Read
   [Artwork coverage](#artwork-coverage) before relying on them: they are claims about
@@ -204,7 +200,7 @@ The synced library renders as a poster grid with a Notion-style toolbar. You can
 - **Sort** from the **Sort** popover by title, release year, rating, runtime,
   most-recently-changed, or date added to the media server, with an independent
   ascending/descending toggle. The wall opens with the sort configured in
-  **Settings → Kometa & advanced** (default: title); an explicit choice in the
+  **Settings → Advanced** (default: title); an explicit choice in the
   toolbar always wins.
 - Each active filter and the sort show up as **removable chips** below the toolbar
   — click a chip's ✕ to drop just that one, or **Clear all** to reset everything.
@@ -300,7 +296,7 @@ persists nothing, and changes no slot.
 ![The enlarged artwork preview showing one poster in full, with its provider, dimensions and language, and previous/next controls](/posterpilot/screenshots/artwork-preview.webp)
 
 The dialog shows the **canonical asset** — the exact file that would be uploaded to
-your server or written into the Kometa YAML — complete and uncropped, with the
+your server — complete and uncropped, with the
 provenance a bare image cannot convey: provider, pixel dimensions, and language where
 the provider reports one. Providers that never tag a language (MediUX, ThePosterDB)
 get no language line at all, because "no language tag" would describe the source
@@ -382,54 +378,28 @@ poster/background plus counts of staged seasons and episodes — and a single
 
 ## Apply a cover
 
-Apply a staged selection with the method you choose, selectable per apply action
-with a configurable default (`DEFAULT_APPLY_METHOD`, default `both`). Every method
-first creates an exact preview. Review its server/Kometa operations and skips, then
-use the separate confirmation action. The expiring single-use plan is bound to the
-selection, destination, current artwork, and source state:
-
-- **Media server (direct).** Captures the prior slot, uploads through the active
-  named provider, locks where supported, rereads the result, and records exact or
-  best-effort verification according to that instance's capabilities.
-- **Kometa export.** Writes Kometa/PMM-compatible YAML — `url_poster` (and
-  `url_background` when a background is staged) — into the configured Kometa
-  output directory, without contacting the media server. Movies use TMDB ids with
-  IMDb fallback; shows use TVDB ids with IMDb fallback. Your
-  existing Kometa instance applies the covers on its next run. Re-applying updates
-  the entry in place rather than duplicating it.
-- **Both.** Performs the direct upload _and_ writes the Kometa YAML, recording each
-  outcome independently so a partial failure is visible.
+Applying a staged selection first creates an exact preview. Review its writes and
+skips, then use the separate confirmation action. The expiring single-use plan is
+bound to the selection, destination, current artwork, and source state. PosterPilot
+captures the prior slot, uploads to the active server, rereads the result, and
+records exact or best-effort verification according to that server's capabilities.
 
 A warning-free plan applies in a single click: when the preview carries no
 skipped targets and at least one write, PosterPilot issues the confirmation for
 you in the same action. Any skip brings back the explicit confirmation step, and
 **Apply and next** always keeps its dialog.
 
-A single apply writes **every staged slot** — show, seasons, and episodes — with
-the chosen method(s). For direct upload, PosterPilot resolves each season and
+A single apply writes **every staged slot** — show, seasons, and episodes.
+PosterPilot resolves each season and
 episode child on the media server by number and uploads to it; a staged slot whose
 season or episode has no matching child on the server is skipped and reported
 rather than failing the whole apply, and one child's failure never aborts the rest.
-The Kometa export nests staged season posters under `seasons:` (keyed by season
-number) and staged episode title cards under `episodes:` (keyed by episode number),
-alongside the show-level `url_poster` / `url_background`. A season **background** is
-applied via the direct method only — it is omitted from the YAML.
 
-Every destination and slot — success or failure — is recorded in the append-only
+Every slot — success or failure — is recorded in the append-only
 artwork timeline with safe provenance, prior state, outcome, verification, and
 timestamp. If a bound input changes after preview, confirmation writes nothing and
 requires a new preview. Read [Safety, verification, and undo](../safety/) for the
 full contract.
-
-### How Kometa consumes the export
-
-PosterPilot writes `posterpilot-movies.yml` and `posterpilot-shows.yml` into its
-Kometa output directory. Movie entries use TMDB ids, falling back to IMDb when
-TMDB is unavailable; show entries use TVDB ids, falling back to IMDb when TVDB is
-unavailable. Wire the matching file into each
-Kometa library under `metadata_files`. The [Kometa manager](../kometa-config-sync/)
-can maintain those references and explains why the physical output path is
-separate from Kometa's runtime-visible `file:` prefix.
 
 ## Artwork coverage
 
@@ -438,34 +408,19 @@ question — _what is true right now_ — and the two can disagree, which is exa
 they are separate. Every item page carries an **Artwork coverage** panel under the
 hero, and both the library wall and Review can be filtered by it.
 
-![The artwork coverage panel on an item, with the media server and Kometa metadata destinations reported separately](/posterpilot/screenshots/item-coverage.webp)
+![The artwork coverage panel on an item](/posterpilot/screenshots/item-coverage.webp)
 
-### Two destinations, never merged
+### What it reports
 
-Coverage is always reported **per destination**, in two panels side by side:
+The panel covers artwork PosterPilot uploaded to your server. Exports made by an
+earlier version for Kometa still show in their own **Kometa metadata** panel, as
+history; they never count as applied.
 
-- **Media server** — artwork PosterPilot uploaded to Plex, Jellyfin, or Emby.
-- **Kometa metadata** — entries PosterPilot wrote into its Kometa YAML files.
-
-The panels are never folded into one verdict, and their counts are never added
-together. This is the distinction the whole panel exists to protect:
-
-:::caution[Exporting to Kometa is not applying artwork]
-An export is a line in a YAML file on disk. Writing that line proves the file was
-written. It does not prove that Kometa ever ran, that Kometa read the file, that your
-media server accepted the result, or that the URL still resolves. PosterPilot says so
-in the panel — _"Exported to Kometa. PosterPilot cannot confirm Kometa applied it."_ —
-and it never promotes an export into a server claim. If you apply with the Kometa
-method only, the Media server panel will keep saying nothing was applied there, and
-that is a correct statement, not a bug.
-:::
-
-The same rule governs copies of a title. A film that exists on two servers, or twice
+Copies of a title are separate. A film that exists on two servers, or twice
 on one server because it sits in both `Movies` and `Movies 4K`, is several copies with
 independent evidence — a poster applied to one proves nothing about the other. When a
-title has more than one copy, the header reports the count **per destination**
-("1 of 2 copies covered"), never a single combined figure: one copy applied to a
-server plus a different copy exported to Kometa is not "2 of 2".
+title has more than one copy, the header reports the count
+("1 of 2 copies covered").
 
 Each slot inside a panel — the poster, the background, each season, each episode —
 keeps its own status too. A show whose poster is verified on the server and whose
@@ -476,30 +431,28 @@ episode title cards are not says exactly that, rather than resolving to one badg
 | State                           | Meaning                                                                                                                                                               |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Applied on this server**      | We wrote it, and the fingerprint we expected still matches what the server serves right now. This is the only state that is positive, verified proof at a media server. |
-| **Exported to Kometa**          | The current metadata file carries this slot's URL. A file on disk — see the caution above.                                                                              |
 | **Applied, not verified**       | We wrote it, and the current server state could not be checked. History exists; proof does not.                                                                         |
 | **Changed outside PosterPilot** | We wrote it, and something has since replaced it. Its own state, not a synonym for anything else.                                                                       |
 | **Not applied by PosterPilot**  | A reliable observation found no evidence that we put artwork here.                                                                                                      |
-| **Coverage unknown**            | We could not observe reliably — an unreadable Kometa file, a media server we could not reach, incomplete history.                                                       |
+| **Coverage unknown**            | We could not observe reliably — a media server we could not reach, incomplete history.                                                       |
 
 Three of those wordings are load-bearing, and reading them loosely will mislead you:
 
 **"Not applied by PosterPilot" is not "has no artwork."** It is a statement about what
-_we_ did, never about what your server holds. A title you postered by hand in Plex
+_we_ did, never about what your server holds. A title you postered by hand in Jellyfin
 years ago reads as not applied here — and it has a perfectly good poster. There is
 deliberately no coverage state, and no filter value, that claims a title has no
 artwork, because PosterPilot cannot know that.
 
 **"Changed outside PosterPilot" is its own answer.** Something replaced our artwork —
-Plex's own agent, another tool, a person. Reading that as "missing" and re-applying
+Jellyfin's own refresh, another tool, a person. Reading that as "missing" and re-applying
 means never finding out what keeps overwriting your library.
 
 **A failed read is "unknown", never "not applied."** "We could not check" and "we
 checked and it is not there" are different facts, and conflating them is how a fully
-covered library gets reported as empty and invites you to re-export everything. So an
-unreadable Kometa file, a directory PosterPilot cannot resolve, or history it could
-not read in full all produce _unknown_ — a missing file, which is a reliable
-observation, does not.
+covered library gets reported as empty and invites you to re-apply everything. So a
+server PosterPilot could not reach, or history it could not read in full, produces
+_unknown_.
 
 ### Filtering by coverage
 
@@ -508,11 +461,10 @@ observation, does not.
 The library wall and Review share one **Artwork coverage** control:
 
 - **Applied on this server** — at least one slot is verified on the active server.
-- **Exported to Kometa** — at least one slot appears in the current metadata file.
-- **Needs artwork** — covered at _neither_ destination. Titles PosterPilot has never
+- **Needs artwork** — not covered on the server. Titles PosterPilot has never
   touched match this, which a status lookup alone could not achieve.
 - **Coverage unknown** — at least one slot whose evidence is indeterminate: _Coverage
-  unknown_ at either destination, or _Applied, not verified_ on the server.
+  unknown_ or _Applied, not verified_.
 
 Note the "at least one slot": a show with a poster applied and no title cards matches
 _Applied on this server_. The filter finds titles worth opening; the item page's panel
@@ -523,11 +475,10 @@ leaving you on a blank grid wondering which control emptied it.
 
 ### How coverage stays current
 
-Coverage is a projection rebuilt from three sources it does not own: the append-only
-revision ledger, the current per-slot observation of your server, and the Kometa files
-on disk. It is re-derived after an apply, an undo, a sync, and a Kometa migration or
-config write — and, because nothing notifies PosterPilot when someone re-posters a
-title directly in Plex, an item page whose evidence is older than **15 minutes**
+Coverage is a projection rebuilt from two sources it does not own: the append-only
+revision ledger and the current per-slot observation of your server. It is re-derived
+after an apply, an undo, and a sync — and, because nothing notifies PosterPilot when someone re-posters a
+title directly in Jellyfin, an item page whose evidence is older than **15 minutes**
 re-observes the server as you open it.
 
 Two consequences follow from that design, and both are intentional:
@@ -535,15 +486,15 @@ Two consequences follow from that design, and both are intentional:
 - **A refresh never fails the thing that triggered it.** An apply that succeeded and
   then could not update the projection is still a successful apply. The cost is
   staleness, which the next trigger repairs.
-- **Reconciling coverage changes nothing else.** It writes no artwork, no YAML, no
+- **Reconciling coverage changes nothing else.** It writes no artwork, no
   match, and it never marks anything reviewed. Where you are in your queue is your
   statement; what is true at a destination is PosterPilot's — and one must not edit
   the other.
 
 ## Artwork history and undo
 
-The item timeline separates direct-server and Kometa outcomes for show/movie,
-season, and episode slots. Use an available timeline action to preview undo for one
+The item timeline separates outcomes for show/movie, season, and episode
+slots. Use an available timeline action to preview undo for one
 revision, a season, or the item. The preview lists exact restorations and unavailable
 slots; confirmation restores only that frozen scope, verifies where supported, and
 appends a new undo revision instead of deleting history.
@@ -561,15 +512,7 @@ background slot that together form a custom "set":
   candidate routes it to the background slot — automatically, by kind.
 - Each slot can also be filled from a **pasted image URL** or an **uploaded image
   file**. File upload itself uses preview then confirmation and validates type/size.
-- Applying the builder applies both staged pieces in one action via your chosen
-  method.
-
-:::note[Uploads are server-only]
-A URL-based custom cover can be applied via both the media server and Kometa. An
-**uploaded file** can only be applied via the media server — a binary upload
-cannot be expressed as a Kometa YAML URL, so it is omitted from the Kometa export
-and the limitation is made visible rather than writing an invalid entry.
-:::
+- Applying the builder applies both staged pieces in one action.
 
 :::note[Custom URLs are fetched by PosterPilot, not by the media server]
 Before any apply, PosterPilot downloads the staged URL itself so the exact bytes
@@ -596,7 +539,7 @@ scoring that drives the suggested pre-selection on the item view. Ignored items 
 left out of the selection.
 
 Before a bulk apply runs, an **exact preview** freezes target IDs, selected
-candidates, uploads, Kometa exports, current-state identities, and skips. It may
+candidates, uploads, current-state identities, and skips. It may
 perform non-destructive discovery to build the plan, but confirmation executes only
 the frozen operations. Bulk apply then
 processes items **concurrently** (bounded by the Apply concurrency setting), so
@@ -605,7 +548,7 @@ large batches finish faster, with the same live progress and cancellation.
 ## FUN experiments
 
 **FUN** is an opt-in section for library experiments (enable it with the FUN
-toggle in **Settings → Kometa & advanced**, or `FUN_ENABLED=true`). Until then it
+toggle in **Settings → Advanced**, or `FUN_ENABLED=true`). Until then it
 stays completely hidden — no nav entry, and its page returns 404.
 
 The hub includes an up-to-three-choice shareable picker (filters, presets, blind and

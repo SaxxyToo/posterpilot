@@ -38,7 +38,7 @@ export default defineConfig({
 		starlight({
 			title: 'PosterPilot',
 			description:
-				'Self-hosted web app to browse a Plex/Jellyfin/Emby library, find artwork covers across multiple providers, and apply them to your media server and/or via Kometa YAML.',
+				'Self-hosted web app to browse your Jellyfin library, find artwork covers across multiple providers, and apply them to your server.',
 			// Match the app's locales. English is the root locale, so it stays at
 			// /posterpilot/ with no /en prefix; the others get a /<locale>/ prefix.
 			// Starlight adds a language picker to the header automatically and falls
@@ -192,17 +192,6 @@ export default defineConfig({
 								fr: 'Migration multi-serveurs'
 							},
 							link: '/multi-server-migration/'
-						},
-						{
-							label: 'Kometa manager',
-							translations: {
-								es: 'Gestor de Kometa',
-								zh: 'Kometa 管理器',
-								ja: 'Kometa マネージャー',
-								'pt-BR': 'Gerenciador do Kometa',
-								fr: 'Gestionnaire Kometa'
-							},
-							link: '/kometa-config-sync/'
 						}
 					]
 				},
