@@ -17,6 +17,8 @@ import {
 	type ServerInstanceConnection,
 	type ServerInstanceSummary
 } from '$lib/server/server-instances';
+import { MEDIUX_API } from '$lib/server/mediux/client';
+import { USER_AGENT } from '$lib/server/ua';
 import { tmdbAuth } from '$lib/server/tmdb/auth';
 import { createDiagnosticHistoryStore } from './history';
 import { probePath } from './path';
@@ -155,7 +157,11 @@ function providerRemoteCheck(provider: ProviderId, config: AppConfig): () => Pro
 		case 'mediux':
 			return () =>
 				remoteCheck(() =>
-					fetchText('https://mediux.pro/', { retries: 0, timeoutMs: CHECK_TIMEOUT_MS })
+					fetchText(`${MEDIUX_API}/config`, {
+						headers: { 'User-Agent': USER_AGENT },
+						retries: 0,
+						timeoutMs: CHECK_TIMEOUT_MS
+					})
 				);
 		case 'theposterdb':
 			return () =>

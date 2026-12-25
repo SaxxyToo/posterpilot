@@ -3,8 +3,8 @@ import { version } from '$lib/version';
 /**
  * Outbound User-Agent strings, identifying PosterPilot to upstreams.
  *
- * API calls use the clean identifier. Scrape-protected sources (MediUX,
- * ThePosterDB) keep a browser-like prefix so they still pass bot filtering, with
+ * API calls (including MediUX) use the clean identifier. ThePosterDB, which is
+ * scraped, keeps a browser-like prefix so it still passes bot filtering, with
  * our identifier appended so the source can see the traffic is from this tool.
  */
 

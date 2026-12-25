@@ -648,13 +648,11 @@ describe('ArtworkApplyCoordinator', () => {
 			await subject.prepareOperation(planned, { server });
 			const converted = await subject
 				.recordOutcome(planned, successfulWrite(planned), { server })
-				.catch(
-					(error: unknown): ApplyOperationExecutionResult => ({
-						...successfulWrite(planned),
-						status: 'failed',
-						error: `Outcome record failed: ${error instanceof Error ? error.message : String(error)}`
-					})
-				);
+				.catch((error: unknown): ApplyOperationExecutionResult => ({
+					...successfulWrite(planned),
+					status: 'failed',
+					error: `Outcome record failed: ${error instanceof Error ? error.message : String(error)}`
+				}));
 
 			expect(converted).toMatchObject({
 				status: 'failed',
@@ -1398,6 +1396,9 @@ describe('preflightServerArtwork', () => {
 
 describe('trustedProviderArtworkUrl', () => {
 	it('trusts each provider only on its actual asset hosts', () => {
+		expect(trustedProviderArtworkUrl('https://img.mediux.io/assets/original/1.jpg', 'mediux')).toBe(
+			true
+		);
 		expect(trustedProviderArtworkUrl('https://api.mediux.pro/assets/1', 'mediux')).toBe(true);
 		expect(trustedProviderArtworkUrl('https://image.tmdb.org/t/p/original/1.jpg', 'tmdb')).toBe(
 			true

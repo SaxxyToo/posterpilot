@@ -1,121 +1,84 @@
-import { describe, it, expect } from 'vitest';
-import {
-	decodeRscPayload,
-	extractSetAuthors,
-	parseListingSets,
-	titleMatchesTarget
-} from './parser';
+import { describe, expect, it } from 'vitest';
+import { groupIntoSets, parseSeasonAssets, parseTitle, parseTitleAssets } from './parser';
 
-/** Wrap a raw RSC payload the way mediux emits it (a self.__next_f.push chunk). */
-function page(rsc: string): string {
-	return `<!doctype html><script>self.__next_f.push([1,${JSON.stringify(rsc)}])</script>`;
+function asset(n: number, over: Record<string, unknown> = {}) {
+	return {
+		id: `${String(n).repeat(8)}-1111-4111-8111-111111111111`,
+		extension: 'jpg',
+		language: 'en',
+		width: 2000,
+		height: 3000,
+		set: { kind: 'movieSet', id: 100 + n },
+		creator: { id: `creator-${n}`, username: `maker${n}` },
+		createdAt: `2026-01-0${n}T00:00:00.000Z`,
+		...over
+	};
 }
 
-function file(setId: string, uuid: string, title: string, fileType: string): string {
-	return `{"set_id":{"id":"${setId}","posterCheck":[]},"id":"${uuid}","filename_disk":"${uuid}.jpg","title":"${title}","fileType":"${fileType}"}`;
-}
-
-const P = '11111111-1111-1111-1111-111111111111'; // target poster
-const B = '22222222-2222-2222-2222-222222222222'; // target backdrop
-const X = '33333333-3333-3333-3333-333333333333'; // franchise sibling poster (dropped)
-const M = '44444444-4444-4444-4444-444444444444'; // misc (dropped)
-
-const rsc =
-	`"movie":{"id":"584","title":"Test Movie","tagline":"x"},` +
-	`"sets":[{"id":"8472","set_name":"Test Movie Set","user_created":{"username":"poster_maker"},"files":[` +
-	`${file('8472', P, 'Test Movie (2003)', 'poster')},` +
-	`${file('8472', B, 'Test Movie (2003)', 'backdrop')},` +
-	`${file('8472', X, 'Other Movie 6 (2013)', 'poster')},` +
-	`${file('8472', M, 'Test Movie (2003)', 'misc')}` +
-	`]}]`;
-
-describe('titleMatchesTarget', () => {
-	it('matches a movie by title sans year', () => {
-		expect(titleMatchesTarget('Test Movie (2003)', 'Test Movie')).toBe(true);
-	});
-	it('rejects franchise siblings (exact title sans year)', () => {
-		expect(titleMatchesTarget('Other Movie 6 (2013)', 'Other Movie')).toBe(false);
-		expect(titleMatchesTarget('The Fast and the Furious (2001)', '2 Fast 2 Furious')).toBe(false);
-	});
-	it('matches TV files (no year) by prefix', () => {
-		expect(titleMatchesTarget('Breaking Bad S01E03', 'Breaking Bad')).toBe(true);
-		expect(titleMatchesTarget('Breaking Bad Season 2', 'Breaking Bad')).toBe(true);
-	});
-	it('does not filter when the target is unknown', () => {
-		expect(titleMatchesTarget('Anything', null)).toBe(true);
-	});
-});
-
-describe('decodeRscPayload', () => {
-	it('returns empty string when no payload chunks exist', () => {
-		expect(decodeRscPayload('<html>no payload</html>')).toBe('');
-	});
-});
-
-describe('parseListingSets', () => {
-	const sets = parseListingSets(page(rsc), '584', 'movie');
-	const all = sets.flatMap((s) => s.candidates);
-
-	it('keeps only the target item’s covers and builds asset URLs', () => {
-		expect(sets.map((s) => s.setId)).toEqual(['8472']);
-		const poster = all.find((c) => c.url.endsWith(P));
-		expect(poster).toEqual({
-			setId: '8472',
-			setAuthor: 'poster_maker',
-			providerAssetId: P,
-			url: `https://api.mediux.pro/assets/${P}`,
-			previewUrl: null,
+describe('MediUX API mapping', () => {
+	it('maps posters and backdrops with full-size and thumbnail URLs', () => {
+		const sets = groupIntoSets(
+			parseTitleAssets({
+				data: {
+					posters: [asset(1, { extension: 'png' })],
+					backdrops: [asset(2, { set: { kind: 'movieSet', id: 101 }, language: 'xx' })]
+				}
+			})
+		);
+		expect(sets).toHaveLength(1);
+		expect(sets[0]).toMatchObject({ setId: '101', author: 'maker1' });
+		expect(sets[0].candidates[0]).toEqual({
+			setId: '101',
+			setAuthor: 'maker1',
+			providerAssetId: '11111111-1111-4111-8111-111111111111',
+			url: 'https://img.mediux.io/assets/original/11111111-1111-4111-8111-111111111111.png',
+			previewUrl: 'https://img.mediux.io/assets/w300/11111111-1111-4111-8111-111111111111.avif',
 			kind: 'poster',
 			season: null,
 			episode: null,
-			width: null,
-			height: null,
-			language: null,
-			languageProvenance: 'unknown'
+			width: 2000,
+			height: 3000,
+			language: 'en',
+			languageProvenance: 'tagged'
 		});
-		expect(all.find((c) => c.url.endsWith(B))?.kind).toBe('background');
+		// `xx` is MediUX's code for textless artwork, not a language.
+		expect(sets[0].candidates[1]).toMatchObject({
+			kind: 'background',
+			language: null,
+			languageProvenance: 'untagged'
+		});
 	});
 
-	it('drops franchise siblings and non-cover files', () => {
-		expect(all.some((c) => c.url.includes(X))).toBe(false); // "Other Movie 6"
-		expect(all.some((c) => c.url.includes(M))).toBe(false); // misc
-		expect(all).toHaveLength(2);
+	it('maps season posters and episode title cards to their slots', () => {
+		const slots = parseSeasonAssets(
+			{
+				data: {
+					posters: [asset(1)],
+					episodes: [
+						{ episodeNumber: 4, titlecards: [asset(2)] },
+						{ episodeNumber: 5, titlecards: [] }
+					]
+				}
+			},
+			3
+		);
+		expect(slots.map(({ kind, season, episode }) => ({ kind, season, episode }))).toEqual([
+			{ kind: 'season', season: 3, episode: null },
+			{ kind: 'title_card', season: 3, episode: 4 }
+		]);
 	});
 
-	it('returns [] for an unparseable page', () => {
-		expect(parseListingSets('<html>nothing</html>', '584', 'movie')).toEqual([]);
+	it('orders sets newest first and groups set-less uploads by creator', () => {
+		const sets = groupIntoSets(
+			parseTitleAssets({
+				data: { posters: [asset(1), asset(3, { set: null }), asset(2)], backdrops: [] }
+			})
+		);
+		expect(sets.map((set) => set.setId)).toEqual(['creator-creator-3', '102', '101']);
 	});
 
-	it('attaches the set author to every candidate in the set', () => {
-		expect(all.every((c) => c.setAuthor === 'poster_maker')).toBe(true);
-		expect(sets[0].author).toBe('poster_maker');
-	});
-});
-
-describe('extractSetAuthors', () => {
-	it('maps a set id to its uploader username', () => {
-		const rscA = `"sets":[{"id":"100","set_name":"Alice Set","user_created":{"username":"alice"},"files":[]}]`;
-		expect(extractSetAuthors(rscA).get('100')).toBe('alice');
-	});
-
-	it('omits sets that have no identifiable author', () => {
-		const rscB = `"sets":[{"id":"101","set_name":"No Author","files":[]}]`;
-		expect(extractSetAuthors(rscB).has('101')).toBe(false);
-	});
-
-	it('maps multiple sets independently', () => {
-		const rscC =
-			`"sets":[` +
-			`{"id":"200","set_name":"A","user_created":{"username":"bob"},"files":[]},` +
-			`{"id":"201","set_name":"B","user_created":{"username":"carol"},"files":[]}` +
-			`]`;
-		const m = extractSetAuthors(rscC);
-		expect(m.get('200')).toBe('bob');
-		expect(m.get('201')).toBe('carol');
-	});
-
-	it('never throws on malformed input', () => {
-		expect(() => extractSetAuthors('garbage {{{')).not.toThrow();
-		expect(extractSetAuthors('garbage {{{').size).toBe(0);
+	it('rejects an unexpected response instead of reporting no artwork', () => {
+		expect(() => parseTitleAssets({ data: { images: [] } })).toThrow();
+		expect(() => parseTitle({ data: null })).toThrow();
 	});
 });

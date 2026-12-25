@@ -1,7 +1,21 @@
-import { discoverCandidates } from '$lib/server/mediux/scraper';
+import { fetchText } from '$lib/server/http';
+import { createMediuxClient } from '$lib/server/mediux/client';
+import { USER_AGENT } from '$lib/server/ua';
 import type { PosterProvider } from './types';
 
-/** MediUX provider: the existing scraper/parser behind the shared interface. */
+// One client for the process, so its limits hold across every title in a sync.
+const client = createMediuxClient({
+	getText: (url, opts) =>
+		fetchText(url, {
+			headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
+			cacheTtlDays: opts.cacheTtlDays,
+			forceRefresh: opts.forceRefresh,
+			retries: 2,
+			retryRateLimited: false
+		})
+});
+
+/** MediUX provider, backed by its official Public API. */
 export const mediuxProvider: PosterProvider = {
 	id: 'mediux',
 	label: 'MediUX',
@@ -9,8 +23,7 @@ export const mediuxProvider: PosterProvider = {
 	isAvailable: (config) => config.providerMediux,
 	async discover(item, config, opts) {
 		if (!item.tmdbId || !item.mediaType) return [];
-		return discoverCandidates(item.tmdbId, item.mediaType, {
-			delayMs: config.mediuxDelayMs,
+		return client.discover(item.tmdbId, item.mediaType, {
 			concurrency: config.mediuxConcurrency,
 			cacheTtlDays: config.httpCacheTtlDays,
 			forceRefresh: opts?.forceRefresh

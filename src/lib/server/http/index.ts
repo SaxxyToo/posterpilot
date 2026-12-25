@@ -3,18 +3,11 @@ import pRetry, { AbortError } from 'p-retry';
 import { db } from '$lib/server/db';
 import { httpCache } from '$lib/server/db/schema';
 import { parseRetryAfter } from './retry-after';
+import { HttpStatusError } from './status-error';
 import { httpCacheKey, safeHttpTarget } from './cache-key';
 
 /** A retryable HTTP failure (429/5xx) carrying an optional server-requested delay. */
-class RetryableHttpError extends Error {
-	constructor(
-		message: string,
-		readonly retryAfterMs: number | null
-	) {
-		super(message);
-		this.name = 'RetryableHttpError';
-	}
-}
+class RetryableHttpError extends HttpStatusError {}
 
 const DAY_MS = 86_400_000;
 
@@ -35,6 +28,8 @@ export interface FetchOptions {
 	staleWhileRevalidate?: boolean;
 	/** Retry attempts for transient failures (429 / 5xx / network). */
 	retries?: number;
+	/** Set false to fail on a 429 at once, for callers that run their own back-off. */
+	retryRateLimited?: boolean;
 	/** Per-attempt timeout in milliseconds. */
 	timeoutMs?: number;
 }
@@ -58,7 +53,8 @@ function fetchFresh(
 	url: string,
 	headers: Record<string, string> | undefined,
 	retries: number,
-	timeoutMs: number
+	timeoutMs: number,
+	retryRateLimited = true
 ): Promise<string> {
 	return pRetry(
 		async () => {
@@ -73,18 +69,23 @@ function fetchFresh(
 							res.status === 429 || res.status === 503
 								? parseRetryAfter(res.headers.get('retry-after'), Date.now())
 								: null;
-						throw new RetryableHttpError(
-							`HTTP ${res.status} for ${safeHttpTarget(url)}`,
-							retryAfterMs
-						);
+						const message = `HTTP ${res.status} for ${safeHttpTarget(url)}`;
+						if (res.status === 429 && !retryRateLimited) {
+							throw new AbortError(new HttpStatusError(message, res.status, retryAfterMs));
+						}
+						throw new RetryableHttpError(message, res.status, retryAfterMs);
 					}
 					// 4xx (other than 429) is a permanent failure — do not retry.
-					throw new AbortError(`HTTP ${res.status} for ${safeHttpTarget(url)}`);
+					throw new AbortError(
+						new HttpStatusError(`HTTP ${res.status} for ${safeHttpTarget(url)}`, res.status)
+					);
 				}
 				return await res.text();
 			} catch (error) {
 				if (error instanceof RetryableHttpError || error instanceof AbortError) throw error;
-				throw new RetryableHttpError(`Request failed for ${safeHttpTarget(url)}`, null);
+				// The original error is dropped on purpose: it can carry the full URL, API key included.
+				// eslint-disable-next-line preserve-caught-error
+				throw new Error(`Request failed for ${safeHttpTarget(url)}`);
 			} finally {
 				clearTimeout(timer);
 			}
@@ -134,6 +135,7 @@ export async function fetchText(url: string, opts: FetchOptions = {}): Promise<s
 		cacheNamespace,
 		headers,
 		retries = 3,
+		retryRateLimited = true,
 		timeoutMs = 20_000
 	} = opts;
 	const cacheKey = httpCacheKey(url, headers, cacheNamespace);
@@ -149,7 +151,7 @@ export async function fetchText(url: string, opts: FetchOptions = {}): Promise<s
 		}
 	}
 
-	const body = await fetchFresh(url, headers, retries, timeoutMs);
+	const body = await fetchFresh(url, headers, retries, timeoutMs, retryRateLimited);
 	if (cacheTtlDays > 0) await writeCache(cacheKey, body);
 	return body;
 }

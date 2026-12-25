@@ -6,6 +6,9 @@ describe('staged collection artwork URL safety', () => {
 		expect(safeStagedArtworkUrl('https://image.tmdb.org/t/p/w500/poster.jpg#preview')).toBe(
 			'https://image.tmdb.org/t/p/w500/poster.jpg'
 		);
+		expect(safeStagedArtworkUrl('https://img.mediux.io/assets/w300/poster.avif')).toBe(
+			'https://img.mediux.io/assets/w300/poster.avif'
+		);
 		expect(safeStagedArtworkUrl('https://api.mediux.pro/assets/poster.jpg')).toBe(
 			'https://api.mediux.pro/assets/poster.jpg'
 		);
