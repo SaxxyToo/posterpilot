@@ -558,7 +558,7 @@ l'environnement, ils prennent la priorité et sont verrouillés dans l'interface
 
 | Variable                  | Paramètre                        | Par défaut                             | Signification                                                                                     |
 | ------------------------- | -------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `SERVER_TYPE`             | Type de serveur                  | `plex`                                 | Serveur multimédia actif : `plex`, `jellyfin` ou `emby`.                                          |
+| `SERVER_TYPE`             | Type de serveur                  | `jellyfin`                             | Serveur multimédia actif : `jellyfin`, `emby` ou `plex`.                                          |
 | `PLEX_URL`                | URL Plex                         | —                                      | URL de base Plex, p. ex. `http://192.168.1.10:32400`.                                             |
 | `PLEX_TOKEN`              | Jeton Plex (secret)              | —                                      | Votre `X-Plex-Token`.                                                                             |
 | `PLEX_CLIENT_ID`          | Identifiant client Plex          | généré                                 | Identifiant stable par installation, envoyé à plex.tv pour la connexion par PIN / la découverte.  |

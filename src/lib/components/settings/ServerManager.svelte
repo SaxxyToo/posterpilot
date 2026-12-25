@@ -68,7 +68,7 @@
 	let purgePreview = $state<ServerPurgePreview | null>(null);
 
 	let addName = $state('');
-	let addType = $state<ServerType>('plex');
+	let addType = $state<ServerType>('jellyfin');
 	let addBaseUrl = $state('');
 	let addCredential = $state('');
 	let editName = $state('');
@@ -473,9 +473,9 @@
 			<label class="text-sm text-text-secondary">
 				{m.server_manager_type()}
 				<select bind:value={addType} aria-label={m.server_manager_type()} class="input mt-1 w-full">
-					<option value="plex">Plex</option>
 					<option value="jellyfin">Jellyfin</option>
 					<option value="emby">Emby</option>
+					<option value="plex">Plex</option>
 				</select>
 			</label>
 			<label class="text-sm text-text-secondary sm:col-span-2">
@@ -669,9 +669,9 @@
 									aria-label={m.server_manager_type()}
 									class="input mt-1 w-full"
 								>
-									<option value="plex">Plex</option>
 									<option value="jellyfin">Jellyfin</option>
 									<option value="emby">Emby</option>
+									<option value="plex">Plex</option>
 								</select>
 							</label>
 							<label class="text-sm text-text-secondary sm:col-span-2">

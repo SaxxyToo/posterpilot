@@ -22,6 +22,7 @@ import {
 	DEFAULT_KOMETA_METADATA_PATH_PREFIX,
 	normalizeKometaMetadataPathPrefix
 } from '$lib/server/kometa/reference-path';
+import { resolveServerType, type ServerType } from './server-type';
 import { LEGACY_SERVER_INSTANCE_ID } from '$lib/server/server-instances/legacy';
 import {
 	assertKometaMigrationControlLease,
@@ -40,7 +41,7 @@ export type ApplyMethod = 'plex' | 'kometa' | 'both';
 export type KometaConfigMode = 'merge' | 'own';
 
 /** The active media-server backend. */
-export type ServerType = 'plex' | 'jellyfin' | 'emby';
+export type { ServerType };
 
 /** Effective runtime configuration. Secrets are null when unset. */
 export interface AppConfig {
@@ -188,7 +189,6 @@ const ENV_MAP: Record<ConfigKey, string> = {
 };
 
 const DEFAULTS = {
-	serverType: 'plex' as ServerType,
 	kometaAssetsDir: './data/kometa',
 	kometaMetadataPathPrefix: DEFAULT_KOMETA_METADATA_PATH_PREFIX,
 	mediuxDelayMs: 2000,
@@ -323,12 +323,6 @@ function parseSections(value: string | undefined): string[] {
 		.filter(Boolean);
 }
 
-/** Parse the active server type, defaulting to `plex` for unknown/empty values. */
-function parseServerType(value: string | undefined): ServerType {
-	const t = value?.trim().toLowerCase();
-	return t === 'jellyfin' || t === 'emby' ? t : DEFAULTS.serverType;
-}
-
 /** Resolve the effective configuration (env over persisted settings). Server-only. */
 export async function resolveConfig(): Promise<AppConfig> {
 	const persisted = await loadSettings();
@@ -337,15 +331,25 @@ export async function resolveConfig(): Promise<AppConfig> {
 	const kometaMetadataPathPrefix = normalizeKometaMetadataPathPrefix(
 		rawValue('kometaMetadataPathPrefix', persisted) ?? DEFAULTS.kometaMetadataPathPrefix
 	);
+	const plexUrl = rawValue('plexUrl', persisted) ?? null;
+	const plexToken = rawValue('plexToken', persisted) ?? null;
+	const jellyfinUrl = rawValue('jellyfinUrl', persisted) ?? null;
+	const jellyfinApiKey = rawValue('jellyfinApiKey', persisted) ?? null;
+	const embyUrl = rawValue('embyUrl', persisted) ?? null;
+	const embyApiKey = rawValue('embyApiKey', persisted) ?? null;
 	return {
-		serverType: parseServerType(rawValue('serverType', persisted)),
-		plexUrl: rawValue('plexUrl', persisted) ?? null,
-		plexToken: rawValue('plexToken', persisted) ?? null,
+		serverType: resolveServerType(rawValue('serverType', persisted), {
+			plexConfigured: Boolean(plexUrl || plexToken),
+			jellyfinConfigured: Boolean(jellyfinUrl || jellyfinApiKey),
+			embyConfigured: Boolean(embyUrl || embyApiKey)
+		}),
+		plexUrl,
+		plexToken,
 		plexClientId: rawValue('plexClientId', persisted) ?? null,
-		jellyfinUrl: rawValue('jellyfinUrl', persisted) ?? null,
-		jellyfinApiKey: rawValue('jellyfinApiKey', persisted) ?? null,
-		embyUrl: rawValue('embyUrl', persisted) ?? null,
-		embyApiKey: rawValue('embyApiKey', persisted) ?? null,
+		jellyfinUrl,
+		jellyfinApiKey,
+		embyUrl,
+		embyApiKey,
 		tmdbKey: rawValue('tmdbKey', persisted) ?? null,
 		kometaAssetsDir,
 		kometaConfigPath: rawValue('kometaConfigPath', persisted) ?? '',

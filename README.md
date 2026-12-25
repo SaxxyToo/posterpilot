@@ -5,7 +5,7 @@
   <img alt="PosterPilot" src="artwork/primary-logo.png" width="460" />
 </picture>
 
-### Self-hosted artwork manager for Plex, Jellyfin &amp; Emby
+### Self-hosted artwork manager for Jellyfin, Emby &amp; Plex
 
 Find covers across **MediUX**, **Fanart.tv**, **TMDB** &amp; **ThePosterDB** and apply them
 to your media server or via Kometa/PMM — in a single Docker container.
@@ -21,9 +21,9 @@ to your media server or via Kometa/PMM — in a single Docker container.
 
 **Media servers**
 
-[![Plex](https://img.shields.io/badge/Plex-282A2D?style=for-the-badge&logo=plex&logoColor=EBAF00)](https://www.plex.tv)
 [![Jellyfin](https://img.shields.io/badge/Jellyfin-00A4DC?style=for-the-badge&logo=jellyfin&logoColor=white)](https://jellyfin.org)
 [![Emby](https://img.shields.io/badge/Emby-52B54B?style=for-the-badge&logo=emby&logoColor=white)](https://emby.media)
+[![Plex](https://img.shields.io/badge/Plex-282A2D?style=for-the-badge&logo=plex&logoColor=EBAF00)](https://www.plex.tv)
 
 **Artwork providers**
 
@@ -57,7 +57,7 @@ translating guides live at
 
 ## What it does
 
-1. **Sync** your Plex / Jellyfin / Emby movie & show libraries, resolving each
+1. **Sync** your Jellyfin / Emby / Plex movie & show libraries, resolving each
    title to a TMDB id with rich metadata (backdrop, logo, rating, genres, cast).
 2. **Find covers** across the enabled providers (MediUX, Fanart.tv, TMDB,
    ThePosterDB), grouped into collapsible artwork **sets** per provider, in the
@@ -71,8 +71,9 @@ translating guides live at
    language** — set globally, or switched per item — narrows TMDB results while
    keeping textless artwork available.
 3. **Apply** a chosen cover, two ways (selectable):
-   - **Media server API** — uploads the poster (and backdrop) and, on Plex, locks
-     the field so agents won't overwrite it.
+   - **Media server API** — uploads the poster (and backdrop). On Jellyfin/Emby it
+     can lock the item (opt-in, `JELLYFIN_ITEM_LOCK`) and on Plex it locks the
+     field, so a metadata refresh won't overwrite it.
    - **Kometa export** — writes `url_poster`/`url_background` YAML into a mounted
      directory your existing Kometa instance consumes on its next run, split by
      media type (`posterpilot-movies.yml` and `posterpilot-shows.yml`) so a movie
@@ -85,9 +86,9 @@ translating guides live at
    artwork for a whole show or a single season.
 
 A guided **first-install wizard** (language → server → TMDB → providers →
-libraries → first sync) gets you running fast; for Plex it includes **PIN login**
-and **connection discovery**, and Jellyfin and Emby let you **sign in with
-username + password** — so you never have to hunt down a token, URL, or API key.
+libraries → first sync) gets you running fast; Jellyfin and Emby let you **sign in
+with username + password**, and for Plex it includes **PIN login** and **connection
+discovery** — so you never have to hunt down a token, URL, or API key.
 Stored credentials and API keys are **encrypted at rest** (zero-setup with an
 auto-generated key, or your own `APP_SECRET`). A metadata-rich item page (backdrop
 hero, cast, artwork grouped into sets), a Notion-style filtered/sorted library wall
@@ -111,7 +112,7 @@ background jobs with live progress (SSE) right on the Dashboard — repeat syncs
 
 ```sh
 bun install
-cp .env.example .env          # fill PLEX_URL / PLEX_TOKEN / TMDB_KEY (or use the Settings UI)
+cp .env.example .env          # fill JELLYFIN_URL / JELLYFIN_API_KEY / TMDB_KEY (or use the Settings UI)
 bun run db:generate           # generate SQL migrations from the Drizzle schema (already committed)
 bun run dev                   # http://localhost:5173
 ```
@@ -160,11 +161,11 @@ for the complete reference:
 
 | var                                                      | meaning                                                           |
 | -------------------------------------------------------- | ----------------------------------------------------------------- |
-| `SERVER_TYPE`                                            | active media server: `plex` (default), `jellyfin`, or `emby`      |
+| `SERVER_TYPE`                                            | active media server: `jellyfin` (default), `emby`, or `plex`      |
+| `JELLYFIN_URL` / `JELLYFIN_API_KEY`                      | Jellyfin server URL and API key (or sign in from the app)         |
+| `EMBY_URL` / `EMBY_API_KEY`                              | Emby server URL and API key                                       |
 | `PLEX_URL` / `PLEX_TOKEN`                                | Plex base URL and `X-Plex-Token` (or acquire via in-app login)    |
 | `PLEX_CLIENT_ID`                                         | stable per-install id for Plex PIN login / discovery (generated)  |
-| `JELLYFIN_URL` / `JELLYFIN_API_KEY`                      | Jellyfin server URL and API key                                   |
-| `EMBY_URL` / `EMBY_API_KEY`                              | Emby server URL and API key                                       |
 | `TMDB_KEY`                                               | TMDB v3 API key **or** v4 bearer/JWT (auto-detected)              |
 | `FANART_KEY`                                             | Fanart.tv API key (enables the Fanart.tv provider)                |
 | `PROVIDER_MEDIUX` / `_TMDB` / `_FANART` / `_THEPOSTERDB` | per-provider on/off toggles                                       |
@@ -210,9 +211,9 @@ https://raw.githubusercontent.com/diegopeixoto/posterpilot/main/unraid/posterpil
 
 It pre-fills the GHCR image, the WebUI port, the `/data` and `/kometa` volumes,
 and the credential fields (all optional — you can configure them in the in-app
-Settings page instead, including Plex login).
+Settings page instead, including Jellyfin/Emby sign-in and Plex login).
 
-Point the Kometa volume at your existing Kometa config, e.g. in
+Plex + Kometa users: point the Kometa volume at your existing Kometa config, e.g. in
 `docker-compose.yml`:
 
 ```yaml
@@ -222,7 +223,7 @@ volumes:
 ```
 
 Set your media-server and `TMDB_KEY` credentials in the container's environment
-(or leave them blank and configure via the Settings page — including Plex login),
+(or leave them blank and configure via the Settings page — including Jellyfin/Emby sign-in and Plex login),
 then browse to the container on port 3000.
 
 ## How Kometa consumes the export

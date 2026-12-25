@@ -77,7 +77,7 @@ TMDB 采集过去**按图片类型**各截取 20 张——海报与背景图分�
 
 | 变量 | 默认值 | 含义 |
 | --- | --- | --- |
-| `SERVER_TYPE` | `plex` | 旧版服务器类型：`plex`、`jellyfin`、`emby`。 |
+| `SERVER_TYPE` | `jellyfin` | 旧版服务器类型：`jellyfin`、`emby`、`plex`。 |
 | `PLEX_URL` | — | 默认 Plex 基础 URL。 |
 | `PLEX_TOKEN` | — | Plex 令牌（密钥）。 |
 | `PLEX_CLIENT_ID` | 自动生成 | PIN／发现使用的稳定 ID。 |

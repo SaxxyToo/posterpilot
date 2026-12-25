@@ -212,7 +212,7 @@ admitidos son `en`, `es`, `zh`, `ja`, `pt-BR` y `fr`.
 
 | Variable | Predeterminado | Significado |
 | --- | --- | --- |
-| `SERVER_TYPE` | `plex` | Tipo del servidor heredado: `plex`, `jellyfin` o `emby`. |
+| `SERVER_TYPE` | `jellyfin` | Tipo del servidor heredado: `jellyfin`, `emby` o `plex`. |
 | `PLEX_URL` | — | URL base del Plex predeterminado. |
 | `PLEX_TOKEN` | — | Token Plex (secreto). |
 | `PLEX_CLIENT_ID` | generado | ID estable usado para PIN/descubrimiento. |

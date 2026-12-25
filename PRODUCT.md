@@ -6,7 +6,7 @@ product
 
 ## Users
 
-Self-hosters / homelabbers running a **single media server** (Plex, Jellyfin, or Emby)
+Self-hosters / homelabbers running a **single media server** (Jellyfin first; Emby and Plex are also supported)
 who want to curate poster and backdrop artwork for their library. They're technically
 comfortable — \*arr-app, Kometa, Docker/Unraid people — but they come to PosterPilot for
 the **visual** job: browse artwork and apply it fast, not wrestle config. Typical context

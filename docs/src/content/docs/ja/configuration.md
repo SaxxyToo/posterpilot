@@ -77,7 +77,7 @@ TMDB の取り込みは以前、**アートワークの種類ごと**に 20 件�
 
 | 変数 | 既定 | 内容 |
 | --- | --- | --- |
-| `SERVER_TYPE` | `plex` | 従来サーバーの種類: `plex`、`jellyfin`、`emby`。 |
+| `SERVER_TYPE` | `jellyfin` | 従来サーバーの種類: `jellyfin`、`emby`、`plex`。 |
 | `PLEX_URL` | — | 既定 Plex のベース URL。 |
 | `PLEX_TOKEN` | — | Plex トークン（シークレット）。 |
 | `PLEX_CLIENT_ID` | 生成 | PIN／検出用の安定 ID。 |

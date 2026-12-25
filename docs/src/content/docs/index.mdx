@@ -1,6 +1,6 @@
 ---
 title: PosterPilot
-description: Self-hosted web app to browse your media library, find artwork covers across multiple providers, and apply them to Plex/Jellyfin/Emby and/or via Kometa YAML.
+description: Self-hosted web app to browse your media library, find artwork covers across multiple providers, and apply them to Jellyfin/Emby/Plex and/or via Kometa YAML.
 template: splash
 hero:
   tagline: Browse your library, find better artwork, and apply it — directly to your media server or as Kometa-ready YAML.
@@ -18,16 +18,16 @@ hero:
 import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
 
 PosterPilot is a self-hosted web app that browses a media library
-([Plex](https://www.plex.tv/), [Jellyfin](https://jellyfin.org/), or
-[Emby](https://emby.media/) — one active at a time), finds artwork covers across
+([Jellyfin](https://jellyfin.org/), [Emby](https://emby.media/), or
+[Plex](https://www.plex.tv/) — one active at a time), finds artwork covers across
 multiple providers, and applies a chosen cover to your media server — directly via
 its API and/or by exporting [Kometa](https://kometa.wiki/)/PMM-compatible YAML. It
 runs as a single Docker container on a Mac or on an Unraid server.
 
 A guided first-install wizard walks you from picking a language through connecting
-your server, TMDB key, and providers, choosing libraries, and a first sync — and
-for Plex it includes a PIN login and connection discovery so you never have to
-hunt down a token or URL.
+your server, TMDB key, and providers, choosing libraries, and a first sync —
+Jellyfin and Emby sign in with a username and password, and Plex gets a PIN login
+and connection discovery, so you never have to hunt down a token or URL.
 
 ![PosterPilot library wall with filter and sort controls above a grid of movie posters](/posterpilot/screenshots/library.webp)
 

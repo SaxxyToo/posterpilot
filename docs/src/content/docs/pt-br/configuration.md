@@ -208,7 +208,7 @@ suportados são `en`, `es`, `zh`, `ja`, `pt-BR` e `fr`.
 
 | Variável | Padrão | Significado |
 | --- | --- | --- |
-| `SERVER_TYPE` | `plex` | Tipo do servidor legado: `plex`, `jellyfin` ou `emby`. |
+| `SERVER_TYPE` | `jellyfin` | Tipo do servidor legado: `jellyfin`, `emby` ou `plex`. |
 | `PLEX_URL` | — | URL base do Plex padrão. |
 | `PLEX_TOKEN` | — | Token Plex (segredo). |
 | `PLEX_CLIENT_ID` | gerado | ID estável para PIN/descoberta. |

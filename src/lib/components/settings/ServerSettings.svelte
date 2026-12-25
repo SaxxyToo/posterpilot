@@ -64,9 +64,9 @@
 <div>
 	<label for="serverType" class="mb-1 block text-sm font-medium">{m.settings_media_server()}</label>
 	<select id="serverType" bind:value={serverType} disabled={env.serverType} class="input">
-		<option value="plex">Plex</option>
 		<option value="jellyfin">Jellyfin</option>
 		<option value="emby">Emby</option>
+		<option value="plex">Plex</option>
 	</select>
 	{#if env.serverType}<p class="mt-1 text-xs text-amber-400">{m.settings_set_from_env()}</p>{/if}
 </div>

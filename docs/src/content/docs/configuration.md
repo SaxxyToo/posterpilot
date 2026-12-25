@@ -132,27 +132,10 @@ Every server reports its own capabilities. Preview disables or skips unsupported
 poster, background, season, episode, read, lock, or delete operations instead of
 assuming that every Plex/Jellyfin/Emby version behaves identically.
 
-### Plex
-
-Plex needs a base URL and an `X-Plex-Token`. You can supply them three ways:
-
-- **PIN login (recommended).** In Settings, start a Plex login. PosterPilot
-  creates a strong PIN with plex.tv, shows you a code and an authorization link,
-  and polls until you authorize it — then it stores the acquired token for you, so
-  you never have to find and paste a raw token. If the PIN expires before you
-  authorize, just start a new login.
-- **Connection discovery.** Once a token is available, PosterPilot can discover
-  your Plex servers and their connections from plex.tv, labelling each connection
-  **local** or **remote** (relays are flagged). Pick one instead of typing a URL;
-  the chosen connection is verified with a connection test before it is saved as
-  the active Plex base URL.
-- **Manual.** Paste the base URL (e.g. `http://192.168.1.10:32400`) and an
-  `X-Plex-Token` directly.
-
 ### Jellyfin
 
 Jellyfin needs a base URL (`JELLYFIN_URL`) and an access token, stored as the API
-key (`JELLYFIN_API_KEY`). Set `SERVER_TYPE=jellyfin` to make it the active server.
+key (`JELLYFIN_API_KEY`). It is the default server type, so `SERVER_TYPE` can stay unset.
 The simplest way to connect is to **sign in with your Jellyfin username and
 password** in Settings — PosterPilot authenticates against the server and stores
 the returned access token for you (encrypted at rest), so you never have to
@@ -177,6 +160,23 @@ Jellyfin, Emby lets you **sign in with your username and password** — PosterPi
 exchanges them for an access token and stores it (encrypted) so you do not have to
 find an API key, with manual API-key entry as a fallback. There is no PIN login or
 connection discovery.
+
+### Plex
+
+Plex needs a base URL and an `X-Plex-Token`. You can supply them three ways:
+
+- **PIN login (recommended).** In Settings, start a Plex login. PosterPilot
+  creates a strong PIN with plex.tv, shows you a code and an authorization link,
+  and polls until you authorize it — then it stores the acquired token for you, so
+  you never have to find and paste a raw token. If the PIN expires before you
+  authorize, just start a new login.
+- **Connection discovery.** Once a token is available, PosterPilot can discover
+  your Plex servers and their connections from plex.tv, labelling each connection
+  **local** or **remote** (relays are flagged). Pick one instead of typing a URL;
+  the chosen connection is verified with a connection test before it is saved as
+  the active Plex base URL.
+- **Manual.** Paste the base URL (e.g. `http://192.168.1.10:32400`) and an
+  `X-Plex-Token` directly.
 
 ## TMDB key
 
@@ -501,7 +501,7 @@ and are locked in the UI.
 
 | Variable                  | Setting                   | Default                               | Meaning                                                                                       |
 | ------------------------- | ------------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `SERVER_TYPE`             | Server type               | `plex`                                | Active media server: `plex`, `jellyfin`, or `emby`.                                           |
+| `SERVER_TYPE`             | Server type               | `jellyfin`                            | Active media server: `jellyfin`, `emby`, or `plex`. Unset with only `PLEX_*` set stays Plex.  |
 | `PLEX_URL`                | Plex URL                  | —                                     | Plex base URL, e.g. `http://192.168.1.10:32400`.                                              |
 | `PLEX_TOKEN`              | Plex token (secret)       | —                                     | Your `X-Plex-Token`.                                                                          |
 | `PLEX_CLIENT_ID`          | Plex client id            | generated                             | Stable per-install identifier sent to plex.tv for PIN login / discovery.                      |

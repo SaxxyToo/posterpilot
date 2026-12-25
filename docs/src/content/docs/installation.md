@@ -128,8 +128,8 @@ services:
       DATABASE_URL: file:/data/posterpilot.db
       KOMETA_ASSETS_DIR: /kometa
       # Optional — you can also set these in the in-app Settings page instead:
-      PLEX_URL: ${PLEX_URL:-}
-      PLEX_TOKEN: ${PLEX_TOKEN:-}
+      JELLYFIN_URL: ${JELLYFIN_URL:-}
+      JELLYFIN_API_KEY: ${JELLYFIN_API_KEY:-}
       TMDB_KEY: ${TMDB_KEY:-}
       # Optional — derive the secrets encryption key (else auto-generated at data/.app-key):
       # APP_SECRET: ${APP_SECRET:-}
@@ -176,7 +176,7 @@ https://raw.githubusercontent.com/diegopeixoto/posterpilot/main/unraid/posterpil
 ```
 
 It pre-fills the GHCR image, the WebUI port, the `/data` and `/kometa` volumes, and
-optional credential fields (Plex / Jellyfin / Emby, TMDB, Fanart.tv, language) —
+optional credential fields (Jellyfin / Emby / Plex, TMDB, Fanart.tv, language) —
 all of which you can also configure later in the Settings page.
 
 To also use the [Kometa manager](/posterpilot/kometa-config-sync/), add a path
@@ -202,8 +202,8 @@ services:
       DATABASE_URL: file:/data/posterpilot.db
       KOMETA_ASSETS_DIR: /kometa
       # Optional — or configure these in the Settings page:
-      PLEX_URL: ${PLEX_URL:-}
-      PLEX_TOKEN: ${PLEX_TOKEN:-}
+      JELLYFIN_URL: ${JELLYFIN_URL:-}
+      JELLYFIN_API_KEY: ${JELLYFIN_API_KEY:-}
       TMDB_KEY: ${TMDB_KEY:-}
       # Optional — derive the secrets encryption key (else auto-generated at data/.app-key):
       # APP_SECRET: ${APP_SECRET:-}
@@ -219,7 +219,8 @@ services:
     restart: unless-stopped
 ```
 
-Set `PLEX_URL` / `PLEX_TOKEN` / `TMDB_KEY` in the container's environment, or leave
+Set `JELLYFIN_URL` / `JELLYFIN_API_KEY` / `TMDB_KEY` (or the `EMBY_*` / `PLEX_*`
+equivalents with `SERVER_TYPE`) in the container's environment, or leave
 them blank and configure everything via the Settings page, then browse to the
 container on port 3000.
 

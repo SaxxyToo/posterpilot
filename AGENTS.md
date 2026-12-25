@@ -1,6 +1,7 @@
 # PosterPilot
 
-Self-hosted poster/artwork manager for Plex, Jellyfin & Emby. Browses one media server,
+Self-hosted poster/artwork manager for Jellyfin, Emby & Plex — Jellyfin is
+the default and the first-class target. Browses one media server,
 resolves titles to TMDB, finds covers across providers (MediUX, Fanart.tv, TMDB,
 ThePosterDB), and applies them directly to the server and/or exports Kometa YAML.
 

@@ -388,9 +388,9 @@
 					>{m.settings_media_server()}</label
 				>
 				<select id="setup-server" bind:value={serverType} class="input w-full">
-					<option value="plex">{m.setup_plex_choose()}</option>
 					<option value="jellyfin">{m.setup_jellyfin_choose()}</option>
 					<option value="emby">{m.setup_emby_choose()}</option>
+					<option value="plex">{m.setup_plex_choose()}</option>
 				</select>
 			</div>
 
