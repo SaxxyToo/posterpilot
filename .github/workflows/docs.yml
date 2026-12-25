@@ -47,7 +47,8 @@ jobs:
 
   deploy:
     # Deploy only on pushes to main and manual dispatch — never on pull requests.
-    if: github.event_name != 'pull_request'
+    # The site belongs to the original project, so forks only check that it builds.
+    if: github.event_name != 'pull_request' && github.repository == 'diegopeixoto/posterpilot'
     needs: build
     runs-on: ubuntu-latest
     permissions:

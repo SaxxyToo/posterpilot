@@ -46,6 +46,9 @@ Tailwind v4 (`@theme` tokens + `@layer components` in `src/app.css`), Paraglide 
 - **Extract logic that a component test cannot reach** into a pure module and unit-test it,
   rather than leaving it untested inside a `.svelte` file.
 - **Before push:** `bun run fallow` — apply only unambiguous dead-code fixes.
+- **The SaxxyToo fork ships from `main`** — every push there publishes
+  `ghcr.io/saxxytoo/posterpilot:latest`. release-please and the docs deploy run only in the
+  original repository.
 - **Signed commits required on `main`** — ruleset rejects unsigned; rebase-sign
   contributor branches, verify `git log --format=%G?` = `G`.
 - **This file mirrors CLAUDE.md** — update both together (it already drifted once).

@@ -11,6 +11,8 @@ permissions:
 
 jobs:
   release-please:
+    # Forks publish from main directly; see publish-fork.yml.
+    if: github.repository == 'diegopeixoto/posterpilot'
     runs-on: ubuntu-latest
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}

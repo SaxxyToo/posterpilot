@@ -1,10 +1,9 @@
 name: Publish fork image
 
-# The fork has no release-please runs of its own, so every push to its product
-# branch publishes ghcr.io/saxxytoo/posterpilot for the Unraid container to pull.
+# The fork does not cut numbered releases, so every push to main publishes ghcr.io/saxxytoo/posterpilot for the Unraid container to pull.
 on:
   push:
-    branches: [jellyfin-only]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -17,6 +16,7 @@ concurrency:
 
 jobs:
   publish:
+    if: github.repository == 'SaxxyToo/posterpilot'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
