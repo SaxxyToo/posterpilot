@@ -4,7 +4,8 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import type { PosterCandidate } from '$lib/server/db/schema';
 	import type { CandidateSet } from '$lib/server/posters/sets';
-	import { chooseStyle, styleTier } from '$lib/posters/matching-style';
+	import FavouriteCreatorButton from '$lib/components/FavouriteCreatorButton.svelte';
+	import { chooseStyle, creatorName, styleTier } from '$lib/posters/matching-style';
 	import { groupSetArtwork } from '$lib/posters/season-groups';
 	import { defaultExpanded, providerKey, setKey, seasonKey } from '$lib/posters/collapse';
 	import {
@@ -245,6 +246,10 @@
 		seasonPosters: Map<number, PosterCandidate>;
 		titleCards: Map<string, PosterCandidate>;
 	}
+	// Overridden in place when a star is toggled, so staged picks survive.
+	let favouriteCreators = $derived(data.favouriteCreators);
+	const favouriteNames = $derived(new Set(favouriteCreators.map(creatorName)));
+
 	function computeSuggestions(cands: PosterCandidate[], enabled: boolean): SlotSuggestions {
 		const out: SlotSuggestions = {
 			ids: new Set(),
@@ -272,7 +277,8 @@
 		);
 		const style = chooseStyle(cands, {
 			picked: [posterPick?.id, backgroundPick?.id, ...Object.values(childCandidateIds)],
-			franchise: data.franchiseStyles
+			franchise: data.franchiseStyles,
+			favourites: favouriteNames
 		});
 		// Strictly-greater keeps the first-seen candidate on a score tie (stable).
 		const better = (a: PosterCandidate | null | undefined, b: PosterCandidate) => {
@@ -1408,7 +1414,12 @@
 				true
 			);
 		} else if (status === 'completed') {
-			setMessage(m.item_msg_applied());
+			setMessage(
+				progress.previewOnlyCount > 0
+					? `${m.item_msg_applied()}. ${m.jobs_preview_only({ count: progress.previewOnlyCount })}`
+					: m.item_msg_applied(),
+				progress.previewOnlyCount > 0
+			);
 		} else {
 			setMessage(
 				m.item_msg_apply_failed({ target: confirmTarget, error: jobStatusLabel(status) }),
@@ -2007,12 +2018,12 @@
 							{@const sKey = setKey(set.setId)}
 							{@const g = groupSetArtwork(set.candidates)}
 							<div class="surface p-4">
-								<div class="flex items-center justify-between">
+								<div class="flex items-center gap-2">
 									<button
 										type="button"
 										onclick={() => toggle(sKey)}
 										aria-expanded={isExpanded(sKey)}
-										class="flex items-center gap-2 text-sm text-text-secondary"
+										class="flex min-w-0 items-center gap-2 text-sm text-text-secondary"
 									>
 										{@render chevron(isExpanded(sKey))}
 										{#if set.author}{m.item_set_by()}
@@ -2020,8 +2031,17 @@
 												class="text-text-muted">{m.item_set_unattributed()}</span
 											>{/if}
 									</button>
+									{#if set.author}
+										<FavouriteCreatorButton
+											name={set.author}
+											favourite={favouriteNames.has(creatorName(set.author))}
+											onChange={(next) => (favouriteCreators = next)}
+										/>
+									{/if}
 									{#if g.posters.length || g.backgrounds.length || g.seasons.length}
-										<button onclick={() => useSet(set)} class="btn btn-accent px-3 py-1 text-xs"
+										<button
+											onclick={() => useSet(set)}
+											class="btn btn-accent ml-auto px-3 py-1 text-xs"
 											>{m.item_use_set()}</button
 										>
 									{/if}

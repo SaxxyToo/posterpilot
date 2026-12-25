@@ -24,6 +24,7 @@ import type { ArtworkRevisionLedger } from './ledger';
 import type { ArtworkSnapshotRepository } from './snapshots';
 
 interface PreparedOperation {
+	previewOnly: boolean;
 	beforeSnapshotId: string;
 	beforeArtwork: ServerArtwork | null | undefined;
 	expectedBytes: ArrayBuffer;
@@ -235,11 +236,12 @@ export function createArtworkApplyCoordinator(options: ArtworkApplyCoordinatorOp
 	}
 
 	async function prepareServer(operation: ApplyPlanOperation, server?: MediaServer): Promise<void> {
+		const original = options.fetchArtworkBytes
+			? await options.fetchArtworkBytes(operation.selection.url)
+			: await options.fetchOriginalArtwork?.(operation.selection);
 		const expected = preparedArtwork(
-			options.fetchArtworkBytes
-				? await options.fetchArtworkBytes(operation.selection.url)
-				: ((await options.fetchOriginalArtwork?.(operation.selection)) ??
-						(await preflightServerArtwork(operation.selection.url, operation.selection.provider)))
+			original ??
+				(await preflightServerArtwork(operation.selection.url, operation.selection.provider))
 		);
 		let beforeArtwork: ServerArtwork | null | undefined;
 		if (server?.readArtwork) {
@@ -262,6 +264,8 @@ export function createArtworkApplyCoordinator(options: ArtworkApplyCoordinatorOp
 		await options.snapshots.captureServer({ ...scope, artwork: beforeArtwork, isOriginal: true });
 		const before = await options.snapshots.captureServer({ ...scope, artwork: beforeArtwork });
 		prepared.set(operation.id, {
+			// ThePosterDB's public images are previews; only the download is full size.
+			previewOnly: !original && operation.selection.provider === 'theposterdb',
 			beforeSnapshotId: before.id,
 			beforeArtwork,
 			expectedBytes: expected.bytes,
@@ -444,6 +448,7 @@ export function createArtworkApplyCoordinator(options: ArtworkApplyCoordinatorOp
 			errorCode: result.errorCode ?? verification.errorCode ?? undefined,
 			error: result.error ?? verification.error ?? undefined,
 			observedFingerprint,
+			...(!failed && before?.previewOnly ? { previewOnly: true as const } : {}),
 			...(recorded.currentSlotState
 				? { artworkVersion: recorded.currentSlotState.artworkVersion }
 				: {})

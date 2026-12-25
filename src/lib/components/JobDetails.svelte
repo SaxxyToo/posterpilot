@@ -80,6 +80,12 @@
 		</p>
 	{/if}
 
+	{#if job.previewOnlyCount > 0}
+		<p class="text-xs text-amber-300">
+			{m.jobs_preview_only({ count: job.previewOnlyCount })}
+		</p>
+	{/if}
+
 	{#if job.error}
 		<p class="text-xs text-red-300">
 			{jobErrorLabel(job.error.code)}
