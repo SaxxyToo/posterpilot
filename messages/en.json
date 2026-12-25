@@ -1725,5 +1725,7 @@
 	"appearance_import_invalid_css": "This theme’s CSS is not allowed — themes cannot load remote fonts, images or stylesheets.",
 	"appearance_theme_css": "Theme CSS",
 	"appearance_theme_css_hint": "Ships with “{name}”. Runs while this theme is active, before your own custom CSS below. Saved to the theme, not to this instance — so it travels with the export.",
-	"appearance_theme_css_invalid": "Theme CSS cannot pull anything from another host — remote stylesheets, fonts and images are blocked."
+	"appearance_theme_css_invalid": "Theme CSS cannot pull anything from another host — remote stylesheets, fonts and images are blocked.",
+	"artwork_storage_title": "Artwork may not stick in: {libraries}",
+	"artwork_storage_hint": "Jellyfin isn't saving artwork into these libraries' media folders, so an older image file there can replace your poster on the next scan. In Jellyfin, open Dashboard → Libraries → Manage library and turn on “Save artwork into media folders”."
 }

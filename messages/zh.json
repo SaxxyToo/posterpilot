@@ -1725,5 +1725,7 @@
 	"appearance_import_invalid_css": "此主题的 CSS 不被允许——主题无法加载远程字体、图片或样式表。",
 	"appearance_theme_css": "主题 CSS",
 	"appearance_theme_css_hint": "随“{name}”一同提供。在此主题启用期间运行，先于下方你自己的自定义 CSS。保存在主题中而非本实例，因此会随导出一起携带。",
-	"appearance_theme_css_invalid": "主题 CSS 不能从其他主机加载任何内容——远程样式表、字体和图片均被阻止。"
+	"appearance_theme_css_invalid": "主题 CSS 不能从其他主机加载任何内容——远程样式表、字体和图片均被阻止。",
+	"artwork_storage_title": "以下媒体库中的图片可能无法保留：{libraries}",
+	"artwork_storage_hint": "Jellyfin 没有将图片保存到这些媒体库的媒体文件夹中，因此其中的旧图片文件可能会在下次扫描时替换你的海报。请在 Jellyfin 中打开“控制台 → 媒体库 → 管理媒体库”，并启用将图片保存到媒体文件夹的选项。"
 }

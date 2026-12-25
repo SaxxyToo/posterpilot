@@ -1725,5 +1725,7 @@
 	"appearance_import_invalid_css": "O CSS deste tema não é permitido — temas não podem carregar fontes, imagens ou folhas de estilo remotas.",
 	"appearance_theme_css": "CSS do tema",
 	"appearance_theme_css_hint": "Vem com “{name}”. Roda enquanto este tema está ativo, antes do seu CSS personalizado abaixo. É salvo no tema, não nesta instância — então viaja junto na exportação.",
-	"appearance_theme_css_invalid": "O CSS do tema não pode carregar nada de outro host — folhas de estilo, fontes e imagens remotas estão bloqueadas."
+	"appearance_theme_css_invalid": "O CSS do tema não pode carregar nada de outro host — folhas de estilo, fontes e imagens remotas estão bloqueadas.",
+	"artwork_storage_title": "As imagens podem não ser mantidas em: {libraries}",
+	"artwork_storage_hint": "O Jellyfin não está salvando as imagens nas pastas de mídia destas bibliotecas, então um arquivo de imagem antigo pode substituir seu pôster na próxima varredura. No Jellyfin, abra Painel → Bibliotecas → Gerenciar biblioteca e ative a opção de salvar as imagens nas pastas de mídia."
 }

@@ -1725,5 +1725,7 @@
 	"appearance_import_invalid_css": "Le CSS de ce thème n’est pas autorisé : les thèmes ne peuvent pas charger de polices, d’images ou de feuilles de style distantes.",
 	"appearance_theme_css": "CSS du thème",
 	"appearance_theme_css_hint": "Fourni avec « {name} ». S’exécute tant que ce thème est actif, avant votre CSS personnalisé. Enregistré dans le thème, pas dans cette instance — il suit donc l’export.",
-	"appearance_theme_css_invalid": "Le CSS du thème ne peut rien charger depuis un autre hôte : feuilles de style, polices et images distantes sont bloquées."
+	"appearance_theme_css_invalid": "Le CSS du thème ne peut rien charger depuis un autre hôte : feuilles de style, polices et images distantes sont bloquées.",
+	"artwork_storage_title": "Les images risquent de ne pas être conservées dans : {libraries}",
+	"artwork_storage_hint": "Jellyfin n'enregistre pas les images dans les dossiers multimédias de ces bibliothèques ; un ancien fichier image peut donc remplacer votre affiche lors de la prochaine analyse. Dans Jellyfin, ouvrez Tableau de bord → Médiathèques → Gérer la médiathèque et activez l'enregistrement des images dans les dossiers multimédias."
 }
