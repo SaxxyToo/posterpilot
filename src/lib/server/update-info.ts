@@ -3,7 +3,7 @@
 // cleanly — the network I/O lives in update.ts.
 import { isNewerVersion } from './semver';
 
-export const RELEASES_PAGE = 'https://github.com/diegopeixoto/posterpilot/releases';
+export const RELEASES_PAGE = 'https://github.com/SaxxyToo/posterpilot/releases';
 
 /** The subset of the GitHub release payload we read. */
 export interface GhRelease {

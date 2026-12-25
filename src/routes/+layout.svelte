@@ -115,13 +115,13 @@
 					version: update?.latest ?? data.version,
 					name: update?.name ?? null,
 					body: update?.body ?? null,
-					url: update?.url ?? 'https://github.com/diegopeixoto/posterpilot/releases'
+					url: update?.url ?? 'https://github.com/SaxxyToo/posterpilot/releases'
 				}
 			: {
 					version: data.version,
 					name: update?.currentName ?? null,
 					body: update?.currentBody ?? null,
-					url: update?.currentUrl ?? 'https://github.com/diegopeixoto/posterpilot/releases'
+					url: update?.currentUrl ?? 'https://github.com/SaxxyToo/posterpilot/releases'
 				}
 	);
 
