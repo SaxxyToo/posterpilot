@@ -4,7 +4,6 @@ const SETTINGS_TABS = new Set([
 	'advanced',
 	'diagnostics',
 	'backup',
-	'automation',
 	'security',
 	'language',
 	'activity'

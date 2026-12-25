@@ -1,5 +1,5 @@
 ---
-title: Automatisation, diagnostics, sauvegarde et récupération
+title: Tâches, diagnostics, sauvegarde et récupération
 description: Exploitez des tâches durables et des planifications en mode révision d'abord, diagnostiquez les échecs et sauvegardez ou restaurez PosterPilot en toute sécurité.
 ---
 
@@ -28,41 +28,6 @@ enregistré. En cas d'échec partiel, **Réessayer les échecs** crée un travai
 uniquement pour les échecs réessayables. Les échecs permanents de validation,
 d'identifiants ou de plan périmé exigent une correction et une nouvelle
 prévisualisation.
-
-## Automatisations en mode révision d'abord
-
-Ouvrez **Paramètres → Automatisation** et créez une automatisation nommée pour le
-serveur actif. Choisissez :
-
-- une ou plusieurs médiathèques ;
-- un intervalle, une heure locale quotidienne ou un déclencheur d'évènement
-  (`new items` ou `sync completed`) ;
-- un fuseau horaire IANA pour les occurrences planifiées ;
-- **Synchroniser** ou **Synchroniser et découvrir** ;
-- une vue de révision enregistrée facultative ;
-- une fenêtre de rattrapage et un seuil de mise en pause après échecs consécutifs.
-
-L'action par défaut est `sync_discover`. Chaque occurrence fige ses entrées et crée
-ou réutilise une seule tâche durable. Modifier une planification affecte les
-occurrences futures, pas le travail déjà en file d'attente. Si le service redémarre
-pendant la fenêtre de rattrapage, une seule occurrence logique manquée est mise en
-file d'attente ; les livraisons en double sont fusionnées.
-
-:::important
-Les automatisations se limitent à la révision. Elles synchronisent et découvrent
-éventuellement des candidats, puis laissent les décisions dans la révision. Elles
-ne créent pas de tâches d'application.
-:::
-
-### Déclencheur webhook
-
-Pour une automatisation, générez un identifiant webhook dans les paramètres.
-PosterPilot affiche le point de terminaison et le jeton une seule fois. Envoyez le
-jeton dans l'en-tête `X-PosterPilot-Webhook-Token`. La rotation invalide le jeton
-précédent ; la désactivation le supprime. Traitez le jeton comme un secret et ne le
-placez ni dans une URL ni dans un journal.
-
-![Paramètres d'automatisation de PosterPilot avec deux planifications limitées à la révision et l'historique des occurrences des exécutions passées](/posterpilot/screenshots/settings-automation.webp)
 
 ## Diagnostiquer avant de réessayer
 

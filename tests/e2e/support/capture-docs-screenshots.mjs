@@ -132,12 +132,6 @@ const shots = [
 		viewport: { width: 1280, height: 800 }
 	},
 	{
-		name: 'settings-automation',
-		path: '/settings?tab=automation',
-		docs: 'automation-recovery',
-		viewport: { width: 1280, height: 840 }
-	},
-	{
 		name: 'settings-backup',
 		path: '/settings?tab=backup',
 		docs: 'automation-recovery',

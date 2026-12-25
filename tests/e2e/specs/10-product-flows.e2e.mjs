@@ -10,8 +10,7 @@ import {
 import { t } from '../support/i18n.mjs';
 import { createClient } from '@libsql/client';
 
-test.describe
-	.serial('critical review, apply, FUN, automation, backup, and collection flows', () => {
+test.describe.serial('critical review, apply, FUN, backup, and collection flows', () => {
 	test('uses the review inbox, context navigation, and browser-enforced match validation', async ({
 		page
 	}) => {
@@ -348,35 +347,6 @@ test.describe
 		await page.getByLabel(t('fun_session_films'), { exact: true }).selectOption('2');
 		await page.getByRole('button', { name: t('fun_session_plan') }).click();
 		await expect(page.getByText(t('fun_session_ready'))).toBeVisible();
-	});
-
-	test('creates a review-only event automation and exposes its one-time webhook token', async ({
-		page
-	}) => {
-		await gotoHydrated(page, '/settings?tab=automation');
-		await expect(
-			page.getByRole('heading', { level: 2, name: t('automation_title') })
-		).toBeVisible();
-		await expect(page.getByText(t('automation_review_only_badge')).first()).toBeVisible();
-		await page.getByRole('button', { name: t('automation_add') }).click();
-		await page.getByLabel(t('automation_name')).fill('E2E review intake');
-		await page.getByLabel(t('automation_trigger'), { exact: true }).selectOption('event');
-		await page.getByLabel(t('automation_event_type'), { exact: true }).selectOption('new_items');
-		await page.getByLabel(t('automation_action'), { exact: true }).selectOption('sync');
-		await page.getByRole('button', { name: t('automation_save') }).click();
-		await expect(
-			page.getByRole('status').filter({ hasText: t('automation_created') })
-		).toBeVisible();
-
-		const schedule = page.getByRole('listitem').filter({ hasText: 'E2E review intake' });
-		await expect(schedule).toContainText(t('automation_review_only_badge'));
-		await schedule.getByRole('button', { name: t('automation_webhook_create') }).click();
-		await expect(schedule.getByText(t('automation_webhook_once_title'))).toBeVisible();
-		await expect(schedule.getByLabel(t('automation_webhook_token'))).not.toHaveValue('');
-		await schedule.getByRole('button', { name: t('automation_disable'), exact: true }).click();
-		await expect(
-			page.getByRole('status').filter({ hasText: t('automation_toggled') })
-		).toBeVisible();
 	});
 
 	test('creates, verifies, exports, and safety-previews an application backup', async ({

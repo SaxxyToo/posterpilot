@@ -564,7 +564,7 @@
 							disabled={busy}
 							onclick={() => (preview = null)}
 						>
-							{m.automation_cancel()}
+							{m.review_cancel()}
 						</button>
 					</div>
 				</div>

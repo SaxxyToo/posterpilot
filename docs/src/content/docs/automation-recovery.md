@@ -1,11 +1,10 @@
 ---
-title: Automation, diagnostics, backup, and recovery
-description: Operate durable jobs and review-first schedules, diagnose failures, and safely back up or restore PosterPilot.
+title: Jobs, diagnostics, backup, and recovery
+description: Follow durable jobs, diagnose failures, and safely back up or restore PosterPilot.
 ---
 
 PosterPilot keeps routine work durable and review-first. Sync, discovery, retry, and
-confirmed apply operations run as persisted jobs; schedules can populate review work
-but do not auto-apply artwork.
+confirmed apply operations run as persisted jobs.
 
 ## Durable jobs
 
@@ -23,38 +22,6 @@ Use **Cancel** to request cancellation. Work already committed remains recorded.
 For a partial failure, **Retry failed** creates linked work for retryable failures
 only. Permanent validation, credentials, or stale-plan failures require correction
 and a new preview.
-
-## Review-first automations
-
-Open **Settings → Automation** and create a named automation for the active server.
-Choose:
-
-- one or more libraries;
-- an interval, a daily local time, or an event trigger (`new items` or
-  `sync completed`);
-- an IANA timezone for scheduled occurrences;
-- **Sync** or **Sync and discover**;
-- an optional saved review view;
-- a catch-up window and consecutive-failure pause threshold.
-
-The default action is `sync_discover`. Every occurrence freezes its inputs and
-creates or reuses one durable job. Editing a schedule affects future occurrences,
-not work already queued. If the service restarts inside the catch-up window, one
-missed logical occurrence is enqueued; duplicate deliveries are coalesced.
-
-:::important
-Automations are review-only. They synchronize and optionally discover candidates,
-then leave decisions in Review. They do not create apply jobs.
-:::
-
-### Webhook trigger
-
-For an automation, generate a webhook credential in Settings. PosterPilot displays
-the endpoint and token once. Send the token in
-`X-PosterPilot-Webhook-Token`. Rotating invalidates the previous token; disabling
-removes it. Treat the token as a secret and do not put it in a URL or log.
-
-![PosterPilot Automation settings with two review-only schedules and the occurrence history of past runs](/posterpilot/screenshots/settings-automation.webp)
 
 ## Diagnose before retrying
 
@@ -107,7 +74,7 @@ checksum, database, newer-schema, path, or key incompatibility is blocking.
 :::caution
 Do not replace the live SQLite file manually. Use the previewed restore flow, and
 keep the pre-restore safety backup until libraries, credentials,
-schedules, and server scopes have been checked.
+and server scopes have been checked.
 :::
 
 See [Safety, verification, and undo](../safety/) for mutation guarantees and

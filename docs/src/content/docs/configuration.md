@@ -10,7 +10,7 @@ PosterPilot is configured two ways, and they work together:
 - **The in-app Settings page** — entered in the UI and persisted to the SQLite
   database under `/data` so they survive restarts. Settings is organized into
   **Servers**, **Metadata & providers**, **Advanced**, **Diagnostics**,
-  **Backup & restore**, **Automation**, **Security**, **Language**, and **Activity**. A guided
+  **Backup & restore**, **Security**, **Language**, and **Activity**. A guided
   [first-install wizard](/posterpilot/installation/#first-run) at `/setup` covers
   the same ground in order for a fresh install.
 
@@ -151,8 +151,8 @@ Also turn off image downloads in Radarr and Sonarr (**Settings → Metadata**), 
 avoid Jellyfin's **Replace existing images** refresh, which fetches new artwork.
 
 :::note[Plex and Emby are no longer supported]
-Servers added by an earlier version are switched off at startup and their
-automations paused. Their history stays until you disconnect and purge them in
+Servers added by an earlier version are switched off at startup.
+Their history stays until you disconnect and purge them in
 **Settings → Servers**. `SERVER_TYPE`, `PLEX_*`, and `EMBY_*` are ignored.
 :::
 
@@ -384,18 +384,6 @@ blind/capsule picks, Poster Match, ambient gallery, and duration-budget session
 planner. While off, FUN has no navigation entry and its routes return 404. See
 [FUN experiments and collections](../fun-collections/).
 
-## Review-first automation
-
-**Settings → Automation** manages named schedules for the active server. Each one
-is scoped to selected libraries and can use an interval, daily local time, or an
-event trigger (`new_items` or `sync_completed`). Choose `sync` or
-`sync_discover`, an IANA timezone, optional saved review view, catch-up window, and
-failure pause threshold. These records are persisted separately from global defaults.
-
-Automations are review-only: they synchronize and optionally discover candidates,
-but never create an apply job. Webhook tokens are generated per automation and shown
-once. See [Automation and recovery](../automation-recovery/).
-
 ## Backup, restore, and diagnostics
 
 The Diagnostics tab can export a bounded, sanitized support bundle. In addition
@@ -421,7 +409,7 @@ restart after the protected safety backup and marker are prepared.
 
 **Settings → Diagnostics** checks every server, TMDB, provider, and configured
 data and backup path without mutating them, and can explicitly export a redacted
-support bundle. See [Automation and recovery](../automation-recovery/) for key modes,
+support bundle. See [Backup and recovery](../automation-recovery/) for key modes,
 restore readiness, and rollback.
 
 ## Language

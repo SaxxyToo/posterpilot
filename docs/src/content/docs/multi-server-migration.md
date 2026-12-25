@@ -38,8 +38,8 @@ do not define an arbitrary list of servers.
 :::
 
 :::note[Upgrading from a Plex or Emby server]
-Plex and Emby are no longer supported. Those servers are switched off at startup and
-their automations paused; history stays until you disconnect and purge them. If the
+Plex and Emby are no longer supported. Those servers are switched off at startup;
+their history stays until you disconnect and purge them. If the
 default server was Plex or Emby, signing in to Jellyfin in Settings turns it into a
 Jellyfin server.
 :::
@@ -105,5 +105,5 @@ silently deleting the original scope.
 
 Before any purge, create a backup and inspect the impact on items, jobs, revisions,
 collections, schedules, and snapshot files. See
-[Automation and recovery](../automation-recovery/) for backup/restore and
+[Backup and recovery](../automation-recovery/) for backup/restore and
 [Configuration](../configuration/) for environment precedence.

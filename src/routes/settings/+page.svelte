@@ -6,7 +6,6 @@
 	import ActivitySettings from '$lib/components/settings/ActivitySettings.svelte';
 	import AdvancedSettings from '$lib/components/settings/AdvancedSettings.svelte';
 	import AppearanceSettings from '$lib/components/settings/AppearanceSettings.svelte';
-	import AutomationSettings from '$lib/components/settings/AutomationSettings.svelte';
 	import BackupRestoreSettings from '$lib/components/settings/BackupRestoreSettings.svelte';
 	import DiagnosticsSettings from '$lib/components/settings/DiagnosticsSettings.svelte';
 	import LanguageSettings from '$lib/components/settings/LanguageSettings.svelte';
@@ -77,7 +76,6 @@
 		| 'advanced'
 		| 'diagnostics'
 		| 'backup'
-		| 'automation'
 		| 'security'
 		| 'language'
 		| 'appearance'
@@ -88,7 +86,6 @@
 		'advanced',
 		'diagnostics',
 		'backup',
-		'automation',
 		'security',
 		'language',
 		'appearance',
@@ -102,7 +99,6 @@
 		{ key: 'advanced', label: m.settings_tab_advanced },
 		{ key: 'diagnostics', label: m.settings_tab_diagnostics },
 		{ key: 'backup', label: m.settings_tab_backup },
-		{ key: 'automation', label: m.settings_tab_automation },
 		{ key: 'security', label: m.settings_tab_security },
 		{ key: 'language', label: m.settings_tab_language },
 		{ key: 'appearance', label: m.settings_tab_appearance },
@@ -401,14 +397,6 @@
 			initialBackups={data.backups}
 			initialPolicy={data.backupPolicy}
 			initialHistory={data.restoreHistory}
-			locale={data.locale}
-		/>
-	{:else if tab === 'automation'}
-		<AutomationSettings
-			initialSchedules={data.automations}
-			initialOccurrences={data.automationHistory}
-			libraries={sections}
-			reviewViews={data.automationReviewViews}
 			locale={data.locale}
 		/>
 	{:else if tab === 'language'}

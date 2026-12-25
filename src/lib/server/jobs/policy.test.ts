@@ -8,31 +8,7 @@ import {
 	sanitizeJobErrorText,
 	sanitizedResult
 } from './policy';
-import {
-	freezeAutomationOccurrence,
-	normalizeAutomationDefinition
-} from '$lib/server/automation/model';
 import type { JobPayload } from './types';
-
-const OCCURRENCE_ID = `occ_${'a'.repeat(40)}`;
-
-function automationOccurrence() {
-	return freezeAutomationOccurrence({
-		automationId: 'automation-a',
-		definition: normalizeAutomationDefinition({
-			name: 'Review',
-			enabled: true,
-			serverInstanceId: 'server-a',
-			timezone: 'UTC',
-			timing: { triggerType: 'interval', intervalMinutes: 60 },
-			libraryScopes: ['movies']
-		}),
-		logicalKey: 'interval:2026-07-10T12:00:00.000Z',
-		scheduledFor: new Date('2026-07-10T12:00:00.000Z'),
-		frozenAt: new Date('2026-07-10T11:59:00.000Z'),
-		itemIds: [4, 2]
-	});
-}
 
 function crossServerApplyPayload(): JobPayload {
 	return {
@@ -210,46 +186,6 @@ describe('durable job policy', () => {
 				})
 			)
 		).toBe('conflict');
-	});
-
-	it('freezes automation identity and conflicts only with overlapping server-library work', () => {
-		const automation = describeJob({
-			kind: 'automation',
-			occurrenceId: OCCURRENCE_ID,
-			occurrence: automationOccurrence()
-		});
-		expect(automation).toMatchObject({
-			persistedType: 'automation',
-			safeToReplay: true,
-			scope: {
-				serverInstanceIds: ['server-a'],
-				librarySectionKeys: ['movies'],
-				itemIds: [2, 4]
-			}
-		});
-		expect(
-			relateJobs(
-				automation,
-				describeJob({ kind: 'discover', serverInstanceId: 'server-a', itemIds: [4] })
-			)
-		).toBe('conflict');
-		expect(
-			relateJobs(
-				automation,
-				describeJob({ kind: 'discover', serverInstanceId: 'server-b', itemIds: [4] })
-			)
-		).toBe('independent');
-	});
-
-	it('rejects any tampering that would turn review automation into mutation', () => {
-		const occurrence = automationOccurrence();
-		expect(() =>
-			normalizeJobPayload({
-				kind: 'automation',
-				occurrenceId: OCCURRENCE_ID,
-				occurrence: { ...occurrence, reviewOnly: false as true }
-			})
-		).toThrow('invalid_occurrence_payload');
 	});
 
 	it('calculates bounded exponential backoff with injectable jitter', () => {

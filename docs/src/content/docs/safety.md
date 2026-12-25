@@ -100,4 +100,4 @@ results remain visible and independently retryable.
 - Keep automatic discovery review-first. No built-in schedule auto-applies artwork.
 
 Continue with the [day-to-day workflow](../usage/) or the
-[automation and recovery guide](../automation-recovery/).
+[backup and recovery guide](../automation-recovery/).

@@ -1,5 +1,5 @@
 ---
-title: Automatización, diagnóstico, copias y recuperación
+title: Trabajos, diagnóstico, copias y recuperación
 description: Opera trabajos duraderos y automatizaciones de revisión, diagnostica fallos y restaura PosterPilot con seguridad.
 ---
 
@@ -21,35 +21,6 @@ ilustración interrumpida queda para revisión en lugar de repetirse a ciegas.
 **Cancelar** solicita la interrupción sin borrar lo ya confirmado. En un fallo parcial,
 **Reintentar fallos** crea trabajo solo para unidades elegibles. Validación, credenciales
 o planes obsoletos requieren corrección y nueva vista previa.
-
-## Automatizaciones de revisión
-
-En **Ajustes → Automatización**, crea una automatización para el servidor activo:
-
-- una o más bibliotecas;
-- intervalo, hora diaria o evento (`elementos nuevos` o `sincronización completada`);
-- zona horaria IANA;
-- **Sincronizar** o **Sincronizar y descubrir**;
-- una vista de revisión opcional;
-- ventana de recuperación y umbral de fallos consecutivos.
-
-La acción predeterminada es `sync_discover`. Cada ocurrencia congela sus entradas y
-crea o reutiliza un trabajo. Editar solo afecta ocurrencias futuras. Al volver dentro
-de la ventana de recuperación se crea una sola ocurrencia perdida; las entregas
-duplicadas se agrupan.
-
-:::important
-Las automatizaciones solo sincronizan y, opcionalmente, descubren candidatos para
-Revisión. No crean trabajos de aplicación.
-:::
-
-### Webhook
-
-Genera la credencial en la automatización. El endpoint y el token se muestran una
-vez. Envía el token en `X-PosterPilot-Webhook-Token`. Rotarlo invalida el anterior;
-desactivarlo lo elimina. No lo incluyas en URL ni registros.
-
-![Ajustes de Automatización de PosterPilot con dos programaciones de solo revisión y el historial de ejecuciones anteriores](/posterpilot/screenshots/settings-automation.webp)
 
 ## Diagnosticar antes de reintentar
 

@@ -10,19 +10,10 @@ type ReadExecutor = Pick<Database, 'select'>;
 export async function requireScopedDiscoverItemsById(
 	database: ReadExecutor,
 	serverInstanceId: string,
-	itemIds: readonly number[],
-	libraryScopes: readonly string[] | null
+	itemIds: readonly number[]
 ): Promise<MediaItem[]> {
 	const items = await requireScopedMediaItemsById(database, serverInstanceId, itemIds);
-	const allowedLibraries = libraryScopes ? new Set(libraryScopes) : null;
-	if (
-		items.some(
-			(item) =>
-				item.sourceRemovedAt !== null ||
-				item.ignored ||
-				(allowedLibraries !== null && !allowedLibraries.has(item.sectionKey))
-		)
-	) {
+	if (items.some((item) => item.sourceRemovedAt !== null || item.ignored)) {
 		throw new Error('job_item_scope_mismatch');
 	}
 	return items;

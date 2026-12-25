@@ -6,8 +6,6 @@ import { assertMutationsAllowed } from '$lib/server/maintenance';
 import { assertApplyPlanPayload } from '$lib/server/plans/apply-plan-validation';
 import { assertUndoPlanPayload } from '$lib/server/artwork-revisions/undo-plan';
 import { canonicalJsonDigest } from '$lib/server/plans/canonical-json';
-import { automationStore } from '$lib/server/automation/runtime';
-import { notifyAutomationEvent } from '$lib/server/automation/scheduler-runtime';
 import { emitProgress } from './events';
 import {
 	calculateRetryDelayMs,
@@ -19,19 +17,11 @@ import {
 	sanitizeJobErrorText,
 	type JobDescriptor
 } from './policy';
-import {
-	runApplyJob,
-	runAutomationJob,
-	runDiscoverJob,
-	runSyncJob,
-	runTmdbRepairJob,
-	runUndoJob
-} from './tasks';
+import { runApplyJob, runDiscoverJob, runSyncJob, runTmdbRepairJob, runUndoJob } from './tasks';
 import type {
 	JobContext,
 	JobItemOutcomeInput,
 	JobPayload,
-	JobTaskResult,
 	PersistedJobType,
 	WorkerTaskResult
 } from './types';
@@ -545,26 +535,6 @@ async function finish(
 	// A missed CAS means another attempt owns the job now; a late finish from an
 	// abandoned stalled attempt must not fire completion side effects either.
 	if (!finished) return;
-	const payload = job.payload as unknown as JobPayload;
-	if (payload.kind === 'automation') {
-		try {
-			await automationStore.completeOccurrence({
-				occurrenceId: payload.occurrenceId,
-				jobId: job.id,
-				status:
-					status === 'completed'
-						? 'completed'
-						: status === 'partial_failed'
-							? 'partial_failed'
-							: 'failed',
-				result,
-				errorCode: error?.code ?? null
-			});
-		} catch {
-			// The scheduler reconciles this narrow enqueue/attach or crash gap from
-			// the durable terminal job on its next poll.
-		}
-	}
 	await emit(job.id);
 	notifyDrained();
 }
@@ -575,16 +545,7 @@ async function scheduleRetry(
 	failure: ReturnType<typeof classifyJobFailure>
 ): Promise<void> {
 	const failedAt = now();
-	const payload = job.payload as unknown as JobPayload;
-	const retryPolicy =
-		payload.kind === 'automation'
-			? {
-					baseDelayMs: payload.occurrence.retryPolicy.baseDelayMs,
-					maxDelayMs: payload.occurrence.retryPolicy.maxDelayMs,
-					jitterRatio: DEFAULT_RETRY_POLICY.jitterRatio
-				}
-			: DEFAULT_RETRY_POLICY;
-	const delayMs = calculateRetryDelayMs(job.attempt, retryPolicy);
+	const delayMs = calculateRetryDelayMs(job.attempt, DEFAULT_RETRY_POLICY);
 	const availableAt = new Date(failedAt.getTime() + delayMs);
 	const result = {
 		failure: {
@@ -748,34 +709,12 @@ async function runClaimed(entry: { job: JobRow; attempt: AttemptRow }): Promise<
 			if (payload.kind === 'sync') return runSyncJob(ctx, payload);
 			if (payload.kind === 'tmdb_repair') return runTmdbRepairJob(ctx, payload);
 			if (payload.kind === 'discover') return runDiscoverJob(ctx, payload);
-			if (payload.kind === 'automation') return runAutomationJob(ctx, payload);
 			if (payload.kind === 'undo') return runUndoJob(ctx, payload);
 			const applied = await runApplyJob(ctx, payload);
 			await persistApplyOutcomes(job, attempt, applied);
 			return applied;
 		};
 		const taskResult: WorkerTaskResult | undefined = await Promise.race([execute(), stallPromise]);
-
-		if (payload.kind === 'sync' && !cancelled.has(job.id)) {
-			const events = (taskResult as JobTaskResult | undefined)?.automationEvents;
-			if (events) {
-				await notifyAutomationEvent({
-					serverInstanceId: payload.serverInstanceId,
-					eventType: 'sync_completed',
-					eventIdentity: `job:${job.id}:sync_completed`,
-					librarySectionKeys: events.librarySectionKeys
-				}).catch(() => undefined);
-				if (events.newItems.length) {
-					await notifyAutomationEvent({
-						serverInstanceId: payload.serverInstanceId,
-						eventType: 'new_items',
-						eventIdentity: `job:${job.id}:new_items`,
-						librarySectionKeys: events.librarySectionKeys,
-						items: events.newItems
-					}).catch(() => undefined);
-				}
-			}
-		}
 
 		const safeResult = sanitizedResult(taskResult ?? {});
 		if (cancelled.has(job.id)) {

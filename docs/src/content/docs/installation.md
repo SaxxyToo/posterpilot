@@ -185,7 +185,7 @@ restore preview validates checksums, database integrity, schema, disk space, pat
 and encryption-key compatibility. Confirmation blocks new mutations, drains active
 work, creates a protected safety backup, and prepares a restart marker. Restart the
 container for replacement to occur before libsql opens; then inspect the readiness
-report. See [Automation and recovery](../automation-recovery/#restore-workflow).
+report. See [Backup and recovery](../automation-recovery/#restore-workflow).
 
 ## Health check
 

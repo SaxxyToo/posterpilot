@@ -81,22 +81,19 @@ describe('requireScopedDiscoverItemsById', () => {
 	it('loads a large retry scope through bounded queries', async () => {
 		const ids = Array.from({ length: 517 }, (_, index) => index + 1);
 
-		const items = await requireScopedDiscoverItemsById(database, 'server-a', ids, ['movies']);
+		const items = await requireScopedDiscoverItemsById(database, 'server-a', ids);
 
 		expect(items.map((item) => item.id)).toEqual(ids);
 		expect(queries).toHaveLength(2);
 		expect(queries.map((query) => query.params.length)).toEqual([501, 18]);
 	});
 
-	it('rejects cross-server, removed, and out-of-library retry ids', async () => {
-		await expect(
-			requireScopedDiscoverItemsById(database, 'server-a', [1, 518], ['movies'])
-		).rejects.toThrow('job_item_scope_mismatch');
-		await expect(
-			requireScopedDiscoverItemsById(database, 'server-a', [519], ['movies'])
-		).rejects.toThrow('job_item_scope_mismatch');
-		await expect(
-			requireScopedDiscoverItemsById(database, 'server-a', [520], ['movies'])
-		).rejects.toThrow('job_item_scope_mismatch');
+	it('rejects cross-server and removed retry ids', async () => {
+		await expect(requireScopedDiscoverItemsById(database, 'server-a', [1, 518])).rejects.toThrow(
+			'job_item_scope_mismatch'
+		);
+		await expect(requireScopedDiscoverItemsById(database, 'server-a', [519])).rejects.toThrow(
+			'job_item_scope_mismatch'
+		);
 	});
 });

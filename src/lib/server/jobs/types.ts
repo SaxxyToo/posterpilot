@@ -1,7 +1,6 @@
 import type { ApplyPlanExecutionResult } from '$lib/server/plans/apply-executor';
 import type { FrozenApplyJobPayload } from '$lib/server/plans/apply-plan';
 import type { FrozenUndoJobPayload } from '$lib/server/artwork-revisions/undo-plan';
-import type { FrozenAutomationOccurrencePayload } from '$lib/server/automation/model';
 
 /** Immutable inputs accepted by the durable worker. */
 export type JobPayload =
@@ -26,13 +25,6 @@ export type JobPayload =
 			itemIds?: number[];
 			forceRefresh?: boolean;
 	  }
-	| {
-			kind: 'automation';
-			occurrenceId: string;
-			occurrence: FrozenAutomationOccurrencePayload;
-			/** Present only for a failed-item retry of the same frozen occurrence. */
-			retryItemIds?: number[];
-	  }
 	| FrozenApplyJobPayload
 	| FrozenUndoJobPayload;
 
@@ -45,6 +37,7 @@ export type PersistedJobType =
 	| 'apply'
 	| 'undo'
 	| 'retry'
+	/** Only found in the history of older versions. */
 	| 'automation'
 	| 'diagnostics'
 	| 'backup'
@@ -88,12 +81,6 @@ export interface JobTaskResult {
 	tmdbRepair?: {
 		pendingBefore: number;
 		pendingAfter: number;
-	};
-	/** Internal, locale-neutral events emitted only after a user-initiated sync. */
-	automationEvents?: {
-		librarySectionKeys: string[];
-		/** Each new item with its library, so an event automation only sees its own scope. */
-		newItems: Array<{ id: number; librarySectionKey: string }>;
 	};
 }
 

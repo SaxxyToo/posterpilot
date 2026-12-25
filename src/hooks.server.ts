@@ -4,11 +4,7 @@ import { env } from '$env/dynamic/private';
 import { db, migrateDb, restoreBootResult } from '$lib/server/db';
 import { recoverInterruptedRevisionGroups } from '$lib/server/artwork-revisions/group-recovery';
 import { finalizeApplicationRestoreBoot } from '$lib/server/backups/restore-boot';
-import { enqueueJobDetailed, markInterruptedJobs } from '$lib/server/jobs/runner';
-import {
-	configureAutomationScheduler,
-	startAutomationScheduler
-} from '$lib/server/automation/scheduler-runtime';
+import { markInterruptedJobs } from '$lib/server/jobs/runner';
 import {
 	materializeLegacyServerInstance,
 	retireUnsupportedServers
@@ -66,10 +62,6 @@ const operationPlanPruner = setInterval(() => {
 }, PLAN_PRUNE_INTERVAL_MS);
 operationPlanPruner.unref();
 
-// Configure scheduling before durable recovery can resume a sync that emits an
-// automation event. The scheduler module deliberately does not import the worker.
-configureAutomationScheduler((payload, options) => enqueueJobDetailed(payload, options));
-
 // Re-enter durable pending/retry work and recover only expired worker leases.
 await markInterruptedJobs();
 
@@ -77,10 +69,6 @@ await markInterruptedJobs();
 // mid-execution leaves them `pending` forever. Close them from the outcomes
 // recorded before the interruption so history never shows a phantom run.
 await recoverInterruptedRevisionGroups(db).catch(() => undefined);
-
-// Poll persisted interval/calendar occurrences after recovery. The timer is
-// unreferenced so it never delays process shutdown.
-startAutomationScheduler();
 
 // Boot-time hygiene: warn if the encryption key file is group/world-accessible.
 warnIfKeyFileInsecure();

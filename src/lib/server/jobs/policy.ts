@@ -1,7 +1,6 @@
 import { canonicalJsonDigest, hashCanonicalJson } from '$lib/server/plans/canonical-json';
 import type { UndoPlanOperation } from '$lib/server/artwork-revisions/undo-plan';
 import type { JobPayload, PersistedJobType } from './types';
-import { normalizeFrozenAutomationOccurrencePayload } from '$lib/server/automation/model';
 import { isSecretLikeKey, redactSensitiveText } from '$lib/server/sensitive-redaction';
 
 const ACTIVE_MUTATION_TYPES = new Set<PersistedJobType>([
@@ -12,7 +11,6 @@ const ACTIVE_MUTATION_TYPES = new Set<PersistedJobType>([
 	'apply',
 	'undo',
 	'retry',
-	'automation',
 	'restore',
 	'collection_apply',
 	'cross_server_apply'
@@ -26,7 +24,6 @@ const SAFE_REPLAY_TYPES = new Set<PersistedJobType>([
 	'full_rescan',
 	'tmdb_repair',
 	'discover',
-	'automation',
 	'diagnostics',
 	'backup'
 ]);
@@ -124,19 +121,6 @@ export function normalizeJobPayload(payload: JobPayload): JobPayload {
 			...(payload.forceRefresh === true ? { forceRefresh: true } : {})
 		};
 	}
-	if (payload.kind === 'automation') {
-		const occurrenceId = requiredString(payload.occurrenceId, 'job_occurrence_id_required');
-		if (!/^occ_[a-f0-9]{40}$/.test(occurrenceId)) {
-			throw new TypeError('job_occurrence_id_invalid');
-		}
-		const retryItemIds = positiveIds(payload.retryItemIds);
-		return {
-			kind: 'automation',
-			occurrenceId,
-			occurrence: normalizeFrozenAutomationOccurrencePayload(payload.occurrence),
-			...(retryItemIds ? { retryItemIds } : {})
-		};
-	}
 	if (payload.kind === 'apply' || payload.kind === 'undo') {
 		// canonicalJsonDigest is also a strict JSON-domain validator and gives us a
 		// detached clone whose bytes cannot change when the caller mutates its input.
@@ -171,19 +155,6 @@ function scopeFor(payload: JobPayload): JobResourceScope {
 			serverInstanceIds: [payload.serverInstanceId],
 			librarySectionKeys: '*',
 			itemIds: payload.itemIds ?? '*',
-			mutationKeys: '*'
-		};
-	}
-	if (payload.kind === 'automation') {
-		return {
-			global: false,
-			serverInstanceIds: [payload.occurrence.serverInstanceId],
-			librarySectionKeys: [...payload.occurrence.libraryScopes],
-			itemIds: payload.retryItemIds?.length
-				? [...payload.retryItemIds]
-				: payload.occurrence.itemIds.length
-					? [...payload.occurrence.itemIds]
-					: '*',
 			mutationKeys: '*'
 		};
 	}
@@ -297,12 +268,7 @@ export function relateJobs(a: JobDescriptor, b: JobDescriptor): JobRelationship 
 	const aKind = a.executionKind;
 	const bKind = b.executionKind;
 	const eitherSync =
-		aKind === 'sync' ||
-		bKind === 'sync' ||
-		aKind === 'tmdb_repair' ||
-		bKind === 'tmdb_repair' ||
-		aKind === 'automation' ||
-		bKind === 'automation';
+		aKind === 'sync' || bKind === 'sync' || aKind === 'tmdb_repair' || bKind === 'tmdb_repair';
 	if (eitherSync) return 'conflict';
 	if (!overlaps(a.scope.itemIds, b.scope.itemIds)) return 'independent';
 	if (ARTWORK_MUTATION_KINDS.has(aKind) && ARTWORK_MUTATION_KINDS.has(bKind)) {

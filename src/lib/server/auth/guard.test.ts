@@ -7,7 +7,6 @@ describe('auth/guard · classifyPath', () => {
 		expect(classifyPath('/api/ready')).toBe('public');
 		expect(classifyPath('/login')).toBe('public');
 		expect(classifyPath('/api/auth/logout')).toBe('public');
-		expect(classifyPath('/api/automation-webhooks/automation-a')).toBe('public');
 		expect(classifyPath('/_app/immutable/chunk.js')).toBe('public');
 		expect(classifyPath('/favicon.ico')).toBe('public');
 		expect(classifyPath('/logo.svg')).toBe('public');
@@ -35,7 +34,6 @@ describe('auth/guard · bypassesAuthStateLookup', () => {
 	it('keeps login and other public routes on the real auth state', () => {
 		expect(bypassesAuthStateLookup('/login')).toBe(false);
 		expect(bypassesAuthStateLookup('/api/auth/logout')).toBe(false);
-		expect(bypassesAuthStateLookup('/api/automation-webhooks/automation-a')).toBe(false);
 		expect(bypassesAuthStateLookup('/favicon.ico')).toBe(false);
 	});
 });

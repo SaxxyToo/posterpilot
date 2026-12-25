@@ -1,5 +1,5 @@
 ---
-title: Automação, diagnósticos, backup e recuperação
+title: Jobs, diagnósticos, backup e recuperação
 description: Opere jobs duráveis e automações de revisão, diagnostique falhas e faça backup ou restauração com segurança.
 ---
 
@@ -20,35 +20,6 @@ mutação de artwork interrompida no meio fica para revisão e não é repetida 
 **Cancelar** solicita a interrupção sem apagar o que já foi gravado. Em falha parcial,
 **Tentar falhas novamente** cria trabalho vinculado só para as unidades elegíveis.
 Erros permanentes de validação, credencial ou plano exigem correção e nova prévia.
-
-## Automações orientadas à revisão
-
-Em **Configurações → Automação**, crie uma automação para o servidor ativo e escolha:
-
-- uma ou mais bibliotecas;
-- intervalo, horário diário ou evento (`novos itens` ou `sync concluído`);
-- fuso horário IANA;
-- **Sincronizar** ou **Sincronizar e descobrir**;
-- uma visualização de revisão opcional;
-- janela de recuperação e limite de falhas consecutivas.
-
-A ação padrão é `sync_discover`. Cada ocorrência congela as entradas e cria ou
-reutiliza um job. Editar a automação só afeta ocorrências futuras. Se o serviço voltar
-dentro da janela de recuperação, uma única ocorrência perdida é criada; entregas
-duplicadas são agrupadas.
-
-:::important
-Automações apenas sincronizam e, opcionalmente, descobrem candidatos para Revisão.
-Elas não criam jobs de aplicação.
-:::
-
-### Webhook
-
-Gere a credencial do webhook na automação. Endpoint e token são mostrados uma vez.
-Envie o token no cabeçalho `X-PosterPilot-Webhook-Token`. Rotacionar invalida o token
-anterior; desativar o remove. Não coloque o token em URL ou log.
-
-![Configurações de Automação do PosterPilot com duas programações somente de revisão e o histórico de execuções anteriores](/posterpilot/screenshots/settings-automation.webp)
 
 ## Diagnosticar antes de repetir
 

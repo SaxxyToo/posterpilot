@@ -254,8 +254,13 @@ shows), genres, and overview, plus the top-billed cast.
   results instead of the copy cached for `HTTP_CACHE_TTL_DAYS`. The fresh run
   replaces that provider's stored candidates; every other provider's candidates
   are left untouched.
-- When **suggested artwork** is enabled, the highest-scored candidate for each slot
-  is clearly marked for an explicit stage/accept action; it is not silently saved.
+- When **suggested artwork** is enabled, one candidate for each slot is suggested, and
+  suggestions **match each other**. PosterPilot follows one creator's set, chosen in
+  this order: artwork you already picked for the title; the style its movie franchise
+  shares, starting with one you picked for another film in it; then the set covering
+  most of the title's posters, seasons, title cards, and background. A slot that style
+  does not cover falls back to the highest-scored candidate.
+- Each suggestion is clearly marked for an explicit stage/accept action; it is not silently saved.
   Candidates are scored on provider quality, resolution, and aspect-fit; tune the
   weights — or turn the pre-selection off — in Settings (see
   [Configuration → Performance and tuning](/posterpilot/configuration/#performance-and-tuning)).

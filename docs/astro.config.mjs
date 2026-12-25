@@ -150,13 +150,13 @@ export default defineConfig({
 							link: '/safety/'
 						},
 						{
-							label: 'Automation and recovery',
+							label: 'Backup and recovery',
 							translations: {
-								es: 'Automatización y recuperación',
-								zh: '自动化与恢复',
-								ja: '自動化と復旧',
-								'pt-BR': 'Automação e recuperação',
-								fr: 'Automatisation et récupération'
+								es: 'Copias y recuperación',
+								zh: '备份与恢复',
+								ja: 'バックアップと復旧',
+								'pt-BR': 'Backup e recuperação',
+								fr: 'Sauvegarde et récupération'
 							},
 							link: '/automation-recovery/'
 						},

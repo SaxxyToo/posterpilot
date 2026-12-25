@@ -191,14 +191,6 @@ export function buildRetryPayloads(
 			}
 		];
 	}
-	if (parentPayload.kind === 'automation') {
-		return [
-			{
-				payload: { ...parentPayload, retryItemIds: requireItemIds(outcomes) },
-				outcomeIds: outcomes.map((outcome) => outcome.id).sort((a, b) => a - b)
-			}
-		];
-	}
 	if (parentPayload.kind === 'undo') {
 		// An undo restores the snapshot captured before one specific revision. Replaying
 		// a failed operation from the old plan could overwrite whatever the timeline

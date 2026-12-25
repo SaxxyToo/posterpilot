@@ -15,7 +15,7 @@ The tests deliberately use the public UI and production API surface. The only di
 The Playwright projects form a dependency chain so mutable workflows stay deterministic:
 
 1. `bootstrap`: setup, Jellyfin login, first sync, incremental sync, full rescan;
-2. `product-flows`: review/navigation, manual-match validation plus real pin clearing/audit, exact apply/verification/undo, all FUN experiments, review-only automation/webhook, backup lifecycle, and coordinated collection apply/undo with unavailable-member context;
+2. `product-flows`: review/navigation, manual-match validation plus real pin clearing/audit, exact apply/verification/undo, all FUN experiments, backup lifecycle, and coordinated collection apply/undo with unavailable-member context;
 3. `authentication`: enable, API/page guard, invalid and valid login, redirect preservation, safe disable.
 
 ## Run

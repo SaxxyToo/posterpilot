@@ -6,10 +6,6 @@ import {
 } from './retry-plan';
 import { buildApplyPlanPayload } from '$lib/server/plans/apply-plan';
 import { canonicalJsonDigest } from '$lib/server/plans/canonical-json';
-import {
-	freezeAutomationOccurrence,
-	normalizeAutomationDefinition
-} from '$lib/server/automation/model';
 
 function outcome(
 	id: number,
@@ -90,40 +86,6 @@ describe('failed-only job retry planning', () => {
 			itemIds: [2],
 			forceRefresh: true
 		});
-	});
-
-	it('retries only failed items inside the same frozen automation occurrence', () => {
-		const occurrence = freezeAutomationOccurrence({
-			automationId: 'automation-a',
-			definition: normalizeAutomationDefinition({
-				name: 'Review',
-				enabled: true,
-				serverInstanceId: 'server-a',
-				timezone: 'UTC',
-				timing: { triggerType: 'interval', intervalMinutes: 60 },
-				libraryScopes: ['movies']
-			}),
-			logicalKey: 'interval:2026-07-11T00:00:00.000Z',
-			scheduledFor: new Date('2026-07-11T00:00:00.000Z'),
-			frozenAt: new Date('2026-07-11T00:00:00.000Z')
-		});
-		const [retry] = buildRetryPayloads(
-			12,
-			{
-				kind: 'automation',
-				occurrenceId: `occ_${'a'.repeat(40)}`,
-				occurrence
-			},
-			[outcome(8, 31, 'failed'), outcome(7, 22, 'failed')],
-			'2026-07-11T00:10:00.000Z'
-		);
-		expect(retry.payload).toEqual({
-			kind: 'automation',
-			occurrenceId: `occ_${'a'.repeat(40)}`,
-			occurrence,
-			retryItemIds: [22, 31]
-		});
-		expect(retry.outcomeIds).toEqual([7, 8]);
 	});
 
 	it('retries only the failed apply slot and never repeats its successful sibling', () => {

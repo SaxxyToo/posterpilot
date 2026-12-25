@@ -206,7 +206,7 @@
 					{confirming ? m.collection_apply_confirming() : m.collection_apply_confirm()}
 				</button>
 				<button type="button" class="btn btn-ghost" onclick={() => (preview = null)}>
-					{m.automation_cancel()}
+					{m.review_cancel()}
 				</button>
 			</div>
 		</div>

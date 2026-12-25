@@ -5,7 +5,6 @@ import { and, asc, eq } from 'drizzle-orm';
 const h = vi.hoisted(() => ({
 	syncImpl: null as null | ((ctx: unknown) => Promise<unknown>),
 	tmdbRepairImpl: null as null | ((ctx: unknown, payload: unknown) => Promise<unknown>),
-	automationImpl: null as null | ((ctx: unknown, payload: unknown) => Promise<unknown>),
 	applyImpl: null as null | ((ctx: unknown, payload: unknown) => Promise<unknown>)
 }));
 
@@ -16,10 +15,6 @@ vi.mock('./tasks', () => ({
 			? h.tmdbRepairImpl(ctx, payload)
 			: Promise.resolve({ summary: { processed: 0, succeeded: 0, failed: 0 } }),
 	runDiscoverJob: () => Promise.resolve(),
-	runAutomationJob: (ctx: unknown, payload: unknown) =>
-		h.automationImpl
-			? h.automationImpl(ctx, payload)
-			: Promise.resolve({ summary: { processed: 0, succeeded: 0, failed: 0 } }),
 	runApplyJob: (ctx: unknown, payload: unknown) =>
 		h.applyImpl
 			? h.applyImpl(ctx, payload)
@@ -63,10 +58,6 @@ import {
 import { enterMaintenanceMode, resetMaintenanceModeForTests } from '$lib/server/maintenance';
 import { canonicalJsonDigest, hashCanonicalJson } from '$lib/server/plans/canonical-json';
 import { buildApplyPlanPayload, type FrozenApplyJobPayload } from '$lib/server/plans/apply-plan';
-import {
-	freezeAutomationOccurrence,
-	normalizeAutomationDefinition
-} from '$lib/server/automation/model';
 
 interface Ctx {
 	setTotal(n: number): Promise<void>;
@@ -119,7 +110,6 @@ describe('job runner', () => {
 	beforeEach(async () => {
 		h.syncImpl = null;
 		h.tmdbRepairImpl = null;
-		h.automationImpl = null;
 		h.applyImpl = null;
 		resetMaintenanceModeForTests();
 		await db
@@ -233,40 +223,6 @@ describe('job runner', () => {
 				.map((outcome) => outcome.status)
 				.sort()
 		).toEqual(['failed', 'success']);
-	});
-
-	it('executes a frozen review-only automation without entering the apply path', async () => {
-		const occurrence = freezeAutomationOccurrence({
-			automationId: 'automation-a',
-			definition: normalizeAutomationDefinition({
-				name: 'Nightly review',
-				enabled: true,
-				serverInstanceId: SERVER_ID,
-				timezone: 'UTC',
-				timing: { triggerType: 'interval', intervalMinutes: 60 },
-				libraryScopes: ['movies']
-			}),
-			logicalKey: 'interval:2026-07-10T12:00:00.000Z',
-			scheduledFor: new Date('2026-07-10T12:00:00.000Z'),
-			frozenAt: new Date('2026-07-10T12:00:00.000Z')
-		});
-		const payload = {
-			kind: 'automation' as const,
-			occurrenceId: `occ_${'a'.repeat(40)}`,
-			occurrence
-		};
-		const executed = vi.fn().mockResolvedValue({
-			summary: { processed: 1, succeeded: 1, failed: 0 }
-		});
-		h.automationImpl = executed;
-		h.applyImpl = async () => {
-			throw new Error('apply_must_not_run');
-		};
-		const id = await enqueueJob(payload);
-		const job = await waitFor(id, ['completed']);
-		expect(job.type).toBe('automation');
-		expect(job.payload).toEqual(payload);
-		expect(executed).toHaveBeenCalledWith(expect.anything(), payload);
 	});
 
 	it('detaches and normalizes the immutable payload before returning', async () => {

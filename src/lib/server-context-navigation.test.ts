@@ -24,8 +24,8 @@ describe('canonicalPathAfterServerSwitch', () => {
 
 	it('preserves only a valid global Settings tab', () => {
 		expect(
-			canonicalPathAfterServerSwitch(new URL('/settings?tab=automation&server=old', 'http://test'))
-		).toBe('/settings?tab=automation');
+			canonicalPathAfterServerSwitch(new URL('/settings?tab=backup&server=old', 'http://test'))
+		).toBe('/settings?tab=backup');
 		expect(canonicalPathAfterServerSwitch(new URL('/settings?tab=unknown', 'http://test'))).toBe(
 			'/settings'
 		);

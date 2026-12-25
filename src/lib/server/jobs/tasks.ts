@@ -48,8 +48,6 @@ function errorMessage(e: unknown): string {
 export type { JobPayload } from './types';
 
 interface JobTaskExecutionOptions {
-	libraryScopes?: string[];
-	providers?: string[];
 	/** Exact database ids selected by a TMDB repair execution. */
 	repairItemIds?: number[];
 }
@@ -86,11 +84,7 @@ export async function runSyncJob(
 	const configuredSections = includedSections.length
 		? allSections.filter((s) => includedSections.includes(s.key))
 		: allSections;
-	const requestedLibraryScopes = options.libraryScopes
-		? [...new Set(options.libraryScopes)]
-		: payload.librarySectionKey
-			? [payload.librarySectionKey]
-			: null;
+	const requestedLibraryScopes = payload.librarySectionKey ? [payload.librarySectionKey] : null;
 	if (
 		requestedLibraryScopes &&
 		requestedLibraryScopes.some((key) => !configuredSections.some((section) => section.key === key))
@@ -222,7 +216,6 @@ export async function runSyncJob(
 	let succeeded = 0;
 	let failed = 0;
 	let consecutiveItemFailures = 0;
-	const newItems: Array<{ id: number; librarySectionKey: string }> = [];
 	for (const { sectionKey, item } of executionWork) {
 		if (ctx.isCancelled()) break;
 		// Every item is isolated. A contended write, a dropped connection, or any
@@ -286,7 +279,6 @@ export async function runSyncJob(
 				const [inserted] = await db.insert(mediaItems).values(base).returning();
 				itemId = inserted.id;
 				attributedItemId = itemId;
-				newItems.push({ id: itemId, librarySectionKey: sectionKey });
 			}
 
 			let externalChanges = 0;
@@ -687,10 +679,6 @@ export async function runSyncJob(
 			succeeded,
 			failed,
 			interrupted: Math.max(0, executionWork.length - processed)
-		},
-		automationEvents: {
-			librarySectionKeys: sections.map((section) => section.key),
-			newItems
 		}
 	};
 }
@@ -730,23 +718,20 @@ export async function runTmdbRepairJob(
 /** Discover: find MediaUX candidates for the given items (or all resolved items). */
 export async function runDiscoverJob(
 	ctx: JobContext,
-	payload: Extract<JobPayload, { kind: 'discover' }>,
-	options: JobTaskExecutionOptions = {}
+	payload: Extract<JobPayload, { kind: 'discover' }>
 ): Promise<JobTaskResult> {
 	const config = await resolveConfig();
 	const serverInstanceId = payload.serverInstanceId;
 	// Ignored items are excluded from discovery regardless of how they're selected.
 	const requestedIds = payload.itemIds ? [...new Set(payload.itemIds)] : [];
-	const libraryScopes = options.libraryScopes ? [...new Set(options.libraryScopes)] : null;
 	const items = requestedIds.length
-		? await requireScopedDiscoverItemsById(db, serverInstanceId, requestedIds, libraryScopes)
+		? await requireScopedDiscoverItemsById(db, serverInstanceId, requestedIds)
 		: await db
 				.select()
 				.from(mediaItems)
 				.where(
 					and(
 						eq(mediaItems.serverInstanceId, serverInstanceId),
-						libraryScopes ? inArray(mediaItems.sectionKey, libraryScopes) : undefined,
 						isNull(mediaItems.sourceRemovedAt),
 						eq(mediaItems.resolved, true),
 						eq(mediaItems.ignored, false)
@@ -767,8 +752,7 @@ export async function runDiscoverJob(
 		try {
 			const { problems } = await discoverForItem(item, config, {
 				forceRefresh: payload.forceRefresh,
-				bulk: true,
-				providers: options.providers
+				bulk: true
 			});
 			if (problems.length) failed++;
 			else {
@@ -837,70 +821,6 @@ export async function runDiscoverJob(
 			succeeded,
 			failed,
 			interrupted: Math.max(0, items.length - processed)
-		}
-	};
-}
-
-/** Execute a frozen review-only automation occurrence without any apply path. */
-export async function runAutomationJob(
-	ctx: JobContext,
-	payload: Extract<JobPayload, { kind: 'automation' }>
-): Promise<JobTaskResult> {
-	const occurrence = payload.occurrence;
-	if (!occurrence.reviewOnly) throw new TypeError('automation_must_be_review_only');
-	const scopedItemIds = payload.retryItemIds?.length ? payload.retryItemIds : occurrence.itemIds;
-	await ctx.setPhase('automation_sync');
-	const syncResult = await runSyncJob(
-		ctx,
-		{
-			kind: 'sync',
-			serverInstanceId: occurrence.serverInstanceId,
-			...(scopedItemIds.length ? { itemIds: scopedItemIds } : {})
-		},
-		{ libraryScopes: occurrence.libraryScopes }
-	);
-	if (ctx.isCancelled() || occurrence.action === 'sync') {
-		return { summary: syncResult.summary };
-	}
-
-	const requestedItemIds = scopedItemIds.length
-		? scopedItemIds
-		: (
-				await db
-					.select({ id: mediaItems.id })
-					.from(mediaItems)
-					.where(
-						and(
-							eq(mediaItems.serverInstanceId, occurrence.serverInstanceId),
-							inArray(mediaItems.sectionKey, occurrence.libraryScopes),
-							isNull(mediaItems.sourceRemovedAt),
-							eq(mediaItems.resolved, true),
-							eq(mediaItems.ignored, false)
-						)
-					)
-			).map((row) => row.id);
-	await ctx.setPhase('automation_discovery');
-	const discoveryResult = await runDiscoverJob(
-		ctx,
-		{
-			kind: 'discover',
-			serverInstanceId: occurrence.serverInstanceId,
-			itemIds: requestedItemIds,
-			forceRefresh: occurrence.discoveryInputs.forceRefresh
-		},
-		{
-			libraryScopes: occurrence.libraryScopes,
-			providers: occurrence.discoveryInputs.providers
-		}
-	);
-	return {
-		summary: {
-			processed: syncResult.summary.processed + discoveryResult.summary.processed,
-			succeeded: syncResult.summary.succeeded + discoveryResult.summary.succeeded,
-			failed: syncResult.summary.failed + discoveryResult.summary.failed,
-			skipped: (syncResult.summary.skipped ?? 0) + (discoveryResult.summary.skipped ?? 0),
-			interrupted:
-				(syncResult.summary.interrupted ?? 0) + (discoveryResult.summary.interrupted ?? 0)
 		}
 	};
 }
