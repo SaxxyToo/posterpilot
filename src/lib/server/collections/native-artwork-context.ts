@@ -1,3 +1,4 @@
+import type { CollectionSource } from '$lib/collections/arrange';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import * as schema from '$lib/server/db/schema';
@@ -14,8 +15,7 @@ import { hashCanonicalJson } from '$lib/server/plans/canonical-json';
 type Database = LibSQLDatabase<typeof schema>;
 
 export type NativeCollectionArtworkContextErrorCode =
-	| 'invalid_native_collection_request'
-	| 'collection_not_found';
+	'invalid_native_collection_request' | 'collection_not_found';
 
 class NativeCollectionArtworkContextError extends Error {
 	constructor(readonly code: NativeCollectionArtworkContextErrorCode) {
@@ -28,7 +28,7 @@ export interface NativeCollectionArtworkContext {
 	id: string;
 	serverInstanceId: string;
 	name: string;
-	source: 'tmdb' | 'native';
+	source: CollectionSource;
 	sourceId: string;
 	nativeProvider: StoredServerInstanceType | null;
 	currentPosterUrl: string | null;

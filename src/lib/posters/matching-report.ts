@@ -24,7 +24,7 @@ export interface MatchingOption {
 	picks: Map<string, MatchingCandidate>;
 }
 
-const MAX_OPTIONS = 4;
+const MAX_OPTIONS = 8;
 
 /** One creator, on whichever site they publish; an uncredited set stands for itself. */
 export function creatorKey(
@@ -63,7 +63,8 @@ function picksOf(candidates: readonly MatchingCandidate[]): Map<string, Matching
 }
 
 /**
- * Creators who would make a group match better than it does now, best first: a favourite
+ * Creators who could dress a group alike: those who match more of it than now, and others
+ * covering at least half, for a change of style. Best first: a favourite
  * covering at least half of it, then the widest cover, then whoever is already used most.
  */
 export function matchingOptions(
@@ -81,7 +82,11 @@ export function matchingOptions(
 	for (const [key, group] of groups) {
 		if (key === null) continue;
 		const picks = picksOf(group);
-		if (picks.size < 2 || picks.size <= matching) continue;
+		if (picks.size < 2) continue;
+		if (picks.size <= matching && picks.size * 2 < slots.length) continue;
+		// Already used wherever they have a poster: nothing would change.
+		const used = slots.filter((slot) => slot.picked === key).length;
+		if (used >= picks.size) continue;
 		const author = group[0].setAuthor?.trim() ?? '';
 		const favourite = author !== '' && favourites.has(creatorName(author));
 		options.push({
@@ -92,7 +97,7 @@ export function matchingOptions(
 			favourite,
 			picks,
 			leads: favourite && picks.size * 2 >= slots.length,
-			used: slots.filter((slot) => slot.picked === key).length
+			used
 		});
 	}
 	return options

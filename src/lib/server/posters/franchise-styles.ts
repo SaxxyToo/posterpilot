@@ -17,9 +17,13 @@ import { findEquivalentStagedArtworkCandidate } from '$lib/posters/selection-mat
 
 type Database = LibSQLDatabase<typeof schema>;
 
+/** Titles of a whole franchise that must share a creator before others follow. */
+const MIN_FRANCHISE_PICKS = 2;
+
 /**
- * Artwork styles shared across each title's franchise, best first. Only TMDB franchises
- * count: a hand-made list such as "Watch later" has no reason to look alike.
+ * Artwork styles shared across each title's franchise, best first: its film series, and the
+ * whole franchise or studio around it once enough of that was picked from one creator. Lists
+ * made on the server do not count: "Watch later" has no reason to look alike.
  */
 export async function loadFranchiseStyles(
 	database: Database,
@@ -32,7 +36,7 @@ export async function loadFranchiseStyles(
 
 	const franchiseMembers = and(
 		eq(collectionMemberships.serverInstanceId, serverInstanceId),
-		eq(collectionMemberships.source, 'tmdb'),
+		inArray(collectionMemberships.source, ['tmdb', 'franchise']),
 		isNull(collectionMemberships.removedAt)
 	);
 	const own = await database
@@ -51,6 +55,7 @@ export async function loadFranchiseStyles(
 	const members = await database
 		.select({
 			collectionId: collectionMemberships.collectionId,
+			source: collectionMemberships.source,
 			mediaItemId: mediaItems.id,
 			posterUrl: mediaItems.selectedPosterUrl,
 			posterCandidateId: mediaItems.selectedPosterCandidateId,
@@ -99,6 +104,7 @@ export async function loadFranchiseStyles(
 	const byItem = Map.groupBy(candidates, (candidate) => candidate.mediaItemId);
 
 	const wanted = new Set(itemIds);
+	const groups: { series: boolean; memberIds: number[]; ranked: FranchiseStyle[] }[] = [];
 	for (const group of Map.groupBy(members, (member) => member.collectionId).values()) {
 		const picked = new Set<number>();
 		for (const member of group) {
@@ -123,9 +129,25 @@ export async function loadFranchiseStyles(
 				)
 			}
 		);
-		for (const { mediaItemId } of group) {
-			if (wanted.has(mediaItemId)) styles.set(mediaItemId, ranked);
-		}
+		groups.push({
+			series: group[0].source === 'tmdb',
+			memberIds: group.map(({ mediaItemId }) => mediaItemId),
+			ranked
+		});
+	}
+	groups.sort((a, b) => a.memberIds.length - b.memberIds.length);
+	for (const id of wanted) {
+		const own = groups.filter(({ memberIds }) => memberIds.includes(id));
+		if (own.length === 0) continue;
+		const series = own.filter((group) => group.series).flatMap(({ ranked }) => ranked);
+		const whole = own
+			.filter((group) => !group.series)
+			.flatMap(({ ranked }) => ranked)
+			.filter(
+				({ pickedFor }) => pickedFor.filter((other) => other !== id).length >= MIN_FRANCHISE_PICKS
+			);
+		// What was picked in the series itself says most, then the franchise, then coverage.
+		styles.set(id, series[0]?.pickedFor.length ? [...series, ...whole] : [...whole, ...series]);
 	}
 	return styles;
 }

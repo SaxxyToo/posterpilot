@@ -1,3 +1,4 @@
+import type { CollectionSource } from '$lib/collections/arrange';
 import {
 	and,
 	desc,
@@ -179,7 +180,7 @@ interface ItemTargetRecord {
 
 interface CollectionTargetRecord {
 	target: Extract<UndoPlanTarget, { kind: 'collection' }>;
-	source: 'tmdb' | 'native';
+	source: CollectionSource;
 	sourceId: string;
 	tmdbId: string | null;
 	rootArtworkVersion: null;

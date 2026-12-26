@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
+import type { CollectionSource } from '$lib/collections/arrange';
 import * as schema from '$lib/server/db/schema';
 import {
 	collectionMemberships,
@@ -13,7 +14,6 @@ import type { TmdbCollectionRef, TmdbMediaType } from '$lib/server/types';
 import { sanitizeNativeCollectionArtworkUrl } from './native-artwork-url';
 
 type Database = LibSQLDatabase<typeof schema>;
-type CollectionSource = 'tmdb' | 'native';
 
 export type CollectionMembershipProvenance = 'none' | 'tmdb' | 'native' | 'both';
 

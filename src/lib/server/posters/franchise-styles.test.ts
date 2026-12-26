@@ -95,3 +95,29 @@ it('follows what was picked for another title, even after a new search', async (
 	const styles = await loadFranchiseStyles(database(), 's', [1], noTaste);
 	expect(styles.get(1)?.[0]).toMatchObject(styleOf(bo)!);
 });
+
+it('follows the whole franchise once two of its titles share a creator', async () => {
+	await database()
+		.insert(schema.mediaCollections)
+		.values({ id: 'all', serverInstanceId: 's', source: 'franchise', sourceId: 'x', name: 'All' });
+	await database()
+		.insert(schema.collectionMemberships)
+		.values(
+			[1, 2, 3].map((mediaItemId) => ({
+				serverInstanceId: 's',
+				collectionId: 'all',
+				source: 'franchise' as const,
+				sourceMemberId: String(mediaItemId),
+				mediaItemId
+			}))
+		);
+	const pickBo = (id: number) =>
+		client.execute(
+			`UPDATE media_items SET selected_poster_url = 'https://example.test/Bo/${id}.jpg', selected_poster_provider = 'mediux' WHERE id = ${id}`
+		);
+	await pickBo(1);
+	expect((await loadFranchiseStyles(database(), 's', [3], noTaste)).get(3)).toEqual([]);
+	await pickBo(2);
+	const styles = await loadFranchiseStyles(database(), 's', [3], noTaste);
+	expect(styles.get(3)).toMatchObject([styleOf(bo)!]);
+});

@@ -403,7 +403,10 @@ test.describe.serial('critical review, apply, FUN, backup, and collection flows'
 		await expect(
 			page.getByRole('heading', { level: 1, name: t('collections_title') })
 		).toBeVisible();
-		await page.getByRole('link', { name: /E2E Saga/ }).click();
+		// The server's own collection has the same titles as the TMDB one, so only it is listed.
+		await expect(page.getByRole('link', { name: /Native E2E Collection/ })).toBeVisible();
+		await expect(page.getByRole('link', { name: /E2E Saga/ })).toHaveCount(0);
+		await gotoHydrated(page, `/collections/${scenario.primaryCollectionId}`);
 		await expect(page.getByRole('heading', { level: 1, name: 'E2E Saga' })).toBeVisible();
 		await expect(page.getByText(/3 of 3 local members/).first()).toBeVisible();
 		await expect(

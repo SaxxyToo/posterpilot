@@ -17,6 +17,7 @@ export type {
 	ServerItem,
 	ServerChild,
 	ServerLibrary,
+	ServerItemCredits,
 	ServerNativeCollection,
 	ServerNativeCollectionMember,
 	ConnectionResult,

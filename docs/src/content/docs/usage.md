@@ -540,8 +540,9 @@ be chosen again on the title's page.
 
 ### Matching posters
 
-**Collections → Matching posters** lists the franchises and shows where one creator's posters
-would match better than what you have now. Pick a creator, check the previews, and choose
+**Collections → Matching posters** lists franchises, film series and shows with the creators
+who match more of them than you have now, or who cover at least half in another style. Titles
+that need a search for covers are counted, with a button to search them. Pick a creator, check the previews, and choose
 **Use these posters** to save and apply them. It only knows about posters picked in PosterPilot,
 and applying writes every pick saved for those titles, including backgrounds.
 
@@ -620,7 +621,11 @@ motion starts the gallery paused. See [FUN experiments and collections](../fun-c
 ## Collections
 
 **Collections** groups local members from native server or TMDB collection identity,
-strictly inside the active server. Detail pages show provenance, unavailable members,
+strictly inside the active server. Whole franchises and studios (Marvel, DC, Star Wars, Star
+Trek, Wizarding World, Middle-earth, Godzilla & Kong, Disney Classics, Pixar, DreamWorks,
+Illumination, Studio Ghibli) are grouped from Jellyfin's studios and titles on every full sync.
+The same collection from two sources is listed once, and a series inside a franchise is listed
+under it. Detail pages show provenance, unavailable members,
 current/staged artwork, explainable consistency, coordinated family coverage,
 per-member overrides, and a one-action **re-search across every member**. Staging a
 family never applies it. See

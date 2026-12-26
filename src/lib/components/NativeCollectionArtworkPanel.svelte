@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { CollectionSource } from '$lib/collections/arrange';
 	import ArtworkUndoDialog from '$lib/components/ArtworkUndoDialog.svelte';
 	import { m } from '$lib/paraglide/messages';
 
@@ -21,18 +22,14 @@
 		collection: {
 			id: string;
 			name: string;
-			source: 'tmdb' | 'native';
+			source: CollectionSource;
 			provider: 'plex' | 'jellyfin' | 'emby' | null;
 			localMemberCount: number;
 		};
 		entity: {
 			available: boolean;
 			reason:
-				| 'not_native'
-				| 'provider_unknown'
-				| 'server_unavailable'
-				| 'server_scope_mismatch'
-				| null;
+				'not_native' | 'provider_unknown' | 'server_unavailable' | 'server_scope_mismatch' | null;
 		};
 		candidateSource: {
 			available: boolean;

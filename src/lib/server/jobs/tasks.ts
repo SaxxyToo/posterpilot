@@ -19,6 +19,7 @@ import { resolveMediaServerInstance } from '$lib/server/server-instances';
 import { executeDatabaseFrozenApplyJob } from '$lib/server/plans/apply-runtime';
 import { countApplyPlanProgressUnits } from '$lib/server/plans/apply-executor';
 import { executeFrozenArtworkUndoJob } from '$lib/server/artwork-revisions/undo-runtime';
+import { reconcileFranchises } from '$lib/server/collections/franchise-store';
 import { createCollectionRepository } from '$lib/server/collections/repository';
 import { reconcileOptionalNativeCollections } from '$lib/server/collections/native-sync';
 import { createDatabaseFullRescanArtworkObserver } from './full-rescan-artwork';
@@ -629,6 +630,19 @@ export async function runSyncJob(
 				provider: server.type,
 				code: 'native_collection_discovery_failed'
 			});
+		}
+		// Whole franchises and studios. They only add grouping, so a failure keeps the last
+		// known ones and never fails a sync that already did its work.
+		if (server.listCredits && !ctx.isCancelled()) {
+			try {
+				const credits = await server.listCredits(sections.map((section) => section.key));
+				await reconcileFranchises(db, serverInstanceId, credits);
+			} catch (error) {
+				await logEvent('warn', 'sync', 'Franchises could not be updated', {
+					serverInstanceId,
+					error: error instanceof Error ? error.message : String(error)
+				});
+			}
 		}
 	}
 

@@ -546,7 +546,7 @@ export const mediaCollections = sqliteTable(
 		serverInstanceId: text('server_instance_id')
 			.notNull()
 			.references(() => serverInstances.id),
-		source: text('source', { enum: ['tmdb', 'native'] }).notNull(),
+		source: text('source', { enum: ['tmdb', 'native', 'franchise'] }).notNull(),
 		sourceId: text('source_id').notNull(),
 		name: text('name').notNull(),
 		nativeProvider: text('native_provider'),
@@ -587,7 +587,7 @@ export const collectionMemberships = sqliteTable(
 		mediaItemId: integer('media_item_id').references(() => mediaItems.id, {
 			onDelete: 'set null'
 		}),
-		source: text('source', { enum: ['tmdb', 'native'] }).notNull(),
+		source: text('source', { enum: ['tmdb', 'native', 'franchise'] }).notNull(),
 		sourceMemberId: text('source_member_id').notNull(),
 		title: text('title'),
 		year: integer('year'),

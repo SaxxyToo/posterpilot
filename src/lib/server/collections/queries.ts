@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
+import type { CollectionSource } from '$lib/collections/arrange';
 import * as schema from '$lib/server/db/schema';
 import {
 	artworkRevisions,
@@ -22,7 +23,6 @@ import {
 } from './consistency';
 
 type Database = LibSQLDatabase<typeof schema>;
-type CollectionSource = 'tmdb' | 'native';
 
 export interface CollectionIndexPreviewMember {
 	id: number;
@@ -39,6 +39,7 @@ export interface CollectionIndexEntry {
 	source: CollectionSource;
 	sourceId: string;
 	nativeProvider: string | null;
+	memberIds: number[];
 	localMemberCount: number;
 	unavailableMemberCount: number;
 	posterArtworkCount: number;
@@ -232,6 +233,7 @@ export function createCollectionQueries(database: Database) {
 			{
 				entry: Omit<
 					CollectionIndexEntry,
+					| 'memberIds'
 					| 'localMemberCount'
 					| 'unavailableMemberCount'
 					| 'posterArtworkCount'
@@ -292,6 +294,7 @@ export function createCollectionQueries(database: Database) {
 				const members = [...local.values()];
 				return {
 					...entry,
+					memberIds: members.map((member) => member.id),
 					localMemberCount: members.length,
 					unavailableMemberCount: unavailable.size,
 					posterArtworkCount: members.filter(

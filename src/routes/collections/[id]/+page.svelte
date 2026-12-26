@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { CollectionSource } from '$lib/collections/arrange';
 	import { invalidateAll } from '$app/navigation';
 	import CollectionApplyPanel from '$lib/components/CollectionApplyPanel.svelte';
 	import CollectionHistoryPanel from '$lib/components/CollectionHistoryPanel.svelte';
@@ -63,7 +64,8 @@
 		}
 	}
 
-	function sourceLabel(sources: Array<'tmdb' | 'native'>): string {
+	function sourceLabel(sources: CollectionSource[]): string {
+		if (sources.includes('franchise')) return m.collections_source_franchise();
 		return sources.includes('tmdb') && sources.includes('native')
 			? m.collections_source_both()
 			: sources.includes('tmdb')
@@ -350,11 +352,7 @@
 		<div class="relative max-w-3xl">
 			<div class="mb-3 flex flex-wrap gap-2">
 				<span class="badge badge-muted">
-					◎ {data.collection.source === 'tmdb'
-						? m.collections_source_tmdb()
-						: m.collections_source_native({
-								provider: providerName(data.collection.nativeProvider)
-							})}
+					◎ {sourceLabel([data.collection.source])}
 				</span>
 				<span class="badge badge-info">
 					{m.collections_server_scope({ server: data.serverName })}
@@ -803,11 +801,7 @@
 						<div class="flex flex-col items-end gap-2">
 							<span class="badge badge-warn">! {m.collection_member_unavailable()}</span>
 							<span class="text-[10px] text-text-muted">
-								{member.source === 'tmdb'
-									? m.collections_source_tmdb()
-									: m.collections_source_native({
-											provider: providerName(data.collection.nativeProvider)
-										})}
+								{sourceLabel([member.source])}
 							</span>
 						</div>
 					</li>

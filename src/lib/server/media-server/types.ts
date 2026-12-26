@@ -78,6 +78,13 @@ export interface ServerItem {
 	watched: boolean;
 }
 
+/** Who made an item and what kind of thing it is; groups titles into whole franchises. */
+export interface ServerItemCredits {
+	id: string;
+	studios: string[];
+	genres: string[];
+}
+
 /** One provider-native member reference returned with a collection/container. */
 export interface ServerNativeCollectionMember {
 	/** Provider-native item id; never inferred from a title. */
@@ -163,6 +170,9 @@ export interface MediaServer {
 	 * support is represented by an absent method and never blocks TMDB enrichment.
 	 */
 	listNativeCollections?(libraryKeys: string[]): Promise<ServerNativeCollection[]>;
+
+	/** Studios and genres of every item in the selected libraries. */
+	listCredits?(libraryKeys: string[]): Promise<ServerItemCredits[]>;
 
 	/** Apply artwork to a provider-native collection/container when supported. */
 	applyCollectionPosterUrl?(collectionId: string, url: string): Promise<void>;

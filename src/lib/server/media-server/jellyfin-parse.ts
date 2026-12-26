@@ -7,7 +7,13 @@
  */
 
 import type { ExternalGuids } from '$lib/server/types';
-import type { ServerChild, ServerItem, ServerLibrary, ServerNativeCollection } from './types';
+import type {
+	ServerChild,
+	ServerItem,
+	ServerItemCredits,
+	ServerLibrary,
+	ServerNativeCollection
+} from './types';
 
 /** External-id sources we extract from Jellyfin `ProviderIds`, in domain order. */
 const PROVIDER_ID_MAP = {
@@ -21,6 +27,8 @@ export type RawProviderIds = Record<string, string | number | undefined | null>;
 
 /** Minimal shape of a Jellyfin `/Items` entry we consume. */
 export interface RawJellyfinItem {
+	Studios?: { Name?: string | null }[] | null;
+	Genres?: string[] | null;
 	Id: string;
 	Name?: string;
 	ProductionYear?: number | null;
@@ -342,4 +350,18 @@ export function mapNativeCollection(
 		libraryKeys: [...new Set(libraryKeys)],
 		capabilities: { posterWrite: 'supported', backgroundWrite: 'supported' }
 	};
+}
+
+export function mapItemCredits(response: RawJellyfinItemsResponse): ServerItemCredits[] {
+	return (response.Items ?? []).flatMap((item) =>
+		item.Id
+			? [
+					{
+						id: item.Id,
+						studios: (item.Studios ?? []).flatMap(({ Name }) => (Name ? [Name] : [])),
+						genres: item.Genres ?? []
+					}
+				]
+			: []
+	);
 }

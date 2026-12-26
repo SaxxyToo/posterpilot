@@ -15,6 +15,7 @@ import {
 	mapChildren,
 	mapItems,
 	mapLibraries,
+	mapItemCredits,
 	mapNativeCollection,
 	parseAuthResult,
 	scopeJellyfinCollectionMembers,
@@ -30,6 +31,7 @@ import type {
 	ServerChild,
 	ServerItem,
 	ServerLibrary,
+	ServerItemCredits,
 	ServerNativeCollection
 } from './types';
 import { downloadRemoteArtwork, safeArtworkRedirectPolicy } from '$lib/server/remote-artwork';
@@ -440,6 +442,27 @@ export function jellyfinProvider(
 				LIBRARY_READ_TIMEOUT_MS
 			);
 			return mapItems(res, base, apiKey);
+		},
+
+		async listCredits(libraryKeys: string[]): Promise<ServerItemCredits[]> {
+			const userId = await resolveLibraryUserId();
+			const credits: ServerItemCredits[] = [];
+			for (const libraryKey of new Set(libraryKeys)) {
+				const params = new URLSearchParams({
+					ParentId: libraryKey,
+					Recursive: 'true',
+					IncludeItemTypes: 'Movie,Series',
+					Fields: 'Studios,Genres',
+					EnableImages: 'false',
+					GroupItemsIntoCollections: 'false'
+				});
+				const response = await getJson<RawJellyfinItemsResponse>(
+					itemsListPathFor(userId, params.toString()),
+					LIBRARY_READ_TIMEOUT_MS
+				);
+				credits.push(...mapItemCredits(response));
+			}
+			return credits;
 		},
 
 		async listNativeCollections(libraryKeys: string[]): Promise<ServerNativeCollection[]> {

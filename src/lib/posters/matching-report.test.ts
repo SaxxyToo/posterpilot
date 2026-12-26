@@ -36,14 +36,14 @@ it('counts one creator as matching across both sites', () => {
 	expect(creatorKey(art(null, '0', { provider: 'tmdb', setId: 'tmdb' }))).toBeNull();
 });
 
-it('offers only creators who improve on what is there', () => {
+it('offers creators who improve on what is there, and other styles covering half of it', () => {
 	const wide = ['0', '1', '2'].map((slot) => art('Wide', slot));
 	const narrow = ['0', '1'].map((slot) => art('Narrow', slot));
 	const names = (picked: (string | null)[]) =>
 		matchingOptions(slots(...picked), [...narrow, ...wide], new Set()).map(({ author }) => author);
 	expect(names([null, null, null])).toEqual(['Wide', 'Narrow']);
 	expect(names(['by:narrow', 'by:narrow', null])).toEqual(['Wide']);
-	expect(names(['by:wide', 'by:wide', 'by:wide'])).toEqual([]);
+	expect(names(['by:wide', 'by:wide', 'by:wide'])).toEqual(['Narrow']);
 });
 
 it('puts a favourite first when they cover at least half', () => {

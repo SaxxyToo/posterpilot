@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNull, ne } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
+import { arrangeCollections } from '$lib/collections/arrange';
 import type * as schema from '$lib/server/db/schema';
 import {
 	childSelections,
@@ -34,6 +35,10 @@ export interface MatchingGroup {
 	kind: MatchingGroupKind;
 	id: string;
 	name: string;
+	/** A whole franchise or studio rather than a single film series. */
+	big: boolean;
+	/** Titles never searched for artwork, or whose results point to a site that closed. */
+	unsearched: number[];
 	slots: MatchingGroupSlot[];
 	matching: number;
 	options: MatchingOption[];
@@ -52,8 +57,8 @@ async function inChunks<T>(ids: number[], load: (chunk: number[]) => Promise<T[]
 }
 
 /**
- * Franchises and shows with the creators whose posters would dress them alike. Only TMDB
- * franchises count, as for suggestions, and ignored titles are left out: they are never
+ * Collections and shows with the creators whose posters would dress them alike. A collection
+ * known from several sources counts once. Ignored titles are left out: they are never
  * applied to. `only` narrows the work to a single group.
  */
 export async function loadMatchingGroups(
@@ -69,6 +74,8 @@ export async function loadMatchingGroups(
 			title: mediaItems.title,
 			year: mediaItems.year,
 			seasonCount: mediaItems.seasonCount,
+			hasCandidates: mediaItems.hasCandidates,
+			searchedAt: mediaItems.discoveryCompletedAt,
 			url: mediaItems.selectedPosterUrl,
 			candidateId: mediaItems.selectedPosterCandidateId,
 			provider: mediaItems.selectedPosterProvider
@@ -83,7 +90,7 @@ export async function loadMatchingGroups(
 		);
 	const byId = new Map(items.map((item) => [item.id, item]));
 
-	type Draft = Pick<MatchingGroup, 'kind' | 'id' | 'name'> & {
+	type Draft = Pick<MatchingGroup, 'kind' | 'id' | 'name' | 'big'> & {
 		slots: Omit<MatchingGroupSlot, 'picked'>[];
 	};
 	const drafts: Draft[] = [];
@@ -92,6 +99,7 @@ export async function loadMatchingGroups(
 			.select({
 				id: mediaCollections.id,
 				name: mediaCollections.name,
+				source: mediaCollections.source,
 				mediaItemId: collectionMemberships.mediaItemId
 			})
 			.from(collectionMemberships)
@@ -99,20 +107,32 @@ export async function loadMatchingGroups(
 			.where(
 				and(
 					eq(collectionMemberships.serverInstanceId, serverInstanceId),
-					eq(collectionMemberships.source, 'tmdb'),
 					isNull(collectionMemberships.removedAt),
 					isNull(mediaCollections.removedAt),
 					only ? eq(mediaCollections.id, only.id) : undefined
 				)
 			);
-		for (const [id, group] of Map.groupBy(members, (member) => member.id)) {
-			const films = [...new Set(group.map((member) => member.mediaItemId))]
-				.flatMap((itemId) => (itemId === null ? [] : (byId.get(itemId) ?? [])))
+		const collections = [...Map.groupBy(members, (member) => member.id)].map(([id, group]) => ({
+			id,
+			name: group[0].name,
+			source: group[0].source,
+			memberIds: [
+				...new Set(
+					group.flatMap(({ mediaItemId }) =>
+						mediaItemId !== null && byId.has(mediaItemId) ? [mediaItemId] : []
+					)
+				)
+			]
+		}));
+		for (const { collection, big } of arrangeCollections(collections)) {
+			const films = collection.memberIds
+				.flatMap((itemId) => byId.get(itemId) ?? [])
 				.sort((a, b) => (a.year ?? 0) - (b.year ?? 0) || a.title.localeCompare(b.title));
 			drafts.push({
 				kind: 'franchise',
-				id,
-				name: group[0].name,
+				id: collection.id,
+				name: collection.name,
+				big,
 				slots: films.map((film) => ({
 					key: slotKey(film.id, null),
 					mediaItemId: film.id,
@@ -130,6 +150,7 @@ export async function loadMatchingGroups(
 				kind: 'show',
 				id: String(show.id),
 				name: show.title,
+				big: false,
 				slots: [null, ...seasons].map((season) => ({
 					key: slotKey(show.id, season),
 					mediaItemId: show.id,
@@ -172,6 +193,9 @@ export async function loadMatchingGroups(
 				)
 		)
 	).map((row) => ({ ...row, slot: slotKey(row.mediaItemId, row.season) }));
+	const outdated = new Set(
+		candidates.filter(({ url }) => isRetiredArtworkUrl(url)).map((row) => row.mediaItemId)
+	);
 	const bySlot = Map.groupBy(candidates, (candidate) => candidate.slot);
 
 	const children = await inChunks(itemIds, (chunk) =>
@@ -198,6 +222,10 @@ export async function loadMatchingGroups(
 		);
 		return {
 			...group,
+			unsearched: [...new Set(slots.map((slot) => slot.mediaItemId))].filter((id) => {
+				const item = byId.get(id)!;
+				return (!item.hasCandidates && !item.searchedAt) || outdated.has(id);
+			}),
 			slots,
 			matching: matchingSlots(slots),
 			options: matchingOptions(slots, usable, favourites)
