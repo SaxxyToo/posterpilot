@@ -29,7 +29,11 @@
 		entity: {
 			available: boolean;
 			reason:
-				'not_native' | 'provider_unknown' | 'server_unavailable' | 'server_scope_mismatch' | null;
+				| 'not_native'
+				| 'provider_unknown'
+				| 'server_unavailable'
+				| 'server_scope_mismatch'
+				| null;
 		};
 		candidateSource: {
 			available: boolean;

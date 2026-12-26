@@ -15,7 +15,8 @@ import { hashCanonicalJson } from '$lib/server/plans/canonical-json';
 type Database = LibSQLDatabase<typeof schema>;
 
 export type NativeCollectionArtworkContextErrorCode =
-	'invalid_native_collection_request' | 'collection_not_found';
+	| 'invalid_native_collection_request'
+	| 'collection_not_found';
 
 class NativeCollectionArtworkContextError extends Error {
 	constructor(readonly code: NativeCollectionArtworkContextErrorCode) {
