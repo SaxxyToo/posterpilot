@@ -25,8 +25,9 @@ export function classifyPath(pathname: string): PathClass {
 	if (PUBLIC_EXACT.has(pathname)) return 'public';
 	if (pathname.startsWith(TOKEN_PROTECTED_PREFIX)) return 'public';
 	if (pathname.startsWith('/_app/')) return 'public';
-	if (STATIC_EXT.test(pathname)) return 'public';
+	// Before the file check: `/api/servers/x.js` is still that API, not a file.
 	if (pathname.startsWith('/api/')) return 'api';
+	if (STATIC_EXT.test(pathname)) return 'public';
 	return 'page';
 }
 

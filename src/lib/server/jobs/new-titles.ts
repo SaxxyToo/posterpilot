@@ -1,25 +1,42 @@
-import { and, asc, eq, gt, isNull, max } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, max, or } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import type * as schema from '$lib/server/db/schema';
 import { mediaItems, settings } from '$lib/server/db/schema';
 
 type Database = LibSQLDatabase<typeof schema>;
 
-/** Highest title id already handled; ids only ever grow, so anything above it is new. */
-const KEY = 'newTitlesAfterId';
+/** Highest title id already looked at; ids only ever grow, so anything above it is new. */
+const MARK_KEY = 'newTitlesAfterId';
+/** New titles that could not be searched yet: not matched to TMDB, or on another server. */
+const WAITING_KEY = 'newTitlesWaiting';
+/** Keeps the lookup within SQLite's parameter limit. */
+const MAX_WAITING = 500;
 
-async function readMark(database: Database): Promise<number | null> {
-	const [row] = await database.select().from(settings).where(eq(settings.key, KEY)).limit(1);
-	const value = Number(row?.value);
-	return row && Number.isSafeInteger(value) ? value : null;
+async function readSetting(database: Database, key: string): Promise<unknown> {
+	const [row] = await database.select().from(settings).where(eq(settings.key, key)).limit(1);
+	try {
+		return row ? JSON.parse(row.value ?? 'null') : null;
+	} catch {
+		return null;
+	}
 }
 
-async function writeMark(database: Database, id: number): Promise<void> {
-	const value = String(id);
+async function writeSetting(database: Database, key: string, content: unknown): Promise<void> {
+	const value = JSON.stringify(content);
 	await database
 		.insert(settings)
-		.values({ key: KEY, value })
+		.values({ key, value })
 		.onConflictDoUpdate({ target: settings.key, set: { value } });
+}
+
+async function readMark(database: Database): Promise<number | null> {
+	const mark = await readSetting(database, MARK_KEY);
+	return Number.isSafeInteger(mark) ? (mark as number) : null;
+}
+
+async function readWaiting(database: Database): Promise<number[]> {
+	const ids = await readSetting(database, WAITING_KEY);
+	return Array.isArray(ids) ? ids.filter((id) => Number.isSafeInteger(id)) : [];
 }
 
 async function highestId(database: Database): Promise<number | null> {
@@ -31,12 +48,12 @@ async function highestId(database: Database): Promise<number | null> {
 export async function rememberKnownTitles(database: Database): Promise<void> {
 	if ((await readMark(database)) !== null) return;
 	const highest = await highestId(database);
-	if (highest !== null) await writeMark(database, highest);
+	if (highest !== null) await writeSetting(database, MARK_KEY, highest);
 }
 
 /**
  * Queue a cover search for titles added since the last one. Never picks or applies
- * anything. The mark only moves once the search is queued, so a conflict with another
+ * anything. Nothing is recorded until the search is queued, so a conflict with another
  * job, or a restart, just means the next call picks the same titles up.
  */
 export async function searchNewTitles(
@@ -50,23 +67,34 @@ export async function searchNewTitles(
 		await rememberKnownTitles(database);
 		return 0;
 	}
-	const highest = await highestId(database);
-	if (highest === null || highest <= mark) return 0;
+	const waiting = await readWaiting(database);
+	const highest = (await highestId(database)) ?? mark;
+	if (highest <= mark && waiting.length === 0) return 0;
 	const rows = await database
-		.select({ id: mediaItems.id })
+		.select({
+			id: mediaItems.id,
+			serverInstanceId: mediaItems.serverInstanceId,
+			resolved: mediaItems.resolved
+		})
 		.from(mediaItems)
 		.where(
 			and(
-				gt(mediaItems.id, mark),
-				eq(mediaItems.serverInstanceId, serverInstanceId),
-				eq(mediaItems.resolved, true),
+				or(gt(mediaItems.id, mark), inArray(mediaItems.id, waiting)),
 				eq(mediaItems.ignored, false),
 				eq(mediaItems.discoveryStatus, 'not_started'),
 				isNull(mediaItems.sourceRemovedAt)
 			)
 		)
 		.orderBy(asc(mediaItems.id));
-	if (rows.length) await enqueue(rows.map((row) => row.id));
-	await writeMark(database, highest);
-	return rows.length;
+	const ready = rows.filter((row) => row.resolved && row.serverInstanceId === serverInstanceId);
+	if (ready.length) await enqueue(ready.map((row) => row.id));
+	const stillWaiting = rows
+		.filter((row) => !ready.includes(row))
+		.map((row) => row.id)
+		.slice(-MAX_WAITING);
+	if (stillWaiting.join() !== waiting.join()) {
+		await writeSetting(database, WAITING_KEY, stillWaiting);
+	}
+	if (highest > mark) await writeSetting(database, MARK_KEY, highest);
+	return ready.length;
 }

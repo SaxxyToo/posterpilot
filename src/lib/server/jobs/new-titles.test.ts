@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createClient, type Client } from '@libsql/client';
+import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/libsql';
 import { migrate } from 'drizzle-orm/libsql/migrator';
 import { randomUUID } from 'node:crypto';
@@ -57,4 +58,21 @@ it('keeps titles as new when the search could not be queued', async () => {
 	await expect(searchNewTitles(database(), 's', busy)).rejects.toThrow('job_conflict');
 	const enqueue = vi.fn(async () => {});
 	expect(await searchNewTitles(database(), 's', enqueue)).toBe(1);
+});
+
+it('searches a title once it is matched, and one from another server', async () => {
+	const enqueue = vi.fn(async () => {});
+	await add(1);
+	await rememberKnownTitles(database());
+	await add(2, { resolved: false });
+	await add(3, { serverInstanceId: 'other' });
+	expect(await searchNewTitles(database(), 's', enqueue)).toBe(0);
+	await database()
+		.update(schema.mediaItems)
+		.set({ resolved: true })
+		.where(eq(schema.mediaItems.id, 2));
+	expect(await searchNewTitles(database(), 's', enqueue)).toBe(1);
+	expect(await searchNewTitles(database(), 'other', enqueue)).toBe(1);
+	expect(enqueue.mock.calls).toEqual([[[2]], [[3]]]);
+	expect(await searchNewTitles(database(), 's', enqueue)).toBe(0);
 });
