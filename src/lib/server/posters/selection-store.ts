@@ -26,7 +26,9 @@ export interface ChildArtworkSlot {
 export interface ChildArtworkSelection extends ChildArtworkSlot, ArtworkSlotSelection {}
 
 export type ArtworkSelectionStoreErrorCode =
-	'invalid_artwork_selection' | 'media_item_not_found' | 'artwork_candidate_scope_mismatch';
+	| 'invalid_artwork_selection'
+	| 'media_item_not_found'
+	| 'artwork_candidate_scope_mismatch';
 
 export class ArtworkSelectionStoreError extends Error {
 	constructor(readonly code: ArtworkSelectionStoreErrorCode) {
