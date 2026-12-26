@@ -15,7 +15,7 @@ export interface RateLimitOptions {
 }
 
 /**
- * Shared back-off for one provider. A 429 on any title pauses every title, instead of
+ * Shared back-off for one provider. A 429, or a 503 that says how long to wait, on any title pauses every title, instead of
  * each one running into the same limit and keeping it active.
  */
 export function createRateLimiter({
@@ -42,13 +42,16 @@ export function createRateLimiter({
 		if (start > now()) await sleep(start - now());
 	}
 
-	/** Run a request, honoring a 429 and retrying once after a short pause. */
+	/** Run a request, honoring a request to slow down and retrying once after a short pause. */
 	async function run<T>(request: () => Promise<T>): Promise<T> {
 		for (let attempt = 0; ; attempt += 1) {
 			try {
 				return await request();
 			} catch (error) {
-				if (!(error instanceof HttpStatusError) || error.status !== 429) throw error;
+				if (!(error instanceof HttpStatusError)) throw error;
+				const askedToWait =
+					error.status === 429 || (error.status === 503 && error.retryAfterMs != null);
+				if (!askedToWait) throw error;
 				pausedUntil = Math.max(pausedUntil, now() + (error.retryAfterMs ?? defaultPauseMs));
 				if (attempt > 0) throw error;
 			}

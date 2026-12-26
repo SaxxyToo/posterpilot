@@ -39,6 +39,21 @@ it('removes only responses past their lifetime and shrinks the file', async () =
 	expect(statSync(path).size).toBeLessThan(before * 0.7);
 });
 
+it('keeps expired answers that can still be checked for changes, for a month', async () => {
+	for (const [url, age] of [
+		['etag-recent', 20],
+		['etag-old', 31]
+	] as const) {
+		await client.execute({
+			sql: 'INSERT INTO http_cache VALUES (?, ?, ?)',
+			args: [url, 'etag:"a"\n{}', daysAgo(age)]
+		});
+	}
+	await pruneHttpCache(client, 7, NOW);
+	const left = (await client.execute('SELECT url FROM http_cache')).rows.map((row) => row[0]);
+	expect(left).toEqual(['recent', 'etag-recent']);
+});
+
 it('leaves the file alone when there is little to gain', async () => {
 	await pruneHttpCache(client, 7, NOW);
 	expect(await compactDatabase(client)).toBe(false);

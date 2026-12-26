@@ -7,15 +7,20 @@ const DAY_MS = 86_400_000;
 const MIN_FREE_BYTES = 50 * 1024 * 1024;
 const MIN_FREE_SHARE = 0.25;
 
-/** Delete saved responses too old to be served again. */
+/** Expired answers with an ETag are kept longer: asking "did this change?" needs them. */
+const ETAG_KEEP_DAYS = 30;
+
+/** Delete saved responses that can no longer be used. */
 export async function pruneHttpCache(
 	database: Database,
 	ttlDays: number,
 	now = Date.now()
 ): Promise<number> {
+	const cutoff = (days: number) => Math.floor((now - Math.max(0, days) * DAY_MS) / 1000);
 	const { rowsAffected } = await database.execute({
-		sql: 'DELETE FROM http_cache WHERE fetched_at < ?',
-		args: [Math.floor((now - Math.max(0, ttlDays) * DAY_MS) / 1000)]
+		sql: `DELETE FROM http_cache
+			WHERE fetched_at < CASE WHEN body LIKE 'etag:%' THEN ? ELSE ? END`,
+		args: [cutoff(Math.max(ETAG_KEEP_DAYS, ttlDays)), cutoff(ttlDays)]
 	});
 	return rowsAffected;
 }

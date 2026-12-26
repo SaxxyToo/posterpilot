@@ -10,6 +10,7 @@ const client = createMediuxClient({
 			headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
 			cacheTtlDays: opts.cacheTtlDays,
 			forceRefresh: opts.forceRefresh,
+			revalidate: true,
 			retries: 2,
 			retryRateLimited: false,
 			beforeRequest: ready

@@ -20,3 +20,30 @@ export async function unpackCacheBody(stored: string): Promise<string> {
 	if (!stored.startsWith(PREFIX)) return stored;
 	return (await decompress(Buffer.from(stored.slice(PREFIX.length), 'base64'))).toString('utf8');
 }
+
+/** What the cache keeps for a server that supports ETags. */
+export type SavedResponse =
+	{ missing: true } | { missing: false; body: string; etag: string | null };
+
+const ETAG_PREFIX = 'etag:';
+const MISSING = 'missing:';
+
+/** The ETag stays outside the compressed body, so cleanup can tell these rows apart. */
+export async function packResponse(response: SavedResponse): Promise<string> {
+	if (response.missing) return MISSING;
+	const body = await packCacheBody(response.body);
+	return response.etag ? `${ETAG_PREFIX}${JSON.stringify(response.etag)}\n${body}` : body;
+}
+
+export async function unpackResponse(stored: string): Promise<SavedResponse> {
+	if (stored === MISSING) return { missing: true };
+	const end = stored.indexOf('\n');
+	if (!stored.startsWith(ETAG_PREFIX) || end < 0) {
+		return { missing: false, body: await unpackCacheBody(stored), etag: null };
+	}
+	return {
+		missing: false,
+		body: await unpackCacheBody(stored.slice(end + 1)),
+		etag: JSON.parse(stored.slice(ETAG_PREFIX.length, end)) as string
+	};
+}

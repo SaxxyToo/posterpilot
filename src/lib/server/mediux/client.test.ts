@@ -91,6 +91,22 @@ describe('createMediuxClient', () => {
 		expect(sleep).toHaveBeenCalledWith(10_000);
 	});
 
+	it('waits when MediUX is briefly unavailable and says for how long', async () => {
+		let clock = 0;
+		const sleep = vi.fn(async (ms: number) => void (clock += ms));
+		const ok = api({ '/movies/tmdb/1': { data: { id: 1 } }, '/movies/1/assets': noArt });
+		let failed = false;
+		const getText = async (url: string, _opts: unknown, ready: () => Promise<void>) => {
+			await ready();
+			if (failed) return ok(url);
+			failed = true;
+			throw new HttpStatusError('HTTP 503', 503, 5_000);
+		};
+		const client = createMediuxClient({ getText, sleep, now: () => clock });
+		await expect(client.discover('1', 'movie', opts)).resolves.toEqual([]);
+		expect(sleep).toHaveBeenCalledWith(5_000);
+	});
+
 	it('stops calling MediUX for ten minutes after a 429 without Retry-After', async () => {
 		let clock = 0;
 		const network = vi.fn(() => Promise.reject(new HttpStatusError('HTTP 429', 429)));

@@ -5,6 +5,7 @@ import { httpCache } from '$lib/server/db/schema';
 import { parseRetryAfter } from './retry-after';
 import { HttpStatusError } from './status-error';
 import { packCacheBody, unpackCacheBody } from './cache-body';
+import { readThroughRevalidated, type ConditionalResponse } from './revalidated-cache';
 import { httpCacheKey, safeHttpTarget } from './cache-key';
 
 /** A retryable HTTP failure (429/5xx) carrying an optional server-requested delay. */
@@ -29,7 +30,15 @@ export interface FetchOptions {
 	staleWhileRevalidate?: boolean;
 	/** Retry attempts for transient failures (429 / 5xx / network). */
 	retries?: number;
-	/** Set false to fail on a 429 at once, for callers that run their own back-off. */
+	/**
+	 * For servers that send an ETag: once cached, ask whether the answer changed instead of
+	 * downloading it again. A 404 is remembered for the cache lifetime too.
+	 */
+	revalidate?: boolean;
+	/**
+	 * Set false to fail at once on a 429, or on a 503 that says how long to wait, for callers
+	 * that run their own back-off.
+	 */
 	retryRateLimited?: boolean;
 	/** Awaited before each network attempt, never for a cached answer; may throw to cancel. */
 	beforeRequest?: () => Promise<void>;
@@ -37,14 +46,22 @@ export interface FetchOptions {
 	timeoutMs?: number;
 }
 
-async function readCacheRow(cacheKey: string): Promise<{ body: string; ageMs: number } | null> {
+async function readStoredRow(cacheKey: string): Promise<{ body: string; ageMs: number } | null> {
 	const row = (await db.select().from(httpCache).where(eq(httpCache.url, cacheKey)).limit(1))[0];
 	if (!row) return null;
-	return { body: await unpackCacheBody(row.body), ageMs: Date.now() - row.fetchedAt.getTime() };
+	return { body: row.body, ageMs: Date.now() - row.fetchedAt.getTime() };
+}
+
+async function readCacheRow(cacheKey: string): Promise<{ body: string; ageMs: number } | null> {
+	const row = await readStoredRow(cacheKey);
+	return row && { ...row, body: await unpackCacheBody(row.body) };
 }
 
 async function writeCache(cacheKey: string, text: string): Promise<void> {
-	const body = await packCacheBody(text);
+	await writeStoredRow(cacheKey, await packCacheBody(text));
+}
+
+async function writeStoredRow(cacheKey: string, body: string): Promise<void> {
 	const now = new Date();
 	await db
 		.insert(httpCache)
@@ -53,14 +70,16 @@ async function writeCache(cacheKey: string, text: string): Promise<void> {
 }
 
 /** Run the network fetch with retry/backoff. Retries 429/5xx + network; fails fast on other 4xx. */
-function fetchFresh(
+function fetchConditional(
 	url: string,
 	headers: Record<string, string> | undefined,
 	retries: number,
 	timeoutMs: number,
 	retryRateLimited = true,
-	beforeRequest?: () => Promise<void>
-): Promise<string> {
+	beforeRequest?: () => Promise<void>,
+	etag: string | null = null
+): Promise<ConditionalResponse> {
+	const requestHeaders = etag ? { ...headers, 'If-None-Match': etag } : headers;
 	return pRetry(
 		async () => {
 			try {
@@ -71,7 +90,8 @@ function fetchFresh(
 			const ac = new AbortController();
 			const timer = setTimeout(() => ac.abort(), timeoutMs);
 			try {
-				const res = await fetch(url, { headers, signal: ac.signal });
+				const res = await fetch(url, { headers: requestHeaders, signal: ac.signal });
+				if (res.status === 304 && etag) return { notModified: true } as const;
 				if (!res.ok) {
 					if (res.status === 429 || res.status >= 500) {
 						// 429/503 may carry a Retry-After telling us how long to wait.
@@ -80,7 +100,8 @@ function fetchFresh(
 								? parseRetryAfter(res.headers.get('retry-after'), Date.now())
 								: null;
 						const message = `HTTP ${res.status} for ${safeHttpTarget(url)}`;
-						if (res.status === 429 && !retryRateLimited) {
+						const askedToWait = res.status === 429 || retryAfterMs != null;
+						if (askedToWait && !retryRateLimited) {
 							throw new AbortError(new HttpStatusError(message, res.status, retryAfterMs));
 						}
 						throw new RetryableHttpError(message, res.status, retryAfterMs);
@@ -90,7 +111,11 @@ function fetchFresh(
 						new HttpStatusError(`HTTP ${res.status} for ${safeHttpTarget(url)}`, res.status)
 					);
 				}
-				return await res.text();
+				return {
+					notModified: false,
+					body: await res.text(),
+					etag: res.headers.get('etag')
+				} as const;
 			} catch (error) {
 				if (error instanceof RetryableHttpError || error instanceof AbortError) throw error;
 				// The original error is dropped on purpose: it can carry the full URL, API key included.
@@ -112,6 +137,13 @@ function fetchFresh(
 			}
 		}
 	);
+}
+
+/** The body, for requests that send no ETag. */
+async function fetchFresh(...args: Parameters<typeof fetchConditional>): Promise<string> {
+	const response = await fetchConditional(...args);
+	if (response.notModified) throw new Error(`Unexpected 304 for ${safeHttpTarget(args[0])}`);
+	return response.body;
 }
 
 // URLs currently being revalidated in the background, to avoid duplicate refreshes.
@@ -142,6 +174,7 @@ export async function fetchText(url: string, opts: FetchOptions = {}): Promise<s
 		cacheTtlDays = 0,
 		forceRefresh = false,
 		staleWhileRevalidate = false,
+		revalidate: useEtag = false,
 		cacheNamespace,
 		headers,
 		retries = 3,
@@ -150,6 +183,18 @@ export async function fetchText(url: string, opts: FetchOptions = {}): Promise<s
 		timeoutMs = 20_000
 	} = opts;
 	const cacheKey = httpCacheKey(url, headers, cacheNamespace);
+
+	if (useEtag && cacheTtlDays > 0) {
+		return readThroughRevalidated({
+			target: safeHttpTarget(url),
+			ttlDays: cacheTtlDays,
+			forceRefresh,
+			read: () => readStoredRow(cacheKey),
+			write: (body) => writeStoredRow(cacheKey, body),
+			request: (etag) =>
+				fetchConditional(url, headers, retries, timeoutMs, retryRateLimited, beforeRequest, etag)
+		});
+	}
 
 	if (cacheTtlDays > 0 && !forceRefresh) {
 		const row = await readCacheRow(cacheKey);
