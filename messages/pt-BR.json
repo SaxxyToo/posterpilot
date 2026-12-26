@@ -1404,5 +1404,8 @@
 	"shortlist_background_all": "Ver todos os {count} fundos",
 	"shortlist_pick_background": "Escolher o fundo de {author}. {reason}",
 	"shortlist_reason_poster_match": "Combina com o pôster",
-	"shortlist_reason_poster_set": "De um conjunto com pôster combinando"
+	"shortlist_reason_poster_set": "De um conjunto com pôster combinando",
+	"shortlist_background_titled": "Primeiro os que têm o título",
+	"shortlist_background_hint_titled": "Primeiro os que têm o título, depois os que combinam com o seu pôster.",
+	"shortlist_reason_titled": "Tem o título, do {provider}"
 }

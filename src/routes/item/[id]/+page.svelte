@@ -9,7 +9,9 @@
 	import { creatorName, styleTier } from '$lib/posters/matching-style';
 	import { isRetiredArtworkUrl } from '$lib/posters/retired-links';
 	import {
+		hasTitleOn,
 		shortlistBackgrounds,
+		titledFirst,
 		shortlistPosters,
 		suggestedStyle,
 		type ShortlistEntry
@@ -44,7 +46,11 @@
 		visibleArtworkCandidates,
 		type ArtworkLanguageChoice
 	} from '$lib/posters/candidate-disclosure';
-	import { ARTWORK_LANGUAGE_ANY, resolveArtworkLanguagePolicy } from '$lib/tmdb-artwork-language';
+	import {
+		artworkLanguageCode,
+		ARTWORK_LANGUAGE_ANY,
+		resolveArtworkLanguagePolicy
+	} from '$lib/tmdb-artwork-language';
 	import {
 		findEquivalentStagedArtworkCandidate,
 		stagedArtworkMatchesCandidate,
@@ -476,6 +482,45 @@
 	);
 	const suggestions = $derived(computeSuggestions(visibleCandidates, shortlist));
 	// Follows the poster only: following a picked backdrop would reorder the row on click.
+	/** The language a title on a backdrop should be in: the one artwork is shown in. */
+	const titleLanguage = $derived(
+		languagePolicy.mode === 'preferred'
+			? languagePolicy.language
+			: preferredLanguagePolicy.mode === 'preferred'
+				? preferredLanguagePolicy.language
+				: artworkLanguageCode(data.locale)
+	);
+	// Remembered for every title; the local value makes the row follow the switch at once.
+	let titledChoice = $state<boolean | null>(null);
+	let savingTitled = $state(false);
+	const preferTitled = $derived(titledChoice ?? data.preferTitledBackdrops);
+	const hasTitledBackdrops = $derived(
+		visibleCandidates.some(
+			(candidate) =>
+				candidate.kind === 'background' &&
+				titleLanguage !== null &&
+				hasTitleOn(candidate, titleLanguage)
+		)
+	);
+
+	async function setPreferTitled(next: boolean) {
+		titledChoice = next;
+		savingTitled = true;
+		try {
+			const response = await fetch('/api/settings', {
+				method: 'POST',
+				headers: jsonHeaders,
+				body: JSON.stringify({ preferTitledBackdrops: String(next) })
+			});
+			if (!response.ok) throw new Error('not saved');
+		} catch {
+			titledChoice = !next;
+			setMessage(m.settings_save_failed(), true);
+		} finally {
+			savingTitled = false;
+		}
+	}
+
 	const backgroundShortlist = $derived(
 		data.suggestPreselect
 			? shortlistBackgrounds(
@@ -485,7 +530,8 @@
 						[suggestions.poster?.id],
 						shortlist
 					),
-					{ favourites: favouriteNames, habits: data.creatorHabits }
+					{ favourites: favouriteNames, habits: data.creatorHabits },
+					preferTitled ? titleLanguage : null
 				)
 			: []
 	);
@@ -501,7 +547,7 @@
 			{
 				kind: 'background' as const,
 				title: m.shortlist_background_title(),
-				hint: m.shortlist_background_hint(),
+				hint: preferTitled ? m.shortlist_background_hint_titled() : m.shortlist_background_hint(),
 				entries: backgroundShortlist,
 				pick: pickBackground
 			}
@@ -681,7 +727,11 @@
 			? setDetailPanes(openCard)
 			: activeTab === 'sets'
 				? []
-				: kindTabPanes(scopedCards, activeTab, activeSeason)
+				: kindTabPanes(scopedCards, activeTab, activeSeason).map((pane) =>
+						pane.kind === 'background' && preferTitled && titleLanguage
+							? { ...pane, items: titledFirst(pane.items, titleLanguage) }
+							: pane
+					)
 	);
 	const cardByCandidate = $derived.by(() => {
 		const map = new Map<number, Card>();
@@ -2181,6 +2231,17 @@
 				<button type="button" class="btn btn-ghost px-2 py-1 text-xs" onclick={showAllBackdrops}
 					>{m.shortlist_background_all({ count: allBackdropCount })}</button
 				>
+			{/if}
+			{#if section.kind === 'background' && (hasTitledBackdrops || preferTitled)}
+				<label class="flex items-center gap-2 text-xs text-text-secondary">
+					<input
+						type="checkbox"
+						checked={preferTitled}
+						disabled={savingTitled || data.titledBackdropsLocked}
+						onchange={(event) => void setPreferTitled(event.currentTarget.checked)}
+					/>
+					{m.shortlist_background_titled()}
+				</label>
 			{/if}
 		</div>
 		<p class="mb-3 max-w-2xl text-xs text-text-muted">{section.hint}</p>

@@ -5,7 +5,7 @@ import { db } from '$lib/server/db';
 import { readItemCoverage } from '$lib/server/coverage/refresh';
 import { loadCoverageOccurrenceCounts } from '$lib/server/coverage/observations-query';
 import { canonicalIdentityKey } from '$lib/artwork-coverage';
-import { resolveConfig } from '$lib/server/config';
+import { isEnvManaged, resolveConfig } from '$lib/server/config';
 import { safeRedirectTarget } from '$lib/server/auth/guard';
 import {
 	resolveReviewContextNavigation,
@@ -119,6 +119,8 @@ export const load: PageServerLoad = async ({ params, url }) => {
 		...detail,
 		coverage,
 		suggestPreselect: config.suggestPreselect,
+		preferTitledBackdrops: config.preferTitledBackdrops,
+		titledBackdropsLocked: isEnvManaged('preferTitledBackdrops'),
 		favouriteCreators,
 		/** Titles each creator's posters were picked for. */
 		creatorHabits: taste.habits,

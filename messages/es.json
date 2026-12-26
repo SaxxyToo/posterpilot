@@ -1404,5 +1404,8 @@
 	"shortlist_background_all": "Ver los {count} fondos",
 	"shortlist_pick_background": "Elegir el fondo de {author}. {reason}",
 	"shortlist_reason_poster_match": "Combina con el póster",
-	"shortlist_reason_poster_set": "De un conjunto con póster a juego"
+	"shortlist_reason_poster_set": "De un conjunto con póster a juego",
+	"shortlist_background_titled": "Primero los que llevan el título",
+	"shortlist_background_hint_titled": "Primero los que llevan el título y después los que combinan con tu póster.",
+	"shortlist_reason_titled": "Lleva el título, de {provider}"
 }

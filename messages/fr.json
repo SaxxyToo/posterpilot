@@ -1404,5 +1404,8 @@
 	"shortlist_background_all": "Voir les {count} arrière-plans",
 	"shortlist_pick_background": "Choisir l'arrière-plan de {author}. {reason}",
 	"shortlist_reason_poster_match": "Va avec l'affiche",
-	"shortlist_reason_poster_set": "Issu d'un ensemble avec affiche assortie"
+	"shortlist_reason_poster_set": "Issu d'un ensemble avec affiche assortie",
+	"shortlist_background_titled": "D'abord ceux avec le titre",
+	"shortlist_background_hint_titled": "D'abord ceux qui affichent le titre, puis ceux qui vont avec votre affiche.",
+	"shortlist_reason_titled": "Affiche le titre, de {provider}"
 }

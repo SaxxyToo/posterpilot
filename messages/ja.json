@@ -1404,5 +1404,8 @@
 	"shortlist_background_all": "背景をすべて見る ({count})",
 	"shortlist_pick_background": "{author} の背景を選ぶ。{reason}",
 	"shortlist_reason_poster_match": "ポスターに合う背景",
-	"shortlist_reason_poster_set": "合うポスターがあるセットの背景"
+	"shortlist_reason_poster_set": "合うポスターがあるセットの背景",
+	"shortlist_background_titled": "タイトル入りを優先",
+	"shortlist_background_hint_titled": "タイトル入りのものを先に、次にポスターに合うものを表示します。",
+	"shortlist_reason_titled": "タイトル入り ({provider})"
 }
