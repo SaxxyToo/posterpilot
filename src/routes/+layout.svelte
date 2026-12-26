@@ -71,6 +71,7 @@
 		{ href: '/library', label: m.nav_library() },
 		{ href: '/collections', label: m.nav_collections() },
 		{ href: '/review', label: m.nav_review() },
+		{ href: '/staged', label: m.staged_title() },
 		...(data.funEnabled ? [{ href: '/fun', label: m.nav_fun() }] : []),
 		{ href: '/settings', label: m.nav_settings() }
 	]);
@@ -289,6 +290,12 @@
 							{#if link.href === '/' && data.activeJobs > 0}
 								<span class="ml-1 rounded-full bg-accent-500 px-1.5 text-[10px] text-white"
 									>{data.activeJobs}</span
+								>
+							{/if}
+							{#if link.href === '/staged' && data.stagedIds.length > 0}
+								<span
+									class="ml-1 rounded-full bg-accent-600 px-1.5 text-[10px] text-accent-foreground"
+									>{data.stagedIds.length}</span
 								>
 							{/if}
 						</a>

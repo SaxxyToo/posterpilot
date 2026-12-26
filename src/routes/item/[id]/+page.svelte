@@ -1,14 +1,19 @@
 <script lang="ts">
 	import { providerNoticeText, type ProviderNotice } from '$lib/provider-notice';
 	import { onMount, tick } from 'svelte';
-	import { goto, invalidateAll } from '$app/navigation';
+	import { goto, invalidate, invalidateAll } from '$app/navigation';
 	import type { PosterCandidate } from '$lib/server/db/schema';
 	import type { SetGroups } from '$lib/posters/season-groups';
 	import FavouriteCreatorButton from '$lib/components/FavouriteCreatorButton.svelte';
 	import PosterShortlist from '$lib/components/PosterShortlist.svelte';
 	import { creatorName, styleTier } from '$lib/posters/matching-style';
 	import { isRetiredArtworkUrl } from '$lib/posters/retired-links';
-	import { shortlistPosters, suggestedStyle, type ShortlistEntry } from '$lib/posters/shortlist';
+	import {
+		shortlistBackgrounds,
+		shortlistPosters,
+		suggestedStyle,
+		type ShortlistEntry
+	} from '$lib/posters/shortlist';
 	import {
 		ALL_PROVIDERS,
 		ARTWORK_TABS,
@@ -98,7 +103,10 @@
 	let advanceTargetHref = $state<string | null>(null);
 	let finishingAdvance = $state(false);
 	let completionRetry = $state<{ jobId: number; targetHref: string } | null>(null);
+	// Set by the Stage button, so its message can link to everything waiting.
+	let offerStaged = $state(false);
 	function setMessage(text: string, isError = false) {
+		offerStaged = false;
 		message = text;
 		messageError = isError;
 	}
@@ -467,10 +475,46 @@
 			: []
 	);
 	const suggestions = $derived(computeSuggestions(visibleCandidates, shortlist));
+	// Follows the poster only: following a picked backdrop would reorder the row on click.
+	const backgroundShortlist = $derived(
+		data.suggestPreselect
+			? shortlistBackgrounds(
+					visibleCandidates,
+					suggestedStyle(
+						visibleCandidates.filter((candidate) => candidate.kind === 'poster'),
+						[suggestions.poster?.id],
+						shortlist
+					),
+					{ favourites: favouriteNames, habits: data.creatorHabits }
+				)
+			: []
+	);
+	const shortlistSections = $derived(
+		[
+			{
+				kind: 'poster' as const,
+				title: m.shortlist_title(),
+				hint: m.shortlist_hint(),
+				entries: shortlist,
+				pick: pickPoster
+			},
+			{
+				kind: 'background' as const,
+				title: m.shortlist_background_title(),
+				hint: m.shortlist_background_hint(),
+				entries: backgroundShortlist,
+				pick: pickBackground
+			}
+		].filter((section) => section.entries.length)
+	);
 
-	function pickShortlisted(id: number) {
-		const entry = shortlist.find(({ candidate }) => candidate.id === id);
-		if (entry) void pickPoster(entry.candidate);
+	async function showAllBackdrops() {
+		providerChoice = ALL_PROVIDERS;
+		selectTab('backgrounds');
+		await tick();
+		const tab = document.querySelector<HTMLElement>('[data-artwork-tab="backgrounds"]');
+		tab?.focus({ preventScroll: true });
+		tab?.scrollIntoView({ block: 'center' });
 	}
 
 	/**
@@ -533,11 +577,7 @@
 				throw new Error('selection_failed');
 			}
 			if (children.length) {
-				const res = await fetch(`/api/items/${data.item.id}/select`, {
-					method: 'POST',
-					headers: jsonHeaders,
-					body: JSON.stringify({ children })
-				});
+				const res = await postSelection({ children });
 				if (!res.ok) throw new Error('selection_failed');
 			}
 			if (showChanged || children.length) {
@@ -615,6 +655,7 @@
 	);
 	const scopedCards = $derived(filterCardsByProvider(setCards, activeProvider));
 	const tabCounts = $derived(artworkTabCounts(scopedCards));
+	const allBackdropCount = $derived(artworkTabCounts(setCards).backgrounds);
 	const activeTab = $derived(resolveArtworkTab(tabChoice, scopedCards));
 	const visibleTabs = $derived(
 		ARTWORK_TABS.filter((tab) => isShow || (tab !== 'seasons' && tab !== 'title_cards'))
@@ -895,6 +936,17 @@
 		background?: { url: string | null; candidateId: number | null };
 	};
 
+	/** Save picks for this title, and keep the count of titles waiting to be applied current. */
+	async function postSelection(body: unknown): Promise<Response> {
+		const response = await fetch(`/api/items/${data.item.id}/select`, {
+			method: 'POST',
+			headers: jsonHeaders,
+			body: JSON.stringify(body)
+		});
+		if (response.ok) void invalidate('app:staged');
+		return response;
+	}
+
 	/** Persist only the root slots changed by this interaction. */
 	async function persistSelection(selection: RootSelectionPatch): Promise<boolean> {
 		if (finishingAdvance) return false;
@@ -903,23 +955,19 @@
 		advanceAfterApply = false;
 		advanceTargetHref = null;
 		completionRetry = null;
-		const response = await fetch(`/api/items/${data.item.id}/select`, {
-			method: 'POST',
-			headers: jsonHeaders,
-			body: JSON.stringify({
-				...(selection.poster
-					? {
-							posterUrl: selection.poster.url,
-							posterCandidateId: selection.poster.candidateId
-						}
-					: {}),
-				...(selection.background
-					? {
-							backgroundUrl: selection.background.url,
-							backgroundCandidateId: selection.background.candidateId
-						}
-					: {})
-			})
+		const response = await postSelection({
+			...(selection.poster
+				? {
+						posterUrl: selection.poster.url,
+						posterCandidateId: selection.poster.candidateId
+					}
+				: {}),
+			...(selection.background
+				? {
+						backgroundUrl: selection.background.url,
+						backgroundCandidateId: selection.background.candidateId
+					}
+				: {})
 		});
 		return response.ok;
 	}
@@ -992,18 +1040,14 @@
 			candidate
 		);
 		try {
-			const response = await fetch(`/api/items/${data.item.id}/select`, {
-				method: 'POST',
-				headers: jsonHeaders,
-				body: JSON.stringify({
-					child: {
-						kind,
-						season,
-						episode,
-						url: next.url,
-						candidateId: next.candidateId
-					}
-				})
+			const response = await postSelection({
+				child: {
+					kind,
+					season,
+					episode,
+					url: next.url,
+					candidateId: next.candidateId
+				}
 			});
 			if (!response.ok) throw new Error('selection_failed');
 			if (next.url === null) {
@@ -1079,11 +1123,7 @@
 				throw new Error('selection_failed');
 			}
 			if (children.length) {
-				const response = await fetch(`/api/items/${data.item.id}/select`, {
-					method: 'POST',
-					headers: jsonHeaders,
-					body: JSON.stringify({ children })
-				});
+				const response = await postSelection({ children });
 				if (!response.ok) throw new Error('selection_failed');
 			}
 			if (g.posters[0]) {
@@ -1393,6 +1433,30 @@
 	});
 
 	/** Materialize the exact plan before showing the separate confirmation action. */
+	/**
+	 * Picks are saved as they are made; this says so, counts what is waiting, and moves on
+	 * to the next title during a review.
+	 */
+	async function stageForLater() {
+		if (busy || finishingAdvance || !hasStaged) return;
+		busy = true;
+		try {
+			await invalidate('app:staged');
+			if (!data.stagedIds.includes(data.item.id)) {
+				setMessage(m.item_stage_already_applied());
+				return;
+			}
+			if (data.reviewNavigation) {
+				await goto(reviewAdvanceTarget(data.reviewNavigation, data.returnTo) ?? data.returnTo);
+				return;
+			}
+			setMessage(m.item_stage_done({ count: data.stagedIds.length }));
+			offerStaged = true;
+		} finally {
+			busy = false;
+		}
+	}
+
 	async function requestApply(shouldAdvance = false) {
 		if (!hasStaged) {
 			advanceAfterApply = false;
@@ -2108,24 +2172,36 @@
 
 <ManualTmdbMatch item={data.item} locale={data.locale} />
 
-{#if shortlist.length}
-	<section class="mt-6" aria-labelledby="shortlist-title">
-		<h2 id="shortlist-title" class="section-title mb-1">{m.shortlist_title()}</h2>
-		<p class="mb-3 max-w-2xl text-xs text-text-muted">{m.shortlist_hint()}</p>
+{#each shortlistSections as section (section.kind)}
+	{@const titleId = section.kind === 'poster' ? 'shortlist-title' : 'shortlist-background-title'}
+	<section class="mt-6" aria-labelledby={titleId}>
+		<div class="mb-1 flex flex-wrap items-center gap-3">
+			<h2 id={titleId} class="section-title">{section.title}</h2>
+			{#if section.kind === 'background' && allBackdropCount > section.entries.length}
+				<button type="button" class="btn btn-ghost px-2 py-1 text-xs" onclick={showAllBackdrops}
+					>{m.shortlist_background_all({ count: allBackdropCount })}</button
+				>
+			{/if}
+		</div>
+		<p class="mb-3 max-w-2xl text-xs text-text-muted">{section.hint}</p>
 		<PosterShortlist
-			entries={shortlist.map(({ candidate, reason }) => ({
+			kind={section.kind}
+			entries={section.entries.map(({ candidate, reason }) => ({
 				id: candidate.id,
 				src: thumb(candidate.previewUrl ?? candidate.url),
 				author: candidate.setAuthor,
 				provider: candidate.provider,
 				reason,
-				picked: isRootStaged('poster', candidate)
+				picked: isRootStaged(section.kind, candidate)
 			}))}
 			disabled={busy || finishingAdvance}
-			onPick={pickShortlisted}
+			onPick={(id) => {
+				const entry = section.entries.find(({ candidate }) => candidate.id === id);
+				if (entry) void section.pick(entry.candidate);
+			}}
 		/>
 	</section>
-{/if}
+{/each}
 
 <!-- Destination coverage.
      Sits directly under the hero because "did my artwork actually land" is the
@@ -2628,6 +2704,9 @@
 				class="basis-full text-xs {messageError ? 'text-red-300' : 'text-text-secondary'}"
 			>
 				{message}
+				{#if offerStaged}<a href="/staged" class="ml-1 font-medium underline"
+						>{m.item_stage_open()}</a
+					>{/if}
 			</p>
 		{/if}
 		{#if completionRetry}
@@ -2812,6 +2891,14 @@
 					onclick={() => requestApply(false)}
 					disabled={busy || finishingAdvance || !hasStaged}
 					class="btn btn-accent">{busy ? m.item_working() : m.item_apply()}</button
+				>
+				<button
+					type="button"
+					class="btn btn-subtle"
+					disabled={busy || finishingAdvance || !hasStaged}
+					title={m.item_stage_hint()}
+					onclick={stageForLater}
+					>{data.reviewNavigation ? m.item_stage_next() : m.item_stage()}</button
 				>
 				{#if data.reviewNavigation}
 					<button
