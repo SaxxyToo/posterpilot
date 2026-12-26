@@ -1822,7 +1822,7 @@
 			>
 		</button>
 		<div class="flex flex-1 flex-col gap-2 p-3">
-			<div class="flex items-start justify-between gap-2">
+			<div class="flex items-center gap-2">
 				<p class="min-w-0 truncate text-sm text-text-secondary">
 					{#if card.author}{m.item_set_by()}
 						<span class="font-semibold text-text-bright">{card.author}</span>{:else}<span
@@ -1836,8 +1836,10 @@
 						onChange={(next) => (favouriteCreators = next)}
 					/>
 				{/if}
-				<span class="badge {card.provider === 'mediux' ? 'badge-mediux' : 'badge-info'} shrink-0"
-					>{providerLabel(card.provider)}</span
+				<span
+					class="badge {card.provider === 'mediux'
+						? 'badge-mediux'
+						: 'badge-info'} ml-auto shrink-0">{providerLabel(card.provider)}</span
 				>
 			</div>
 			<p class="text-xs text-text-muted">{coverageLine(card)}</p>
