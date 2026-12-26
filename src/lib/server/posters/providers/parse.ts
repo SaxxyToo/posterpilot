@@ -310,11 +310,12 @@ export function parseThePosterDbSearchResults(html: string): ThePosterDbSearchRe
 // set id — instead of a per-poster one — is what lets the app's cross-title "suggested
 // visual family" grouping (see collections/suggestions.ts, exact_set identity) recognize
 // that same set across multiple collection members, the same way it already does for
-// MediUX sets. Bounded lookaheads (rather than unbounded `[\s\S]*?`) keep a malformed or
+// MediUX sets. Show and season posters sit one folder deeper (`shows/<id>/season_c/<file>`),
+// so one optional folder is allowed. Bounded lookaheads (rather than unbounded `[\s\S]*?`) keep a malformed or
 // missing field on one card from binding to the next card's data instead of just failing
 // to match.
 const CARD_RE =
-	/<source class="w-100 rounded-poster" type="image\/webp" srcset="(https:\/\/images\.theposterdb\.com\/prod\/public\/images\/posters\/optimized\/(?:movies|shows)\/\d+\/(?:season_\d+\/)?[A-Za-z0-9_-]+\.webp)">[\s\S]{0,1500}?data-poster-id=['"](\d+)['"][\s\S]{0,600}?uploaded-by[^>]*>by <a href="https:\/\/theposterdb\.com\/user\/[^"]+">([^<]+)<\/a>[\s\S]{0,600}?href="https:\/\/theposterdb\.com\/set\/(\d+)"/g;
+	/<source class="w-100 rounded-poster" type="image\/webp" srcset="(https:\/\/images\.theposterdb\.com\/prod\/public\/images\/posters\/optimized\/(?:movies|shows)\/\d+\/(?:[A-Za-z0-9_-]+\/)?[A-Za-z0-9_-]+\.webp)">[\s\S]{0,1500}?data-poster-id=['"](\d+)['"][\s\S]{0,600}?uploaded-by[^>]*>by <a href="https:\/\/theposterdb\.com\/user\/[^"]+">([^<]+)<\/a>[\s\S]{0,600}?href="https:\/\/theposterdb\.com\/set\/(\d+)"/g;
 
 /** One poster on a ThePosterDB collection-set page ("More Posters From This Set"). */
 export interface ThePosterDbSetPoster {
@@ -341,7 +342,7 @@ export interface ThePosterDbSetPoster {
 // but the live server markup uses single quotes on data-poster-id / data-poster-type —
 // so match either with ['"].
 const SET_CARD_RE =
-	/type="image\/webp" srcset="(https:\/\/images\.theposterdb\.com\/prod\/public\/images\/posters\/optimized\/(?:movies|shows|collections)\/\d+\/[A-Za-z0-9_-]+\.webp)">[\s\S]{0,800}?data-poster-id=['"](\d+)['"] data-poster-type=['"](movie|collection|show)['"][\s\S]{0,400}?<p class="p-0 mb-1 text-break">([^<]+)<\/p>[\s\S]{0,600}?href="https:\/\/theposterdb\.com\/set\/(\d+)"/g;
+	/type="image\/webp" srcset="(https:\/\/images\.theposterdb\.com\/prod\/public\/images\/posters\/optimized\/(?:movies|shows|collections)\/\d+\/(?:[A-Za-z0-9_-]+\/)?[A-Za-z0-9_-]+\.webp)">[\s\S]{0,800}?data-poster-id=['"](\d+)['"] data-poster-type=['"](movie|collection|show)['"][\s\S]{0,400}?<p class="p-0 mb-1 text-break">([^<]+)<\/p>[\s\S]{0,600}?href="https:\/\/theposterdb\.com\/set\/(\d+)"/g;
 
 /** Split a card title like "Cash Out (2024)" into name + year (year null when absent). */
 function splitTitleYear(raw: string): { title: string; year: number | null } {

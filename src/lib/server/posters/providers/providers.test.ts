@@ -315,6 +315,14 @@ describe('parseThePosterDbAssets', () => {
 			</div>`;
 	}
 
+	it('keeps attribution when the image sits one folder deeper on the CDN', () => {
+		const [set] = parseThePosterDbAssets(
+			realCard('235860', 'season_c/KzT5Xuq3', 'RedHeadJedi', '1826')
+		);
+		expect([set.setId, set.author]).toEqual(['theposterdb-1826', 'RedHeadJedi']);
+		expect(set.candidates[0].url).toMatch(/\/season_c\/KzT5Xuq3\.webp$/);
+	});
+
 	it('groups real cards by contributor set and takes only the webp variant', () => {
 		const html =
 			realCard('883', 'lbzoHxi7bDQ3b6Ly3XK9wolkosbPhx2CPHQEj6Fg', 'cinemoire', '254') +
