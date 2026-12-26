@@ -12,11 +12,7 @@ type Database = LibSQLDatabase<typeof schema>;
 export class ReviewViewError extends Error {
 	constructor(
 		public readonly code:
-			| 'invalid_request'
-			| 'invalid_name'
-			| 'duplicate_name'
-			| 'view_not_found'
-			| 'wrong_scope'
+			'invalid_request' | 'invalid_name' | 'duplicate_name' | 'view_not_found' | 'wrong_scope'
 	) {
 		super(code);
 		this.name = 'ReviewViewError';

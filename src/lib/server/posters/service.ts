@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { chooseStyle } from '$lib/posters/matching-style';
+import { chooseStyle } from '$lib/posters/shortlist';
 import { findEquivalentStagedArtworkCandidate } from '$lib/posters/selection-match';
 import { serializeWrite } from '$lib/server/db/write-queue';
 import {
@@ -19,7 +19,7 @@ import { PROVIDERS } from './providers';
 import { providerAvailability } from './providers/availability';
 import { providerErrorCode, type ProviderProblem } from './providers/provider-error';
 import { providerDiscovery } from './providers/types';
-import { getFavouriteCreatorNames } from './favourite-creators';
+import { loadTaste } from './taste';
 import { loadFranchiseStyles } from './franchise-styles';
 import { scorePoster } from './score';
 import { getScoreWeights } from './score-weights';
@@ -301,7 +301,7 @@ export async function discoverForItem(
 
 /**
  * Select poster, background, and every child slot with frozen, explainable provenance.
- * Slots follow one style: this title's own picks, then its franchise, then its best set.
+ * Slots follow one style: this title's own picks, then its shortlist, then its best set.
  */
 export async function autoSelectArtwork(
 	itemId: number,
@@ -322,8 +322,8 @@ export async function autoSelectArtwork(
 		inputs.weights ? Promise.resolve(inputs.weights) : getScoreWeights()
 	]);
 	if (!item) return selectAutomaticArtwork(rows, { ...inputs, weights });
-	const favourites = await getFavouriteCreatorNames(db);
-	const franchises = await loadFranchiseStyles(db, item.serverInstanceId, [itemId], favourites);
+	const taste = await loadTaste(db, item.serverInstanceId);
+	const franchises = await loadFranchiseStyles(db, item.serverInstanceId, [itemId], taste);
 	const poster = findEquivalentStagedArtworkCandidate(
 		rows.filter((row) => row.kind === 'poster'),
 		{
@@ -340,10 +340,10 @@ export async function autoSelectArtwork(
 			provider: item.selectedBackgroundProvider
 		}
 	);
-	const style = chooseStyle(rows, {
+	const style = chooseStyle(rows, itemId, {
 		picked: [poster?.id, background?.id, ...children.map((child) => child.candidateId)],
 		franchise: franchises.get(itemId),
-		favourites
+		...taste
 	});
 	return selectAutomaticArtwork(rows, { ...inputs, weights, style });
 }

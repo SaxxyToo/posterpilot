@@ -5,7 +5,10 @@
 	import type { PosterCandidate } from '$lib/server/db/schema';
 	import type { CandidateSet } from '$lib/server/posters/sets';
 	import FavouriteCreatorButton from '$lib/components/FavouriteCreatorButton.svelte';
-	import { chooseStyle, creatorName, styleTier } from '$lib/posters/matching-style';
+	import PosterShortlist from '$lib/components/PosterShortlist.svelte';
+	import { creatorName, styleTier } from '$lib/posters/matching-style';
+	import { isRetiredArtworkUrl } from '$lib/posters/retired-links';
+	import { shortlistPosters, suggestedStyle, type ShortlistEntry } from '$lib/posters/shortlist';
 	import { groupSetArtwork } from '$lib/posters/season-groups';
 	import { defaultExpanded, providerKey, setKey, seasonKey } from '$lib/posters/collapse';
 	import {
@@ -235,11 +238,9 @@
 	);
 
 	// ---- Scored suggestions ---------------------------------------------------
-	// One candidate per slot (show poster/background, each season poster, each episode
-	// title card). Slots follow one style so they match: whatever is already picked
-	// here, then the franchise's style, then the set covering most of this title.
-	// Within that, and where the style has nothing to offer, the highest `score` wins. Unscored candidates are ignored;
-	// when `suggestPreselect` is off this stays empty (no chips, no pre-select).
+	// A shortlist of posters with a reason each, plus artwork by one creator for the other
+	// slots: whoever is already picked here, else the first of the shortlist. A slot that
+	// creator has nothing for gets no suggestion. Empty when suggestions are switched off.
 	interface SlotSuggestions {
 		ids: Set<number>;
 		poster: PosterCandidate | null;
@@ -251,7 +252,10 @@
 	let favouriteCreators = $derived(data.favouriteCreators);
 	const favouriteNames = $derived(new Set(favouriteCreators.map(creatorName)));
 
-	function computeSuggestions(cands: PosterCandidate[], enabled: boolean): SlotSuggestions {
+	function computeSuggestions(
+		cands: PosterCandidate[],
+		shortlist: readonly ShortlistEntry<PosterCandidate>[]
+	): SlotSuggestions {
 		const out: SlotSuggestions = {
 			ids: new Set(),
 			poster: null,
@@ -259,7 +263,7 @@
 			seasonPosters: new Map(),
 			titleCards: new Map()
 		};
-		if (!enabled) return out;
+		if (!data.suggestPreselect) return out;
 		const posterPick = findEquivalentStagedArtworkCandidate(
 			cands.filter((c) => c.kind === 'poster'),
 			{
@@ -276,19 +280,22 @@
 				provider: selectedBackgroundProvider
 			}
 		);
-		const style = chooseStyle(cands, {
-			picked: [posterPick?.id, backgroundPick?.id, ...Object.values(childCandidateIds)],
-			franchise: data.franchiseStyles,
-			favourites: favouriteNames
-		});
-		// Strictly-greater keeps the first-seen candidate on a score tie (stable).
+		const style = suggestedStyle(
+			cands,
+			[posterPick?.id, backgroundPick?.id, ...Object.values(childCandidateIds)],
+			shortlist
+		);
+		const lead = shortlist[0]?.candidate.id;
+		// Strictly-better keeps the first-seen candidate on a tie (stable).
 		const better = (a: PosterCandidate | null | undefined, b: PosterCandidate) => {
 			if (a == null) return true;
 			const match = styleTier(a, style) - styleTier(b, style);
-			return match !== 0 ? match > 0 : (b.score as number) > (a.score as number);
+			if (match !== 0) return match > 0;
+			if (a.id === lead || b.id === lead) return b.id === lead;
+			return (b.score ?? 0) > (a.score ?? 0);
 		};
 		for (const c of cands) {
-			if (c.score == null) continue;
+			if (styleTier(c, style) === 2 || isRetiredArtworkUrl(c.url)) continue;
 			if (c.kind === 'poster') {
 				if (better(out.poster, c)) out.poster = c;
 			} else if (c.kind === 'background') {
@@ -300,6 +307,7 @@
 				if (better(out.titleCards.get(k), c)) out.titleCards.set(k, c);
 			}
 		}
+		if (posterPick) out.poster = posterPick;
 		for (const c of [
 			out.poster,
 			out.background,
@@ -431,7 +439,21 @@
 
 	// Reactive (recomputes after discovery refreshes the candidate list). Fed the
 	// language-filtered list so a suggestion is never hidden by the filter.
-	const suggestions = $derived(computeSuggestions(visibleCandidates, data.suggestPreselect));
+	const shortlist = $derived(
+		data.suggestPreselect
+			? shortlistPosters(visibleCandidates, data.item.id, {
+					franchise: data.franchiseStyles,
+					favourites: favouriteNames,
+					habits: data.creatorHabits
+				})
+			: []
+	);
+	const suggestions = $derived(computeSuggestions(visibleCandidates, shortlist));
+
+	function pickShortlisted(id: number) {
+		const entry = shortlist.find(({ candidate }) => candidate.id === id);
+		if (entry) void pickPoster(entry.candidate);
+	}
 
 	/**
 	 * Explicitly stage the suggested pick for every slot the user hasn't already chosen,
@@ -1760,6 +1782,25 @@
 </section>
 
 <ManualTmdbMatch item={data.item} locale={data.locale} />
+
+{#if shortlist.length}
+	<section class="mt-6" aria-labelledby="shortlist-title">
+		<h2 id="shortlist-title" class="section-title mb-1">{m.shortlist_title()}</h2>
+		<p class="mb-3 max-w-2xl text-xs text-text-muted">{m.shortlist_hint()}</p>
+		<PosterShortlist
+			entries={shortlist.map(({ candidate, reason }) => ({
+				id: candidate.id,
+				src: thumb(candidate.previewUrl ?? candidate.url),
+				author: candidate.setAuthor,
+				provider: candidate.provider,
+				reason,
+				picked: isRootStaged('poster', candidate)
+			}))}
+			disabled={busy || finishingAdvance}
+			onPick={pickShortlisted}
+		/>
+	</section>
+{/if}
 
 <!-- Destination coverage.
      Sits directly under the hero because "did my artwork actually land" is the

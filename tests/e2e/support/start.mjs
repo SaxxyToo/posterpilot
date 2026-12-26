@@ -23,7 +23,7 @@ const databaseFile = join(dataDirectory, 'posterpilot.db');
 const runtime = {
 	appUrl: `http://127.0.0.1:${appPort}`,
 	fakeJellyfinUrl: `http://127.0.0.1:${jellyfinPort}`,
-	fakeMediuxUrl: 'https://api.mediux.pro/e2e-assets',
+	fakeMediuxUrl: 'https://img.mediux.io/e2e-assets',
 	dataDirectory,
 	databaseFile
 };
