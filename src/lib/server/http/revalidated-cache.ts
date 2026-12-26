@@ -11,7 +11,8 @@ import { HttpStatusError } from './status-error';
 const DAY_MS = 86_400_000;
 
 export type ConditionalResponse =
-	{ notModified: true } | { notModified: false; body: string; etag: string | null };
+	| { notModified: true }
+	| { notModified: false; body: string; etag: string | null };
 
 export interface RevalidatedRequest {
 	/** Shown in the error for a remembered "does not exist" answer. */

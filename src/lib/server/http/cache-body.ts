@@ -23,7 +23,8 @@ export async function unpackCacheBody(stored: string): Promise<string> {
 
 /** What the cache keeps for a server that supports ETags. */
 export type SavedResponse =
-	{ missing: true } | { missing: false; body: string; etag: string | null };
+	| { missing: true }
+	| { missing: false; body: string; etag: string | null };
 
 const ETAG_PREFIX = 'etag:';
 const MISSING = 'missing:';
