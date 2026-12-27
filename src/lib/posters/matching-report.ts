@@ -25,6 +25,7 @@ export interface MatchingOption {
 }
 
 const MAX_OPTIONS = 8;
+const MAX_OPTIONS_OF_ONE_GROUP = 16;
 
 /** One creator, on whichever site they publish; an uncredited set stands for itself. */
 export function creatorKey(
@@ -64,13 +65,15 @@ function picksOf(candidates: readonly MatchingCandidate[]): Map<string, Matching
 
 /**
  * Creators who could dress a group alike: those who match more of it than now, and others
- * covering at least half, for a change of style. Best first: a favourite
+ * covering at least half, for a change of style. `everyone` lifts both limits, for a page
+ * about this one group. Best first: a favourite
  * covering at least half of it, then the widest cover, then whoever is already used most.
  */
 export function matchingOptions(
 	slots: readonly MatchingSlot[],
 	candidates: readonly MatchingCandidate[],
-	favourites: ReadonlySet<string>
+	favourites: ReadonlySet<string>,
+	everyone = false
 ): MatchingOption[] {
 	const matching = matchingSlots(slots);
 	const known = new Set(slots.map((slot) => slot.key));
@@ -83,10 +86,10 @@ export function matchingOptions(
 		if (key === null) continue;
 		const picks = picksOf(group);
 		if (picks.size < 2) continue;
-		if (picks.size <= matching && picks.size * 2 < slots.length) continue;
+		if (!everyone && picks.size <= matching && picks.size * 2 < slots.length) continue;
 		// Already used wherever they have a poster: nothing would change.
 		const used = slots.filter((slot) => slot.picked === key).length;
-		if (used >= picks.size) continue;
+		if (!everyone && used >= picks.size) continue;
 		const author = group[0].setAuthor?.trim() ?? '';
 		const favourite = author !== '' && favourites.has(creatorName(author));
 		options.push({
@@ -108,7 +111,7 @@ export function matchingOptions(
 				b.used - a.used ||
 				a.key.localeCompare(b.key)
 		)
-		.slice(0, MAX_OPTIONS)
+		.slice(0, everyone ? MAX_OPTIONS_OF_ONE_GROUP : MAX_OPTIONS)
 		.map(({ key, author, setId, provider, favourite, picks }) => ({
 			key,
 			author,

@@ -408,18 +408,15 @@ test.describe.serial('critical review, apply, FUN, backup, and collection flows'
 		await expect(page.getByRole('link', { name: /E2E Saga/ })).toHaveCount(0);
 		await gotoHydrated(page, `/collections/${scenario.primaryCollectionId}`);
 		await expect(page.getByRole('heading', { level: 1, name: 'E2E Saga' })).toBeVisible();
-		await expect(page.getByText(/3 of 3 local members/).first()).toBeVisible();
+		await expect(page.getByText(/^3 local · \d+ unavailable$/)).toBeVisible();
 		await expect(
 			page.getByRole('heading', { name: t('collection_unavailable_members') })
 		).toBeVisible();
 		const unavailable = page.getByRole('listitem').filter({ hasText: 'Unavailable Chapter' });
 		await expect(unavailable).toContainText(t('collection_member_unavailable'));
-		await page
-			.getByRole('button', { name: t('collection_suggestion_stage') })
-			.first()
-			.click();
+		await page.getByRole('button', { name: /^Pick these \d+ posters$/ }).click();
 		await expect(
-			page.getByRole('status').filter({ hasText: /Staged \d+ slots across 3 members/ })
+			page.getByRole('status').filter({ hasText: /Picked for \d+ titles/ })
 		).toBeVisible();
 
 		await page.getByRole('button', { name: t('collection_apply_preview') }).click();

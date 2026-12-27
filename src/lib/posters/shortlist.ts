@@ -14,11 +14,14 @@ import {
 	type StyleCandidate
 } from './matching-style';
 import { isRetiredArtworkUrl } from './retired-links';
+import { appreciation, isLiked, mostLikedFirst } from './votes';
 
 export interface ShortlistCandidate extends StyleCandidate {
 	url: string;
 	language?: string | null;
 	languageProvenance?: 'tagged' | 'untagged' | 'unknown';
+	votes?: number | null;
+	rating?: number | null;
 }
 
 export type ShortlistReason =
@@ -37,7 +40,9 @@ export type ShortlistReason =
 	| { kind: 'poster_set' }
 	/** Backdrops: tagged as having text on it, which is nearly always the title. */
 	| { kind: 'titled'; provider: string }
-	| { kind: 'popular'; provider: string };
+	| { kind: 'popular'; provider: string }
+	/** Nothing speaks for it but that the provider has it. */
+	| { kind: 'offered'; provider: string };
 
 export interface ShortlistEntry<T> {
 	candidate: T;
@@ -50,6 +55,8 @@ export interface TasteInputs {
 	favourites?: ReadonlySet<string>;
 	/** Titles each creator's posters were picked for, by `creatorName`. */
 	habits?: ReadonlyMap<string, number>;
+	/** Language text on a poster should be in. Without it, no poster is there on votes alone. */
+	language?: string | null;
 }
 
 const SHORTLIST_SIZE = 5;
@@ -62,8 +69,8 @@ const POPULAR_DEPTH = 10;
 /** The provider whose artwork is stored in the order it is downloaded most. */
 const POPULARITY_PROVIDER = 'theposterdb';
 
-/** Providers without creators, whose backdrops are stored most popular first. */
-const POPULAR_BACKGROUND_PROVIDERS = ['fanarttv', 'tmdb'];
+/** Providers without creators, whose visitors vote on artwork instead. */
+const VOTED_PROVIDERS = ['fanarttv', 'tmdb'];
 
 /** With titled backdrops preferred, still leaves room for one that matches the poster. */
 const MAX_TITLED = 4;
@@ -174,25 +181,43 @@ export function shortlistPosters<T extends ShortlistCandidate>(
 			provider: candidate.provider
 		});
 	}
+
+	// Too few creators to choose from: what visitors of the other sites like most.
+	for (const provider of taste.language ? VOTED_PROVIDERS : []) {
+		const voted = posters.filter(
+			(candidate) =>
+				candidate.provider === provider &&
+				appreciation(candidate) > 0 &&
+				(candidate.languageProvenance !== 'tagged' || candidate.language === taste.language)
+		);
+		for (const candidate of mostLikedFirst(voted)) {
+			if (entries.size >= SHORTLIST_SIZE) break;
+			add(`${provider}:${candidate.id}`, candidate, { kind: 'popular', provider });
+		}
+	}
 	return [...entries.values()].slice(0, SHORTLIST_SIZE);
 }
 
 /**
  * True when the provider says this artwork has text in that language on it. Sources that
- * never say so (MediUX mostly) count as not titled, although some of theirs are.
+ * never say so (MediUX mostly) count as not titled, although some of theirs are. Fanart.tv
+ * tags its backdrops with a language too, but keeps text off them.
  */
 export function hasTitleOn(
-	candidate: Pick<ShortlistCandidate, 'language' | 'languageProvenance'>,
+	candidate: Pick<ShortlistCandidate, 'provider' | 'language' | 'languageProvenance'>,
 	language: string
 ): boolean {
-	return candidate.languageProvenance === 'tagged' && candidate.language === language;
+	return (
+		candidate.provider !== 'fanarttv' &&
+		candidate.languageProvenance === 'tagged' &&
+		candidate.language === language
+	);
 }
 
 /** The same artwork with titled pieces moved to the front, otherwise in the order given. */
-export function titledFirst<T extends Pick<ShortlistCandidate, 'language' | 'languageProvenance'>>(
-	candidates: readonly T[],
-	language: string
-): T[] {
+export function titledFirst<
+	T extends Pick<ShortlistCandidate, 'provider' | 'language' | 'languageProvenance'>
+>(candidates: readonly T[], language: string): T[] {
 	return candidates.toSorted(
 		(a, b) => Number(hasTitleOn(b, language)) - Number(hasTitleOn(a, language))
 	);
@@ -223,9 +248,9 @@ export function shortlistBackgrounds<T extends ShortlistCandidate>(
 	};
 
 	if (titleLanguage) {
-		const titled = POPULAR_BACKGROUND_PROVIDERS.flatMap((provider) =>
+		const titled = mostLikedFirst(
 			backgrounds.filter(
-				(candidate) => candidate.provider === provider && hasTitleOn(candidate, titleLanguage)
+				(candidate) => candidate.provider === 'tmdb' && hasTitleOn(candidate, titleLanguage)
 			)
 		);
 		for (const candidate of titled.slice(0, MAX_TITLED)) {
@@ -274,12 +299,24 @@ export function shortlistBackgrounds<T extends ShortlistCandidate>(
 		add(candidate, { kind: 'poster_set' });
 	}
 
-	for (const provider of POPULAR_BACKGROUND_PROVIDERS) {
-		for (const candidate of backgrounds) {
-			if (candidate.provider === provider) add(candidate, { kind: 'popular', provider });
-		}
+	for (const candidate of popularBackgrounds(backgrounds)) {
+		add(candidate, {
+			kind: isLiked(candidate) ? 'popular' : 'offered',
+			provider: candidate.provider
+		});
 	}
 	return [...entries.values()];
+}
+
+/**
+ * Backdrops from the sites that vote on them: those people like, best first per site, before
+ * those nobody has voted for.
+ */
+export function popularBackgrounds<T extends ShortlistCandidate>(backgrounds: readonly T[]): T[] {
+	const ranked = VOTED_PROVIDERS.flatMap((provider) =>
+		mostLikedFirst(backgrounds.filter((candidate) => candidate.provider === provider))
+	);
+	return [...ranked.filter(isLiked), ...ranked.filter((candidate) => !isLiked(candidate))];
 }
 
 /**

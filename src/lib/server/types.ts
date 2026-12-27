@@ -75,6 +75,10 @@ export interface MediuxCandidate {
 	/** Image pixel dimensions when the provider reports them; used for scoring. */
 	width: number | null;
 	height: number | null;
+	/** Likes, or how many people rated it, when the provider counts them. */
+	votes?: number | null;
+	/** Average rating out of ten, when the provider has one. */
+	rating?: number | null;
 	/** Normalized ISO 639-1 code when the source tags the image. */
 	language: string | null;
 	/** Distinguishes explicit untagged images from missing legacy metadata. */

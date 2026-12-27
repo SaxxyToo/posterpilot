@@ -124,10 +124,34 @@ describe('parseTmdbImages', () => {
 	});
 });
 
+it('keeps how many people rated a TMDB image, and how highly', () => {
+	const [{ candidates }] = parseTmdbImages({
+		backdrops: [
+			{ file_path: '/a.jpg', vote_average: 6.25, vote_count: 14 },
+			{ file_path: '/b.jpg' }
+		]
+	}).sets;
+	expect(candidates.map(({ votes, rating }) => [votes, rating])).toEqual([
+		[14, 6.25],
+		[null, null]
+	]);
+});
+
 describe('parseFanart', () => {
 	it('reads the 00 textless tag as untagged rather than unknown', () => {
 		const sets = parseFanart({ movieposter: [{ url: 'http://f/t.png', lang: '00' }] }, 'movie');
 		expect(sets[0].candidates[0]).toMatchObject({ language: null, languageProvenance: 'untagged' });
+	});
+
+	it('keeps the likes Fanart.tv sends as text', () => {
+		const [{ candidates }] = parseFanart(
+			{ moviebackground: [{ url: 'http://f/a.png' }, { url: 'http://f/b.png', likes: '7' }] },
+			'movie'
+		);
+		expect(candidates.map(({ votes, rating }) => [votes, rating])).toEqual([
+			[7, null],
+			[null, null]
+		]);
 	});
 
 	it('maps movie posters and backgrounds', () => {

@@ -232,4 +232,52 @@ describe('shortlistBackgrounds', () => {
 			french
 		]);
 	});
+
+	it('ranks backdrops by votes and does not call unvoted ones popular', () => {
+		const voted = (provider: string, votes: number, rating: number | null = null) =>
+			art(null, provider, { provider, kind: 'background', votes, rating });
+		const unloved = voted('fanarttv', 0);
+		const liked = voted('fanarttv', 3);
+		const loved = voted('fanarttv', 9);
+		const rated = voted('tmdb', 12, 7);
+		expect(
+			shortlistBackgrounds([unloved, liked, rated, loved], null).map(({ candidate, reason }) => [
+				candidate.id,
+				reason.kind
+			])
+		).toEqual([
+			[loved.id, 'popular'],
+			[liked.id, 'popular'],
+			[rated.id, 'popular'],
+			[unloved.id, 'offered']
+		]);
+	});
+
+	it('does not take a language on a Fanart.tv backdrop for a title', () => {
+		const tagged = { kind: 'background', language: 'en', languageProvenance: 'tagged' } as const;
+		const fanart = art(null, 'fanarttv', { provider: 'fanarttv', ...tagged });
+		const tmdb = art(null, 'tmdb', { provider: 'tmdb', ...tagged });
+		expect(titledFirst([fanart, tmdb], 'en')).toEqual([tmdb, fanart]);
+	});
+
+	it('fills a poster shortlist short of creators with the best voted ones', () => {
+		const voted = (votes: number, rating: number) =>
+			art(null, 'tmdb', { provider: 'tmdb', votes, rating });
+		const mine = art('Ana', 'a', { provider: 'theposterdb' });
+		const low = voted(3, 6);
+		const high = voted(20, 8);
+		const none = voted(0, 0);
+		const foreign = art(null, 'tmdb', {
+			provider: 'tmdb',
+			votes: 50,
+			rating: 9,
+			language: 'it',
+			languageProvenance: 'tagged'
+		});
+		expect(
+			shortlistPosters([foreign, low, none, high, mine], 1, { language: 'en' }).map(
+				({ candidate }) => candidate.id
+			)
+		).toEqual([mine.id, high.id, low.id]);
+	});
 });

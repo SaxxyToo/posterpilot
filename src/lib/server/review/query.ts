@@ -59,6 +59,8 @@ export interface ReviewCandidateSummary {
 	setAuthor: string | null;
 	score: number | null;
 	stale: boolean;
+	votes: number | null;
+	rating: number | null;
 }
 
 /** A pick that can still be applied, so nothing needs suggesting in its place. */
@@ -70,8 +72,9 @@ function summarize(
 	candidate: Omit<ReviewCandidateSummary, 'kind'> & { kind: string }
 ): ReviewCandidateSummary {
 	const kind = candidate.kind === 'background' ? 'background' : 'poster';
-	const { id, url, previewUrl, provider, setId, setAuthor, score, stale } = candidate;
-	return { id, url, previewUrl, kind, provider, setId, setAuthor, score, stale };
+	const { id, url, previewUrl, provider, setId, setAuthor, score, stale, votes, rating } =
+		candidate;
+	return { id, url, previewUrl, kind, provider, setId, setAuthor, score, stale, votes, rating };
 }
 
 export interface ReviewShortlistEntry extends ReviewCandidateSummary {
@@ -237,7 +240,9 @@ export async function queryReviewInbox(filter: ReviewFilter, page: ReviewPageOpt
 						season: posterCandidates.season,
 						episode: posterCandidates.episode,
 						score: posterCandidates.score,
-						stale: posterCandidates.stale
+						stale: posterCandidates.stale,
+						votes: posterCandidates.votes,
+						rating: posterCandidates.rating
 					})
 					.from(posterCandidates)
 					.where(

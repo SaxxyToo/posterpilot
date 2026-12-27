@@ -79,16 +79,30 @@
 <section class="surface p-4" aria-label={group.name}>
 	<div class="flex flex-wrap items-start justify-between gap-3">
 		<div>
-			<h2 class="font-semibold">{group.name}</h2>
+			<h2 class="font-semibold">
+				<a
+					class="hover:text-accent-200"
+					href={group.kind === 'show'
+						? `/item/${group.id}?returnTo=/matching`
+						: `/collections/${encodeURIComponent(group.id)}`}>{group.name}</a
+				>
+			</h2>
 			<p class="mt-0.5 text-xs text-text-muted">
-				{m.matching_now({ matching: group.matching, total: group.total })}
+				{m.matching_now({ matching: group.matching, total: group.total })} ·
+				<a
+					class="underline hover:text-text-strong"
+					href={group.kind === 'show'
+						? `/item/${group.id}?returnTo=/matching`
+						: `/collections/${encodeURIComponent(group.id)}`}
+					aria-label={m.matching_backdrops_label({ name: group.name })}>{m.matching_backdrops()}</a
+				>
 			</p>
 		</div>
 		{#if chosen}
-			<div class="flex flex-wrap items-center gap-2">
+			<div class="flex max-w-full flex-wrap items-center gap-2">
 				{#if group.options.length > 1}
 					<select
-						class="input py-1.5 text-sm"
+						class="input max-w-full py-1.5 text-sm"
 						aria-label={m.matching_creator({ name: group.name })}
 						disabled={busy || picked !== null}
 						value={chosen.key}

@@ -122,17 +122,10 @@ export interface NativeCollectionArtworkServiceDependencies {
 }
 
 export type NativeCollectionAvailabilityReason =
-	| 'not_native'
-	| 'provider_unknown'
-	| 'server_unavailable'
-	| 'server_scope_mismatch'
-	| null;
+	'not_native' | 'provider_unknown' | 'server_unavailable' | 'server_scope_mismatch' | null;
 
 export type NativeCollectionCandidateSourceReason =
-	| 'member_identity_incomplete'
-	| 'provider_unavailable'
-	| 'no_candidates'
-	| null;
+	'member_identity_incomplete' | 'provider_unavailable' | 'no_candidates' | null;
 
 export interface PublicNativeCollectionArtworkCandidate {
 	id: string;
@@ -141,6 +134,8 @@ export interface PublicNativeCollectionArtworkCandidate {
 	language: string | null;
 	width: number | null;
 	height: number | null;
+	votes: number | null;
+	rating: number | null;
 	score: number;
 }
 
@@ -274,6 +269,8 @@ function publicCandidate(
 		language: candidate.language,
 		width: candidate.width,
 		height: candidate.height,
+		votes: candidate.votes,
+		rating: candidate.rating,
 		score: candidate.score
 	};
 }

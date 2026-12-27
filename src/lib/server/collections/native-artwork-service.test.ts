@@ -42,6 +42,8 @@ function candidate(kind: 'poster' | 'background', path: string): NativeCollectio
 		language: 'en',
 		width: kind === 'poster' ? 2000 : 3840,
 		height: kind === 'poster' ? 3000 : 2160,
+		votes: null,
+		rating: null,
 		score: 1.2,
 		url,
 		previewUrl: `https://image.tmdb.org/t/p/w500/${path}.jpg`,

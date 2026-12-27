@@ -1,6 +1,6 @@
 ---
 title: FUN experiments and collections
-description: Use the opt-in FUN tools and collection consistency workspaces without bypassing review or apply safety.
+description: Use the opt-in FUN tools and collection pages without bypassing review or apply safety.
 ---
 
 FUN and Collections reuse your synchronized library. Neither area invents media
@@ -60,18 +60,26 @@ Collections are server-scoped workspaces built from native provider membership a
 TMDB `belongs_to_collection` identities. Same-named collections on different servers
 remain separate, and title similarity alone never creates membership.
 
-The collection index includes groups with at least two local members. Detail shows:
+The collection index includes groups with at least two titles in your library.
 
-- native/TMDB provenance and unavailable TMDB members as context;
-- current and staged poster/background state per local member;
-- known provider, set, author, language, or design-family evidence;
-- explainable consistency and coverage, with unknown provenance kept distinct from
-  deliberate mismatch.
+## Pick one look
+
+- **One look for the posters** lists the creators with posters for these titles, favourites and
+  the widest cover first. Choose one, check the preview, and pick their poster for every title
+  they have. The other titles keep what they had.
+- **One look for the backdrops** does the same for backdrops. Poster sets rarely include any, so
+  it offers backdrops **with the title on them** and ones **without text** from every site, the
+  best liked first, plus creators who made backdrops for several of these titles. **With the
+  title on them first** is the same switch as on a title's page.
+- When some titles already have a pick, **Only the … without a pick** fills in the rest.
+- **Title by title** shows what each title has now beside the suggestions from its own page.
+  Click one to pick it, and click it again to take it back.
 
 ## Re-search a whole collection
 
-The collection detail page has a **Re-search artwork providers** action (⟳) that
-re-runs discovery for every local member in one pass, bypassing the HTTP scrape
+When titles still need a search, the page has a button that searches just those as a
+background job, and a whole franchise or studio is always searched that way. Any other
+collection has a **Re-search artwork providers** action (⟳) that re-runs discovery for every local member in one pass, bypassing the HTTP scrape
 cache for each member's provider lookups. Members are processed independently —
 one failure never stops the rest — and the result reports the outcome as a count
 ("3 of 5 members re-searched.").
@@ -82,23 +90,11 @@ collection by name, tries up to six contributor sets, matches each set's posters
 to your local members (exact title first, then token containment, then release
 year), and keeps the set that covers the most members. That winning set's artwork
 is injected as **one coordinated design across the matched members**, so the
-family suggestions below can offer it like any other verifiable evidence. Unlike
+poster looks can offer it like any creator's. Unlike
 the per-member pass, this set lookup can still reuse HTTP-cached pages until
 they expire (`HTTP_CACHE_TTL_DAYS`), so a set updated on the site moments ago
 may take a cache cycle to show up. Re-search only stores candidates — as
 everywhere else, nothing is applied without a preview and confirmation.
-
-![PosterPilot collection detail with the re-search control, its members-re-searched count, and freshly discovered coordinated family suggestions](/posterpilot/screenshots/collection-discover.webp)
-
-## Coordinated suggestions and overrides
-
-When verifiable family evidence spans multiple members, PosterPilot ranks families
-by coverage and artwork score. A suggestion shows covered and uncovered members and
-slots. Staging it changes only covered slots. You can override or clear each member
-and slot independently.
-
-If no common evidence exists, the page offers per-member candidates without
-claiming a coordinated set. Stale provider candidates are labelled.
 
 ## Apply and undo collections
 

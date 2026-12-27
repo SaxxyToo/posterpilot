@@ -662,7 +662,9 @@
 								author: candidate.setAuthor,
 								provider: candidate.provider,
 								reason: candidate.reason,
-								picked: candidate.id === entry.item.selectedPosterCandidateId
+								picked: candidate.id === entry.item.selectedPosterCandidateId,
+								votes: candidate.votes,
+								rating: candidate.rating
 							}))}
 							disabled={actionBusy.has(entry.item.id)}
 							onPick={(id) => void pickShortlisted(entry, id)}

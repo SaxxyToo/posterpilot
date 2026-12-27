@@ -272,6 +272,9 @@ shows), genres, and overview, plus the top-billed cast.
   PosterPilot learns only from posters you picked yourself, not from ones a bulk apply
   chose. Pick one, and suggestions for the background, seasons, and title cards **follow
   the same creator**. A slot they have nothing for gets no suggestion.
+- Artwork from Fanart.tv shows its **likes** (♥) and TMDB's its **rating and number of votes**
+  (★), and the best liked comes first within each site. One high vote does not outrank many
+  good ones. Titles searched before this was added need a new search to show votes.
 - **Backdrops worth a look** does the same for backdrops: ones by your poster's creator first,
   then creators you use, sets that also have a poster, and the most liked on Fanart.tv and
   TMDB. **See all** opens the Backdrops tab. Tick **With the title on them first** to put
@@ -544,7 +547,8 @@ be chosen again on the title's page.
 who match more of them than you have now, or who cover at least half in another style. Titles
 that need a search for covers are counted, with a button to search them. Pick a creator, check the previews, and choose
 **Use these posters** to save and apply them. It only knows about posters picked in PosterPilot,
-and applying writes every pick saved for those titles, including backgrounds.
+and applying writes every pick saved for those titles, including backgrounds. **Backdrops and
+single titles** opens the page where you choose the rest.
 
 ### Choose artwork inside Jellyfin
 
@@ -625,10 +629,8 @@ strictly inside the active server. Whole franchises and studios (Marvel, DC, Sta
 Trek, Wizarding World, Middle-earth, Godzilla & Kong, Disney Classics, Pixar, DreamWorks,
 Illumination, Studio Ghibli) are grouped from Jellyfin's studios and titles on every full sync.
 The same collection from two sources is listed once, and a series inside a franchise is listed
-under it. Detail pages show provenance, unavailable members,
-current/staged artwork, explainable consistency, coordinated family coverage,
-per-member overrides, and a one-action **re-search across every member**. Staging a
-family never applies it. See
+under it. A collection's page picks **one look** for all its posters and one for all its
+backdrops, and shows each title's own suggestions below. Picking never applies anything. See
 [FUN experiments and collections](../fun-collections/#collections-and-franchises).
 
 ## Dashboard and jobs

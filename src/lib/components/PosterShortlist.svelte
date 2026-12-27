@@ -1,4 +1,5 @@
 <script lang="ts">
+	import VoteCount from '$lib/components/VoteCount.svelte';
 	import { m } from '$lib/paraglide/messages';
 	import type { ShortlistReason } from '$lib/posters/shortlist';
 	import { providerLabel } from '$lib/provider-label';
@@ -12,26 +13,40 @@
 		provider: string;
 		reason: ShortlistReason;
 		picked: boolean;
+		votes?: number | null;
+		rating?: number | null;
 	}
 
 	let {
 		entries,
 		kind = 'poster',
+		small = false,
 		disabled = false,
 		onPick
 	}: {
 		entries: readonly Entry[];
 		kind?: 'poster' | 'background';
+		/** For pages that show many titles. */
+		small?: boolean;
 		disabled?: boolean;
 		onPick: (id: number) => void;
 	} = $props();
+	const width = $derived(
+		kind === 'poster'
+			? small
+				? 'w-24 sm:w-28'
+				: 'w-28 sm:w-36'
+			: small
+				? 'w-40 sm:w-48'
+				: 'w-52 sm:w-60'
+	);
 </script>
 
 <ul class="flex gap-3 overflow-x-auto p-1">
 	{#each entries as entry (entry.id)}
 		{@const reason = shortlistReasonText(entry.reason)}
 		{@const author = entry.author ?? providerLabel(entry.provider)}
-		<li class="flex-none {kind === 'poster' ? 'w-28 sm:w-36' : 'w-52 sm:w-60'}">
+		<li class="flex-none {width}">
 			<button
 				type="button"
 				{disabled}
@@ -55,8 +70,11 @@
 				{#if entry.picked}<span aria-hidden="true">✓</span>{/if}
 				{author}
 			</p>
-			{#if entry.author}
-				<p class="text-[11px] text-text-muted">{providerLabel(entry.provider)}</p>
+			{#if entry.author || entry.votes}
+				<p class="flex flex-wrap gap-x-2 text-[11px] text-text-muted">
+					{#if entry.author}<span>{providerLabel(entry.provider)}</span>{/if}
+					<VoteCount artwork={entry} />
+				</p>
 			{/if}
 			<p class="mt-0.5 text-[11px] text-text-secondary">{reason}</p>
 		</li>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { CollectionSource } from '$lib/collections/arrange';
 	import ArtworkUndoDialog from '$lib/components/ArtworkUndoDialog.svelte';
+	import VoteCount from '$lib/components/VoteCount.svelte';
 	import { m } from '$lib/paraglide/messages';
 
 	type Kind = 'poster' | 'background';
@@ -12,6 +13,8 @@
 		language: string | null;
 		width: number | null;
 		height: number | null;
+		votes: number | null;
+		rating: number | null;
 		score: number;
 	};
 
@@ -29,11 +32,7 @@
 		entity: {
 			available: boolean;
 			reason:
-				| 'not_native'
-				| 'provider_unknown'
-				| 'server_unavailable'
-				| 'server_scope_mismatch'
-				| null;
+				'not_native' | 'provider_unknown' | 'server_unavailable' | 'server_scope_mismatch' | null;
 		};
 		candidateSource: {
 			available: boolean;
@@ -103,7 +102,23 @@
 		};
 	};
 
-	let { collectionId, locale = 'en' }: { collectionId: string; locale?: string } = $props();
+	let {
+		collectionId,
+		locale = 'en',
+		titleLanguage = null
+	}: {
+		collectionId: string;
+		locale?: string;
+		/** Lead with backdrops that have the title on them in this language. */
+		titleLanguage?: string | null;
+	} = $props();
+
+	function inOrder({ kind, candidates }: Workspace['slots'][number]): Candidate[] {
+		if (kind === 'poster' || !titleLanguage) return candidates;
+		// TMDB is the only source of these backdrops, and tags the ones with text on them.
+		const titled = (candidate: Candidate) => Number(candidate.language === titleLanguage);
+		return candidates.toSorted((a, b) => titled(b) - titled(a));
+	}
 
 	let workspace = $state<Workspace | null>(null);
 	let history = $state<HistoryEntry[]>([]);
@@ -461,7 +476,7 @@
 								</div>
 							</div>
 
-							{#each entry.candidates as candidate, index (candidate.id)}
+							{#each inOrder(entry) as candidate, index (candidate.id)}
 								<button
 									type="button"
 									class={`group relative shrink-0 overflow-hidden rounded-surface border text-left transition-colors ${entry.kind === 'poster' ? 'aspect-[2/3] w-32' : 'aspect-video w-56'} ${selected[entry.kind] === candidate.id ? 'border-accent-400 ring-2 ring-accent-600/50' : 'border-border hover:border-border-hover'}`}
@@ -489,6 +504,7 @@
 										{candidateProviderLabel(candidate.provider)}{candidate.language
 											? ` · ${candidate.language}`
 											: ''}
+										<VoteCount artwork={candidate} />
 									</span>
 									{#if selected[entry.kind] === candidate.id}
 										<span class="badge badge-mediux absolute top-2 right-2">

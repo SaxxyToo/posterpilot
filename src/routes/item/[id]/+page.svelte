@@ -5,6 +5,9 @@
 	import type { PosterCandidate } from '$lib/server/db/schema';
 	import type { SetGroups } from '$lib/posters/season-groups';
 	import FavouriteCreatorButton from '$lib/components/FavouriteCreatorButton.svelte';
+	import TitledBackdropsSwitch from '$lib/components/TitledBackdropsSwitch.svelte';
+	import VoteCount from '$lib/components/VoteCount.svelte';
+	import { mostLikedPerProvider } from '$lib/posters/votes';
 	import PosterShortlist from '$lib/components/PosterShortlist.svelte';
 	import { creatorName, styleTier } from '$lib/posters/matching-style';
 	import { isRetiredArtworkUrl } from '$lib/posters/retired-links';
@@ -469,19 +472,6 @@
 		disclosureAnnouncement = m.item_disclosure_announcement({ shown: next, total });
 	}
 
-	// Reactive (recomputes after discovery refreshes the candidate list). Fed the
-	// language-filtered list so a suggestion is never hidden by the filter.
-	const shortlist = $derived(
-		data.suggestPreselect
-			? shortlistPosters(visibleCandidates, data.item.id, {
-					franchise: data.franchiseStyles,
-					favourites: favouriteNames,
-					habits: data.creatorHabits
-				})
-			: []
-	);
-	const suggestions = $derived(computeSuggestions(visibleCandidates, shortlist));
-	// Follows the poster only: following a picked backdrop would reorder the row on click.
 	/** The language a title on a backdrop should be in: the one artwork is shown in. */
 	const titleLanguage = $derived(
 		languagePolicy.mode === 'preferred'
@@ -490,9 +480,22 @@
 				? preferredLanguagePolicy.language
 				: artworkLanguageCode(data.locale)
 	);
+
+	// Reactive (recomputes after discovery refreshes the candidate list). Fed the
+	// language-filtered list so a suggestion is never hidden by the filter.
+	const shortlist = $derived(
+		data.suggestPreselect
+			? shortlistPosters(visibleCandidates, data.item.id, {
+					franchise: data.franchiseStyles,
+					favourites: favouriteNames,
+					habits: data.creatorHabits,
+					language: titleLanguage
+				})
+			: []
+	);
+	const suggestions = $derived(computeSuggestions(visibleCandidates, shortlist));
 	// Remembered for every title; the local value makes the row follow the switch at once.
 	let titledChoice = $state<boolean | null>(null);
-	let savingTitled = $state(false);
 	const preferTitled = $derived(titledChoice ?? data.preferTitledBackdrops);
 	const hasTitledBackdrops = $derived(
 		visibleCandidates.some(
@@ -503,24 +506,7 @@
 		)
 	);
 
-	async function setPreferTitled(next: boolean) {
-		titledChoice = next;
-		savingTitled = true;
-		try {
-			const response = await fetch('/api/settings', {
-				method: 'POST',
-				headers: jsonHeaders,
-				body: JSON.stringify({ preferTitledBackdrops: String(next) })
-			});
-			if (!response.ok) throw new Error('not saved');
-		} catch {
-			titledChoice = !next;
-			setMessage(m.settings_save_failed(), true);
-		} finally {
-			savingTitled = false;
-		}
-	}
-
+	// Follows the poster only: following a picked backdrop would reorder the row on click.
 	const backgroundShortlist = $derived(
 		data.suggestPreselect
 			? shortlistBackgrounds(
@@ -729,8 +715,8 @@
 				? []
 				: kindTabPanes(scopedCards, activeTab, activeSeason).map((pane) =>
 						pane.kind === 'background' && preferTitled && titleLanguage
-							? { ...pane, items: titledFirst(pane.items, titleLanguage) }
-							: pane
+							? { ...pane, items: titledFirst(mostLikedPerProvider(pane.items), titleLanguage) }
+							: { ...pane, items: mostLikedPerProvider(pane.items) }
 					)
 	);
 	const cardByCandidate = $derived.by(() => {
@@ -1740,6 +1726,9 @@
 		class="flex h-11 w-full shrink-0 items-center justify-center rounded-b-control border-t border-border bg-surface text-text-secondary transition-colors hover:bg-surface-raised hover:text-text-bright"
 	>
 		<span aria-hidden="true" class="text-base leading-none">⤢</span>
+		{#if c.votes}
+			<span class="ml-2 text-[11px]"><VoteCount artwork={c} /></span>
+		{/if}
 	</button>
 {/snippet}
 
@@ -2233,15 +2222,12 @@
 				>
 			{/if}
 			{#if section.kind === 'background' && (hasTitledBackdrops || preferTitled)}
-				<label class="flex items-center gap-2 text-xs text-text-secondary">
-					<input
-						type="checkbox"
-						checked={preferTitled}
-						disabled={savingTitled || data.titledBackdropsLocked}
-						onchange={(event) => void setPreferTitled(event.currentTarget.checked)}
-					/>
-					{m.shortlist_background_titled()}
-				</label>
+				<TitledBackdropsSwitch
+					checked={preferTitled}
+					locked={data.titledBackdropsLocked}
+					onChange={(next) => (titledChoice = next)}
+					onError={() => setMessage(m.settings_save_failed(), true)}
+				/>
 			{/if}
 		</div>
 		<p class="mb-3 max-w-2xl text-xs text-text-muted">{section.hint}</p>
@@ -2253,7 +2239,9 @@
 				author: candidate.setAuthor,
 				provider: candidate.provider,
 				reason,
-				picked: isRootStaged(section.kind, candidate)
+				picked: isRootStaged(section.kind, candidate),
+				votes: candidate.votes,
+				rating: candidate.rating
 			}))}
 			disabled={busy || finishingAdvance}
 			onPick={(id) => {

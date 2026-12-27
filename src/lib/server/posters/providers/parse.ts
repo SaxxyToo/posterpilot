@@ -31,6 +31,8 @@ interface TmdbImage {
 	width?: number;
 	height?: number;
 	iso_639_1?: string | null;
+	vote_average?: unknown;
+	vote_count?: unknown;
 }
 interface TmdbImagesResponse {
 	// Left as `unknown`: TMDB's arrays are only asserted to be arrays at the point
@@ -57,6 +59,13 @@ function candidateLanguage(value: unknown): CandidateLanguage {
 	return { language: null, languageProvenance: 'unknown' };
 }
 
+/** A vote number as sent (Fanart.tv sends text), or null when there is none. */
+function voteNumber(value: unknown): number | null {
+	if (value === null || value === undefined || value === '') return null;
+	const number = Number(value);
+	return Number.isFinite(number) && number >= 0 ? number : null;
+}
+
 function unknownMetadata(providerAssetId: string | null = null) {
 	return {
 		providerAssetId,
@@ -74,7 +83,7 @@ function tmdbCandidate(
 	previewSize: 'w500' | 'w1280'
 ) {
 	if (!image || typeof image !== 'object') return null;
-	const { file_path, width, height, iso_639_1 } = image as TmdbImage;
+	const { file_path, width, height, iso_639_1, vote_average, vote_count } = image as TmdbImage;
 	const url = tmdbImageUrl(file_path, 'original');
 	const previewUrl = tmdbImageUrl(file_path, previewSize);
 	if (!url || !previewUrl || !file_path) return null;
@@ -89,6 +98,8 @@ function tmdbCandidate(
 		episode: null,
 		width: width ?? null,
 		height: height ?? null,
+		votes: voteNumber(vote_count),
+		rating: voteNumber(vote_average),
 		...candidateLanguage(iso_639_1)
 	};
 }
@@ -178,6 +189,8 @@ export function parseFanart(json: unknown, mediaType: TmdbMediaType): ArtworkSet
 					episode: null,
 					width: null,
 					height: null,
+					votes: voteNumber(i.likes),
+					rating: null,
 					// Fanart.tv tags textless artwork `00` rather than leaving it blank.
 					...candidateLanguage(i.lang === '00' ? null : i.lang)
 				};

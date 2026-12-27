@@ -209,6 +209,10 @@ export const posterCandidates = sqliteTable(
 		/** Image dimensions when known, used for resolution scoring. */
 		width: integer('width'),
 		height: integer('height'),
+		/** Fanart.tv likes, or how many people rated it on TMDB; null when never recorded. */
+		votes: integer('votes'),
+		/** TMDB's average rating out of ten. */
+		rating: real('rating'),
 		/** Computed selection score (provider weight + resolution + aspect fit); null until scored. */
 		score: real('score'),
 		active: integer('active', { mode: 'boolean' }).notNull().default(true),

@@ -145,6 +145,8 @@ export async function discoverForItem(
 							resolvedMediaType: item.mediaType,
 							width,
 							height,
+							votes: candidate.votes ?? null,
+							rating: candidate.rating ?? null,
 							score: scorePoster(
 								{ provider: provider.id, width, height, kind: candidate.kind },
 								weights

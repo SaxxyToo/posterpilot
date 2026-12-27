@@ -23,6 +23,8 @@ function cand(p: Partial<PosterCandidate>): PosterCandidate {
 		episode: null,
 		width: null,
 		height: null,
+		votes: null,
+		rating: null,
 		score: null,
 		resolvedTmdbId: null,
 		resolvedMediaType: null,

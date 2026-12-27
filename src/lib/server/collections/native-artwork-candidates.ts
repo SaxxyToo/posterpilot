@@ -1,3 +1,4 @@
+import { appreciation } from '$lib/posters/votes';
 import { scorePoster, type ScoreWeights } from '$lib/server/posters/score';
 import { hashCanonicalJson } from '$lib/server/plans/canonical-json';
 import { tmdbImageUrl } from '$lib/server/tmdb/metadata';
@@ -15,6 +16,8 @@ export interface NativeCollectionArtworkCandidate {
 	language: string | null;
 	width: number | null;
 	height: number | null;
+	votes: number | null;
+	rating: number | null;
 	score: number;
 	url: string;
 	previewUrl: string;
@@ -26,6 +29,8 @@ interface TmdbCollectionImage {
 	iso_639_1?: unknown;
 	width?: unknown;
 	height?: unknown;
+	vote_count?: unknown;
+	vote_average?: unknown;
 }
 
 interface TmdbCollectionImagesResponse {
@@ -34,7 +39,7 @@ interface TmdbCollectionImagesResponse {
 }
 
 const MAX_SOURCE_IMAGES_PER_KIND = 200;
-const MAX_CANDIDATES_PER_KIND = 24;
+const MAX_CANDIDATES_PER_KIND = 40;
 const SAFE_FILE_PATH = /^\/[A-Za-z0-9_./-]{1,255}\.(?:avif|jpe?g|png|webp)$/i;
 
 function positiveDimension(value: unknown): number | null {
@@ -95,6 +100,9 @@ function candidate(
 			kind
 		}),
 		...candidateIdentity,
+		// Outside the identity: a new vote does not make it different artwork.
+		votes: typeof image.vote_count === 'number' ? image.vote_count : null,
+		rating: typeof image.vote_average === 'number' ? image.vote_average : null,
 		score: scorePoster(candidateIdentity, weights),
 		previewUrl,
 		fingerprint: hashCanonicalJson(candidateIdentity)
@@ -131,6 +139,7 @@ export function parseTmdbCollectionArtworkCandidates(
 			.sort(
 				(left, right) =>
 					right.score - left.score ||
+					appreciation(right) - appreciation(left) ||
 					left.providerAssetId.localeCompare(right.providerAssetId) ||
 					left.id.localeCompare(right.id)
 			)
@@ -177,6 +186,8 @@ export function buildThePosterDbCollectionArtworkCandidates(
 					kind: candidateIdentity.kind
 				}),
 				...candidateIdentity,
+				votes: null,
+				rating: null,
 				score: scorePoster(candidateIdentity, weights),
 				previewUrl: item.url,
 				fingerprint: hashCanonicalJson(candidateIdentity)
