@@ -1394,5 +1394,14 @@
 	"collection_go_apply": "Aller à l'application",
 	"matching_backdrops": "Arrière-plans et titres seuls",
 	"matching_backdrops_label": "Arrière-plans et titres seuls pour {name}",
-	"collection_picked_label": "Choisi"
+	"collection_picked_label": "Choisi",
+	"shortlist_more": "{count} de plus",
+	"shortlist_less": "Voir moins",
+	"shortlist_more_label": "Afficher {count} affiches de plus de {author}",
+	"shortlist_less_label": "Masquer les autres affiches de {author}",
+	"shortlist_pick_other": "Autre affiche {number} sur {count} de {author}",
+	"look_set_count": "{count} séries",
+	"look_set": "Série {number} · {count} titres",
+	"look_sets_label": "Séries de {name}",
+	"matching_set_number": "série {number}"
 }

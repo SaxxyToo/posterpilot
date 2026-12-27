@@ -252,7 +252,9 @@
 	}
 
 	async function pickShortlisted(entry: (typeof data.items)[number], id: number) {
-		const poster = entry.shortlist.find((candidate) => candidate.id === id);
+		const poster = entry.shortlist
+			.flatMap((candidate) => [candidate, ...candidate.others])
+			.find((candidate) => candidate.id === id);
 		if (!poster || actionBusy.has(entry.item.id)) return;
 		await stageArtwork(entry.item.id, { posterUrl: poster.url, posterCandidateId: poster.id });
 	}
@@ -664,7 +666,14 @@
 								reason: candidate.reason,
 								picked: candidate.id === entry.item.selectedPosterCandidateId,
 								votes: candidate.votes,
-								rating: candidate.rating
+								rating: candidate.rating,
+								others: candidate.others.map((other) => ({
+									id: other.id,
+									src: `/api/thumb?url=${encodeURIComponent(other.previewUrl ?? other.url)}`,
+									picked: other.id === entry.item.selectedPosterCandidateId,
+									votes: other.votes,
+									rating: other.rating
+								}))
 							}))}
 							disabled={actionBusy.has(entry.item.id)}
 							onPick={(id) => void pickShortlisted(entry, id)}

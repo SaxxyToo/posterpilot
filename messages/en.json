@@ -1394,5 +1394,14 @@
 	"collection_go_apply": "Go to apply",
 	"matching_backdrops": "Backdrops and single titles",
 	"matching_backdrops_label": "Backdrops and single titles for {name}",
-	"collection_picked_label": "Picked"
+	"collection_picked_label": "Picked",
+	"shortlist_more": "{count} more",
+	"shortlist_less": "Show fewer",
+	"shortlist_more_label": "Show {count} more posters by {author}",
+	"shortlist_less_label": "Hide the other posters by {author}",
+	"shortlist_pick_other": "Other poster {number} of {count} by {author}",
+	"look_set_count": "{count} sets",
+	"look_set": "Set {number} · {count} titles",
+	"look_sets_label": "{name}'s sets",
+	"matching_set_number": "set {number}"
 }

@@ -11,6 +11,8 @@
 		setId: string;
 		provider: string;
 		favourite: boolean;
+		design: number;
+		designs: number;
 		covers: number;
 		posters: { key: string; title: string; season: number | null; url: string | null }[];
 	}
@@ -68,6 +70,13 @@
 		return author ?? m.matching_set({ id: setId.replace(/^.*-/, '') });
 	}
 
+	/** The creator, and which of their sets when they have several. */
+	function look(option: Option): string {
+		return option.designs > 1
+			? `${creator(option)} · ${m.matching_set_number({ number: option.design })}`
+			: creator(option);
+	}
+
 	function label(poster: Option['posters'][number]): string {
 		if (group.kind === 'franchise') return poster.title;
 		return poster.season === null
@@ -110,20 +119,20 @@
 					>
 						{#each group.options as option (option.key)}
 							<option value={option.key}>
-								{option.favourite ? '★ ' : ''}{creator(option)} · {providerLabel(option.provider)} · {option.covers}/{group.total}
+								{option.favourite ? '★ ' : ''}{look(option)} · {providerLabel(option.provider)} · {option.covers}/{group.total}
 							</option>
 						{/each}
 					</select>
 				{:else}
 					<span class="text-sm text-text-secondary">
-						{chosen.favourite ? '★ ' : ''}{creator(chosen)} · {providerLabel(chosen.provider)} · {chosen.covers}/{group.total}
+						{chosen.favourite ? '★ ' : ''}{look(chosen)} · {providerLabel(chosen.provider)} · {chosen.covers}/{group.total}
 					</span>
 				{/if}
 				<button
 					type="button"
 					class="btn btn-accent px-3 py-1.5 text-sm"
 					disabled={busy || jobId !== null}
-					aria-label={m.matching_use_label({ creator: creator(chosen), name: group.name })}
+					aria-label={m.matching_use_label({ creator: look(chosen), name: group.name })}
 					onclick={use}>{m.matching_use()}</button
 				>
 			</div>

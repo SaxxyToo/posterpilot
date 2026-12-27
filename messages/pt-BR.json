@@ -1394,5 +1394,14 @@
 	"collection_go_apply": "Ir para aplicar",
 	"matching_backdrops": "Fundos e títulos individuais",
 	"matching_backdrops_label": "Fundos e títulos individuais de {name}",
-	"collection_picked_label": "Escolhido"
+	"collection_picked_label": "Escolhido",
+	"shortlist_more": "Mais {count}",
+	"shortlist_less": "Mostrar menos",
+	"shortlist_more_label": "Mostrar mais {count} pôsteres de {author}",
+	"shortlist_less_label": "Ocultar os outros pôsteres de {author}",
+	"shortlist_pick_other": "Outro pôster {number} de {count} de {author}",
+	"look_set_count": "{count} conjuntos",
+	"look_set": "Conjunto {number} · {count} títulos",
+	"look_sets_label": "Conjuntos de {name}",
+	"matching_set_number": "conjunto {number}"
 }

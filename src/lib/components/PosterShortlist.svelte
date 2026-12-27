@@ -15,6 +15,14 @@
 		picked: boolean;
 		votes?: number | null;
 		rating?: number | null;
+		/** The same creator's other posters. */
+		others?: readonly {
+			id: number;
+			src: string;
+			picked: boolean;
+			votes?: number | null;
+			rating?: number | null;
+		}[];
 	}
 
 	let {
@@ -31,6 +39,11 @@
 		disabled?: boolean;
 		onPick: (id: number) => void;
 	} = $props();
+
+	// Unset until toggled, so a creator whose other poster is picked starts open.
+	let opened = $state<Record<number, boolean>>({});
+	const isOpen = (entry: Entry) =>
+		opened[entry.id] ?? (entry.others?.some((other) => other.picked) || false);
 	const width = $derived(
 		kind === 'poster'
 			? small
@@ -77,6 +90,50 @@
 				</p>
 			{/if}
 			<p class="mt-0.5 text-[11px] text-text-secondary">{reason}</p>
+			{#if entry.others?.length}
+				<button
+					type="button"
+					class="btn btn-ghost mt-1 w-full justify-center px-1 py-1 text-[11px]"
+					aria-expanded={isOpen(entry)}
+					aria-label={isOpen(entry)
+						? m.shortlist_less_label({ author })
+						: m.shortlist_more_label({ count: entry.others.length, author })}
+					onclick={() => (opened[entry.id] = !isOpen(entry))}
+				>
+					{isOpen(entry) ? m.shortlist_less() : m.shortlist_more({ count: entry.others.length })}
+				</button>
+			{/if}
 		</li>
+		{#if entry.others && isOpen(entry)}
+			{#each entry.others as other, index (other.id)}
+				<li class="flex-none {width}">
+					<button
+						type="button"
+						{disabled}
+						aria-pressed={other.picked}
+						aria-label={m.shortlist_pick_other({
+							author,
+							number: index + 1,
+							count: entry.others.length
+						})}
+						onclick={() => onPick(other.id)}
+						class="block w-full overflow-hidden rounded-surface border-2 transition-colors disabled:opacity-60 {other.picked
+							? 'border-accent-500'
+							: 'border-transparent hover:border-border-hover'}"
+					>
+						<img
+							src={other.src}
+							alt=""
+							loading="lazy"
+							class="block aspect-[2/3] w-full object-cover"
+						/>
+					</button>
+					<p class="mt-1 truncate text-xs text-text-muted" title={author}>
+						{#if other.picked}<span aria-hidden="true">✓</span>{/if}
+						{author}
+					</p>
+				</li>
+			{/each}
+		{/if}
 	{/each}
 </ul>

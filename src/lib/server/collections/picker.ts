@@ -40,7 +40,10 @@ export interface CollectionLook {
 	provider: string | null;
 	setId: string | null;
 	favourite: boolean;
-	/** How many titles have exactly this look's artwork, or its creator's posters, picked. */
+	/** Which of the creator's `designs` sets this is, from 1. */
+	design: number;
+	designs: number;
+	/** How many titles have exactly this look's artwork picked. */
 	used: number;
 	images: PickerImage[];
 }
@@ -49,6 +52,8 @@ export interface TitleOption extends PickerImage {
 	author: string | null;
 	reason: ShortlistReason;
 	picked: boolean;
+	/** The same creator's other posters for this title. */
+	others: (PickerImage & { picked: boolean })[];
 }
 
 export interface TitleOptions {
@@ -229,7 +234,9 @@ export async function loadCollectionPicker(
 		({ picks, ...look }): CollectionLook => ({
 			...look,
 			kind: 'creator',
-			used: slots.filter((slot) => slot.picked === look.key).length,
+			used: [...(picks as Map<string, Candidate>).values()].filter(
+				(pick) => picked.get(pick.mediaItemId)?.poster?.url === pick.url
+			).length,
 			images: images(picks as Map<string, Candidate>)
 		})
 	);
@@ -240,6 +247,8 @@ export async function loadCollectionPicker(
 	}).map(
 		({ picks, ...look }): CollectionLook => ({
 			...look,
+			design: 1,
+			designs: 1,
 			used: [...picks].filter(([id, pick]) => picked.get(id)?.background?.url === pick.url).length,
 			images: images(picks)
 		})
@@ -273,11 +282,12 @@ export async function loadCollectionPicker(
 			savedUrl: string | null
 		): TitleOptions => ({
 			pickedUrl: savedUrl && !isRetiredArtworkUrl(savedUrl) ? (pick?.previewUrl ?? savedUrl) : null,
-			options: entries.map(({ candidate, reason }) => ({
+			options: entries.map(({ candidate, reason, others = [] }) => ({
 				...image(candidate),
 				author: candidate.setAuthor,
 				reason,
-				picked: candidate.id === pick?.id
+				picked: candidate.id === pick?.id,
+				others: others.map((other) => ({ ...image(other), picked: other.id === pick?.id }))
 			}))
 		});
 		titles[item.id] = {

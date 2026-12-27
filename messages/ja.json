@@ -1394,5 +1394,14 @@
 	"collection_go_apply": "適用へ進む",
 	"matching_backdrops": "背景と個別の作品",
 	"matching_backdrops_label": "{name}の背景と個別の作品",
-	"collection_picked_label": "選択中"
+	"collection_picked_label": "選択中",
+	"shortlist_more": "他 {count} 件",
+	"shortlist_less": "閉じる",
+	"shortlist_more_label": "{author} のポスターをあと {count} 件表示",
+	"shortlist_less_label": "{author} の他のポスターを隠す",
+	"shortlist_pick_other": "{author} の別のポスター {number}/{count}",
+	"look_set_count": "{count} セット",
+	"look_set": "セット {number}・{count} 作品",
+	"look_sets_label": "{name} のセット",
+	"matching_set_number": "セット {number}"
 }

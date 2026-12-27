@@ -20,12 +20,16 @@ export interface MatchingOption {
 	setId: string;
 	provider: string;
 	favourite: boolean;
-	/** Best candidate id per slot this creator has a poster for. */
+	/** Which of this creator's `designs` sets this is, from 1. */
+	design: number;
+	designs: number;
+	/** The poster per slot. */
 	picks: Map<string, MatchingCandidate>;
 }
 
 const MAX_OPTIONS = 8;
 const MAX_OPTIONS_OF_ONE_GROUP = 16;
+const MAX_DESIGNS = 8;
 
 /** One creator, on whichever site they publish; an uncredited set stands for itself. */
 export function creatorKey(
@@ -63,6 +67,29 @@ function picksOf(candidates: readonly MatchingCandidate[]): Map<string, Matching
 	return picks;
 }
 
+const sameArtwork = (a: Map<string, MatchingCandidate>, b: Map<string, MatchingCandidate>) =>
+	[...b].every(([slot, pick]) => a.get(slot)?.url === pick.url);
+
+/**
+ * The creator's looks: first their fullest set with the gaps filled from their other
+ * posters, then each further set that dresses at least two slots, on its own.
+ */
+function designsOf(candidates: readonly MatchingCandidate[]): Map<string, MatchingCandidate>[] {
+	const filled = picksOf(candidates);
+	const sets = [
+		...Map.groupBy(candidates, ({ provider, setId }) => JSON.stringify([provider, setId])).values()
+	]
+		.map((set) => picksOf(set))
+		.filter((picks) => picks.size >= 2)
+		.sort((a, b) => b.size - a.size);
+	const designs = [filled];
+	for (const picks of sets) {
+		if (designs.length >= MAX_DESIGNS) break;
+		if (!designs.some((shown) => sameArtwork(shown, picks))) designs.push(picks);
+	}
+	return designs;
+}
+
 /**
  * Creators who could dress a group alike: those who match more of it than now, and others
  * covering at least half, for a change of style. `everyone` lifts both limits, for a page
@@ -81,43 +108,50 @@ export function matchingOptions(
 		candidates.filter((candidate) => known.has(candidate.slot)),
 		creatorKey
 	);
-	const options: (MatchingOption & { leads: boolean; used: number })[] = [];
+	const creators: { looks: MatchingOption[]; leads: boolean; used: number; covers: number }[] = [];
 	for (const [key, group] of groups) {
 		if (key === null) continue;
-		const picks = picksOf(group);
-		if (picks.size < 2) continue;
-		if (!everyone && picks.size <= matching && picks.size * 2 < slots.length) continue;
-		// Already used wherever they have a poster: nothing would change.
-		const used = slots.filter((slot) => slot.picked === key).length;
-		if (!everyone && used >= picks.size) continue;
 		const author = group[0].setAuthor?.trim() ?? '';
 		const favourite = author !== '' && favourites.has(creatorName(author));
-		options.push({
-			key,
-			author: author || null,
-			setId: group[0].setId,
-			provider: group[0].provider,
-			favourite,
-			picks,
-			leads: favourite && picks.size * 2 >= slots.length,
-			used
+		// Already used wherever they have a poster: only their other sets change anything.
+		const used = slots.filter((slot) => slot.picked === key).length;
+		const all = designsOf(group);
+		const designs = all
+			.map((picks, index) => ({ picks, index }))
+			.filter(({ picks, index }) => {
+				if (picks.size < 2) return false;
+				if (everyone) return true;
+				if (picks.size <= matching && picks.size * 2 < slots.length) return false;
+				return index > 0 || used < picks.size;
+			});
+		if (!designs.length) continue;
+		creators.push({
+			looks: designs.map(({ picks, index }) => {
+				const first = picks.values().next().value as MatchingCandidate;
+				return {
+					key: index ? `${key}#${first.provider}:${first.setId}` : key,
+					author: author || null,
+					setId: first.setId,
+					provider: first.provider,
+					favourite,
+					design: index + 1,
+					designs: all.length,
+					picks
+				};
+			}),
+			leads: favourite && designs[0].picks.size * 2 >= slots.length,
+			used,
+			covers: designs[0].picks.size
 		});
 	}
-	return options
+	return creators
 		.sort(
 			(a, b) =>
 				Number(b.leads) - Number(a.leads) ||
-				b.picks.size - a.picks.size ||
+				b.covers - a.covers ||
 				b.used - a.used ||
-				a.key.localeCompare(b.key)
+				a.looks[0].key.localeCompare(b.looks[0].key)
 		)
 		.slice(0, everyone ? MAX_OPTIONS_OF_ONE_GROUP : MAX_OPTIONS)
-		.map(({ key, author, setId, provider, favourite, picks }) => ({
-			key,
-			author,
-			setId,
-			provider,
-			favourite,
-			picks
-		}));
+		.flatMap(({ looks }) => looks);
 }

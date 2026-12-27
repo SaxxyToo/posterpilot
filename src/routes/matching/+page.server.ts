@@ -38,6 +38,8 @@ export const load: PageServerLoad = async () => {
 					setId: option.setId,
 					provider: option.provider,
 					favourite: option.favourite,
+					design: option.design,
+					designs: option.designs,
 					covers: option.picks.size,
 					posters: slots.map((slot) => {
 						const pick = option.picks.get(slot.key);

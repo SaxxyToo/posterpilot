@@ -1394,5 +1394,14 @@
 	"collection_go_apply": "前往应用",
 	"matching_backdrops": "背景与单部影片",
 	"matching_backdrops_label": "{name} 的背景与单部影片",
-	"collection_picked_label": "已选择"
+	"collection_picked_label": "已选择",
+	"shortlist_more": "另外 {count} 张",
+	"shortlist_less": "收起",
+	"shortlist_more_label": "显示 {author} 的另外 {count} 张海报",
+	"shortlist_less_label": "隐藏 {author} 的其他海报",
+	"shortlist_pick_other": "{author} 的其他海报 {number}/{count}",
+	"look_set_count": "{count} 套",
+	"look_set": "第 {number} 套 · {count} 部",
+	"look_sets_label": "{name} 的各套海报",
+	"matching_set_number": "第 {number} 套"
 }

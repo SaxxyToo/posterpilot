@@ -18,6 +18,8 @@
 		provider: string | null;
 		setId: string | null;
 		favourite: boolean;
+		design: number;
+		designs: number;
 		used: number;
 		images: Image[];
 	}
@@ -44,6 +46,15 @@
 
 	let chosenKey = $state<string | null>(null);
 	const chosen = $derived(looks.find(({ key }) => key === chosenKey) ?? looks[0]);
+	/** One entry per creator; their other sets follow the first one. */
+	const groups = $derived(
+		looks.reduce<Look[][]>((all, look) => {
+			if (look.design === 1 || !all.length) all.push([look]);
+			else all[all.length - 1].push(look);
+			return all;
+		}, [])
+	);
+	const sets = $derived(groups.find((group) => group.includes(chosen)) ?? []);
 	const byTitle = $derived(new Map(chosen?.images.map((image) => [image.mediaItemId, image])));
 	/** Filling gaps is only its own choice when some titles have a pick and some do not. */
 	const gaps = $derived((chosen?.images ?? []).filter((image) => !picked.has(image.mediaItemId)));
@@ -60,13 +71,15 @@
 
 {#if chosen}
 	<div class="flex flex-wrap gap-2" role="group" aria-label={label}>
-		{#each looks as look (look.key)}
+		{#each groups as group (group[0].key)}
+			{@const look = group[0]}
+			{@const current = group.includes(chosen)}
 			<button
 				type="button"
-				class="btn {look.key === chosen.key
+				class="btn {current
 					? 'btn-accent'
 					: 'btn-ghost'} flex-col items-start gap-0 px-3 py-1.5 text-left"
-				aria-pressed={look.key === chosen.key}
+				aria-pressed={current}
 				disabled={busy}
 				onclick={() => (chosenKey = look.key)}
 			>
@@ -79,11 +92,31 @@
 					{look.provider ? `${providerLabel(look.provider)} · ` : ''}{m.look_covers({
 						count: look.images.length,
 						total: titles.length
-					})}
+					})}{group.length > 1 ? ` · ${m.look_set_count({ count: group.length })}` : ''}
 				</span>
 			</button>
 		{/each}
 	</div>
+
+	{#if sets.length > 1}
+		<div
+			class="mt-3 flex flex-wrap items-center gap-2"
+			role="group"
+			aria-label={m.look_sets_label({ name: name(chosen) })}
+		>
+			{#each sets as set (set.key)}
+				<button
+					type="button"
+					class="btn {set.key === chosen.key ? 'btn-accent' : 'btn-ghost'} px-3 py-1 text-xs"
+					aria-pressed={set.key === chosen.key}
+					disabled={busy}
+					onclick={() => (chosenKey = set.key)}
+				>
+					{m.look_set({ number: set.design, count: set.images.length })}
+				</button>
+			{/each}
+		</div>
+	{/if}
 
 	<ul class="mt-4 flex gap-3 overflow-x-auto pb-2">
 		{#each titles as title (title.id)}

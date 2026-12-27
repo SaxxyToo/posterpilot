@@ -15,6 +15,8 @@ const look = {
 	provider: null,
 	setId: null,
 	favourite: false,
+	design: 1,
+	designs: 1,
 	used: 0
 };
 const props = {
@@ -50,4 +52,18 @@ it('switches looks, says which titles one lacks, and reads votes out', async () 
 		.element(screen.getByRole('button', { name: /Ana/ }))
 		.toHaveAttribute('aria-pressed', 'true');
 	await expect.element(screen.getByText('Nothing in this look')).toBeVisible();
+});
+
+it('keeps a creator to one button, with their sets underneath', async () => {
+	const onUse = vi.fn();
+	const ana = { ...look, kind: 'creator' as const, author: 'Ana', designs: 2 };
+	const looks = [
+		{ ...ana, key: 'by:ana', images: [image(1, 11), image(2, 21)] },
+		{ ...ana, key: 'by:ana#mediux:2', design: 2, images: [image(1, 12), image(2, 22)] }
+	];
+	const screen = await render(LookPicker, { ...props, looks, onUse });
+	expect(screen.getByRole('button', { name: /Ana/ }).elements()).toHaveLength(1);
+	await screen.getByRole('button', { name: /Set 2/ }).click();
+	await screen.getByRole('button', { name: /Pick these 2 backdrops/ }).click();
+	expect(onUse).toHaveBeenLastCalledWith(looks[1].images);
 });

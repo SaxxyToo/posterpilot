@@ -65,3 +65,33 @@ it("stays within the creator's biggest set, even over a better score", () => {
 	const [option] = matchingOptions(slots(null, null), [other, ...main], new Set());
 	expect([...option.picks.values()].map(({ setId }) => setId)).toEqual(['main', 'main']);
 });
+
+it("offers a creator's other sets as looks of their own, never mixed", () => {
+	const set = (setId: string, ...at: string[]) => at.map((slot) => art('Ana', slot, { setId }));
+	const candidates = [
+		...set('full', '0', '1', '2'),
+		...set('minimal', '0', '1'),
+		// A single poster is not a style, and a repeat of one already shown adds nothing.
+		...set('loose', '2'),
+		art('Bo', '0'),
+		art('Bo', '1')
+	];
+	const options = matchingOptions(slots(null, null, null), candidates, new Set(), true);
+	expect(
+		options.map(({ author, design, designs, picks }) => [author, design, designs, picks.size])
+	).toEqual([
+		['Ana', 1, 2, 3],
+		['Ana', 2, 2, 2],
+		['Bo', 1, 1, 2]
+	]);
+	expect([...options[1].picks.values()].map(({ setId }) => setId)).toEqual(['minimal', 'minimal']);
+	expect(new Set(options.map(({ key }) => key)).size).toBe(3);
+});
+
+it('still offers another set once the creator is picked everywhere', () => {
+	const candidates = ['full', 'minimal'].flatMap((setId) =>
+		['0', '1'].map((slot) => art('Ana', slot, { setId }))
+	);
+	const options = matchingOptions(slots('by:ana', 'by:ana'), candidates, new Set());
+	expect(options.map(({ design }) => design)).toEqual([2]);
+});

@@ -96,9 +96,9 @@
 	}
 
 	function pickForTitle(member: CollectionLocalMember, kind: Kind, candidateId: number) {
-		const option = data.picker.titles[member.id][kind].options.find(
-			(entry) => entry.candidateId === candidateId
-		);
+		const option = data.picker.titles[member.id][kind].options
+			.flatMap((entry) => [entry, ...entry.others])
+			.find((entry) => entry.candidateId === candidateId);
 		// Clicking a pick again takes it back, as on the title's own page.
 		if (option?.picked) return clearForTitle(member, kind);
 		void change(
@@ -293,7 +293,9 @@
 					<div class="grid gap-5 xl:grid-cols-2">
 						{#each [{ kind: 'poster' as const, label: m.collection_poster(), artwork: member.poster }, { kind: 'background' as const, label: m.collection_background(), artwork: member.background }] as slot (slot.kind)}
 							{@const choice = choices?.[slot.kind]}
-							{@const listed = choice?.options.some((option) => option.picked)}
+							{@const listed = choice?.options.some(
+								(option) => option.picked || option.others.some((other) => other.picked)
+							)}
 							<section
 								class="min-w-0"
 								aria-label={m.collection_member_slot({ title: member.title, slot: slot.label })}
@@ -343,7 +345,14 @@
 													reason: option.reason,
 													picked: option.picked,
 													votes: option.votes,
-													rating: option.rating
+													rating: option.rating,
+													others: option.others.map((other) => ({
+														id: other.candidateId,
+														src: thumb(other.url),
+														picked: other.picked,
+														votes: other.votes,
+														rating: other.rating
+													}))
 												}))}
 												disabled={busy}
 												onPick={(id) => pickForTitle(member, slot.kind, id)}

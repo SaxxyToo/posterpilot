@@ -79,6 +79,8 @@ function summarize(
 
 export interface ReviewShortlistEntry extends ReviewCandidateSummary {
 	reason: ShortlistReason;
+	/** The same creator's other posters. */
+	others: ReviewCandidateSummary[];
 }
 
 function reviewConditions(filter: ReviewFilter): SQL[] {
@@ -344,10 +346,14 @@ export async function queryReviewInbox(filter: ReviewFilter, page: ReviewPageOpt
 		);
 		const style = suggestedStyle(activeOwn, [posterPick?.id, backgroundPick?.id], entries);
 		const summaries = new Map(activeOwn.map((entry) => [entry.id, summarize(entry)]));
-		const shortlist: ReviewShortlistEntry[] = entries.flatMap(({ candidate, reason }) => {
-			const summary = summaries.get(candidate.id);
-			return summary ? [{ ...summary, reason }] : [];
-		});
+		const shortlist: ReviewShortlistEntry[] = entries.flatMap(
+			({ candidate, reason, others = [] }) => {
+				const summary = summaries.get(candidate.id);
+				if (!summary) return [];
+				const rest = others.flatMap((other) => summaries.get(other.id) ?? []);
+				return [{ ...summary, reason, others: rest }];
+			}
+		);
 		// Only artwork by the suggested creator: anything else would be a guess.
 		const matching = (kind: 'poster' | 'background') => {
 			const [candidate] = activeOwn

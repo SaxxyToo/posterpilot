@@ -75,6 +75,16 @@ describe('shortlistPosters', () => {
 		expect(summary(shortlistPosters(posters, 1, { franchise }))[0]).toEqual(['P1', 'popular']);
 	});
 
+	it("keeps a creator's other posters with their entry, each artwork once", () => {
+		const first = tpdb('Ana', '1');
+		const second = tpdb('Ana', '2');
+		const repeat = tpdb('Ana', '3', { url: first.url });
+		const [entry, ...rest] = shortlistPosters([first, second, repeat], 1);
+		expect(rest).toEqual([]);
+		expect(entry.candidate).toBe(first);
+		expect(entry.others).toEqual([second]);
+	});
+
 	it('puts forward a set only when it brings more than the poster', () => {
 		const set = [
 			art('Set', '9'),

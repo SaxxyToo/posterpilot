@@ -47,6 +47,8 @@ export type ShortlistReason =
 export interface ShortlistEntry<T> {
 	candidate: T;
 	reason: ShortlistReason;
+	/** The same creator's other posters for this title, from their other sets. */
+	others?: T[];
 }
 
 export interface TasteInputs {
@@ -74,6 +76,8 @@ const VOTED_PROVIDERS = ['fanarttv', 'tmdb'];
 
 /** With titled backdrops preferred, still leaves room for one that matches the poster. */
 const MAX_TITLED = 4;
+
+const MAX_OTHERS = 11;
 
 const isRootPoster = (candidate: StyleCandidate) =>
 	candidate.kind === 'poster' && candidate.season === null && candidate.episode === null;
@@ -105,6 +109,17 @@ export function shortlistPosters<T extends ShortlistCandidate>(
 				(setSizes.get(setIdOf(b)) ?? 0) - (setSizes.get(setIdOf(a)) ?? 0) ||
 				a.id - b.id
 		)[0];
+
+	/** Their other designs, the ones from fuller sets first. */
+	const otherPosters = (creator: string, shown: T) => {
+		const seen = new Set([shown.url]);
+		return (byCreator.get(creator) ?? [])
+			.toSorted(
+				(a, b) => (setSizes.get(setIdOf(b)) ?? 0) - (setSizes.get(setIdOf(a)) ?? 0) || a.id - b.id
+			)
+			.filter(({ url }) => !seen.has(url) && seen.add(url))
+			.slice(0, MAX_OTHERS);
+	};
 
 	const entries = new Map<string, ShortlistEntry<T>>();
 	const add = (creator: string, candidate: T | undefined, reason: ShortlistReason) => {
@@ -195,7 +210,9 @@ export function shortlistPosters<T extends ShortlistCandidate>(
 			add(`${provider}:${candidate.id}`, candidate, { kind: 'popular', provider });
 		}
 	}
-	return [...entries.values()].slice(0, SHORTLIST_SIZE);
+	return [...entries]
+		.slice(0, SHORTLIST_SIZE)
+		.map(([creator, entry]) => ({ ...entry, others: otherPosters(creator, entry.candidate) }));
 }
 
 /**

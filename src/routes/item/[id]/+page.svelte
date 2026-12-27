@@ -2233,7 +2233,7 @@
 		<p class="mb-3 max-w-2xl text-xs text-text-muted">{section.hint}</p>
 		<PosterShortlist
 			kind={section.kind}
-			entries={section.entries.map(({ candidate, reason }) => ({
+			entries={section.entries.map(({ candidate, reason, others }) => ({
 				id: candidate.id,
 				src: thumb(candidate.previewUrl ?? candidate.url),
 				author: candidate.setAuthor,
@@ -2241,12 +2241,21 @@
 				reason,
 				picked: isRootStaged(section.kind, candidate),
 				votes: candidate.votes,
-				rating: candidate.rating
+				rating: candidate.rating,
+				others: (others ?? []).map((other) => ({
+					id: other.id,
+					src: thumb(other.previewUrl ?? other.url),
+					picked: isRootStaged(section.kind, other),
+					votes: other.votes,
+					rating: other.rating
+				}))
 			}))}
 			disabled={busy || finishingAdvance}
 			onPick={(id) => {
-				const entry = section.entries.find(({ candidate }) => candidate.id === id);
-				if (entry) void section.pick(entry.candidate);
+				const chosen = section.entries
+					.flatMap(({ candidate, others }) => [candidate, ...(others ?? [])])
+					.find((candidate) => candidate.id === id);
+				if (chosen) void section.pick(chosen);
 			}}
 		/>
 	</section>

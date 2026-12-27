@@ -1394,5 +1394,14 @@
 	"collection_go_apply": "Ir a aplicar",
 	"matching_backdrops": "Fondos y títulos sueltos",
 	"matching_backdrops_label": "Fondos y títulos sueltos de {name}",
-	"collection_picked_label": "Elegido"
+	"collection_picked_label": "Elegido",
+	"shortlist_more": "{count} más",
+	"shortlist_less": "Mostrar menos",
+	"shortlist_more_label": "Mostrar {count} pósteres más de {author}",
+	"shortlist_less_label": "Ocultar los demás pósteres de {author}",
+	"shortlist_pick_other": "Otro póster {number} de {count} de {author}",
+	"look_set_count": "{count} sets",
+	"look_set": "Set {number} · {count} títulos",
+	"look_sets_label": "Sets de {name}",
+	"matching_set_number": "set {number}"
 }
