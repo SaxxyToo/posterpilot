@@ -122,10 +122,17 @@ export interface NativeCollectionArtworkServiceDependencies {
 }
 
 export type NativeCollectionAvailabilityReason =
-	'not_native' | 'provider_unknown' | 'server_unavailable' | 'server_scope_mismatch' | null;
+	| 'not_native'
+	| 'provider_unknown'
+	| 'server_unavailable'
+	| 'server_scope_mismatch'
+	| null;
 
 export type NativeCollectionCandidateSourceReason =
-	'member_identity_incomplete' | 'provider_unavailable' | 'no_candidates' | null;
+	| 'member_identity_incomplete'
+	| 'provider_unavailable'
+	| 'no_candidates'
+	| null;
 
 export interface PublicNativeCollectionArtworkCandidate {
 	id: string;

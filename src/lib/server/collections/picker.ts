@@ -225,21 +225,25 @@ export async function loadCollectionPicker(
 		usable.filter(({ kind, provider }) => kind === 'poster' && provider !== 'tmdb'),
 		taste.favourites,
 		true
-	).map(({ picks, ...look }): CollectionLook => ({
-		...look,
-		kind: 'creator',
-		used: slots.filter((slot) => slot.picked === look.key).length,
-		images: images(picks as Map<string, Candidate>)
-	}));
+	).map(
+		({ picks, ...look }): CollectionLook => ({
+			...look,
+			kind: 'creator',
+			used: slots.filter((slot) => slot.picked === look.key).length,
+			images: images(picks as Map<string, Candidate>)
+		})
+	);
 	const backdrops = backdropLooks(usable, {
 		titleLanguage,
 		preferTitled,
 		favourites: taste.favourites
-	}).map(({ picks, ...look }): CollectionLook => ({
-		...look,
-		used: [...picks].filter(([id, pick]) => picked.get(id)?.background?.url === pick.url).length,
-		images: images(picks)
-	}));
+	}).map(
+		({ picks, ...look }): CollectionLook => ({
+			...look,
+			used: [...picks].filter(([id, pick]) => picked.get(id)?.background?.url === pick.url).length,
+			images: images(picks)
+		})
+	);
 
 	const franchises = suggest
 		? await loadFranchiseStyles(database, serverInstanceId, itemIds, taste)
