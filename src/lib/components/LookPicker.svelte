@@ -109,7 +109,12 @@
 </script>
 
 {#if chosen}
-	<div class="flex flex-wrap gap-2" role="group" aria-label={label}>
+	<!-- One row to swipe through on a phone, where sixteen of these would fill the page. -->
+	<div
+		class="flex gap-2 overflow-x-auto pb-2 sm:flex-wrap sm:overflow-visible sm:pb-0"
+		role="group"
+		aria-label={label}
+	>
 		{#each groups as group (group[0].key)}
 			{@const look = group[0]}
 			{@const current = group.includes(chosen)}
@@ -117,7 +122,7 @@
 				type="button"
 				class="btn {current
 					? 'btn-accent'
-					: 'btn-ghost'} flex-col items-start gap-0 px-3 py-1.5 text-left"
+					: 'btn-ghost'} flex-none flex-col items-start gap-0 px-3 py-1.5 text-left"
 				aria-pressed={current}
 				disabled={busy}
 				onclick={() => choose(look.key)}
