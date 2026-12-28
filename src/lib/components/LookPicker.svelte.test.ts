@@ -67,3 +67,18 @@ it('keeps a creator to one button, with their sets underneath', async () => {
 	await screen.getByRole('button', { name: /Pick these 2 backdrops/ }).click();
 	expect(onUse).toHaveBeenLastCalledWith(looks[1].images);
 });
+
+it('fills a gap in a look with artwork by someone else', async () => {
+	const onUse = vi.fn();
+	const other = { ...image(2, 29), author: 'Bo', picked: false };
+	const screen = await render(LookPicker, {
+		...props,
+		looks: [props.looks[1]],
+		choices: (id: number) => (id === 2 ? [other] : []),
+		onUse
+	});
+	await screen.getByRole('button', { name: 'Choose artwork for Second' }).click();
+	await screen.getByRole('button', { name: /by Bo/ }).click();
+	await screen.getByRole('button', { name: /Pick these 2 backdrops/ }).click();
+	expect(onUse).toHaveBeenLastCalledWith([props.looks[1].images[0], other]);
+});

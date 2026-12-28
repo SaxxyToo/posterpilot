@@ -2,8 +2,8 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { db } from '$lib/server/db';
 import { maintenanceResponse } from '$lib/server/maintenance-http';
-import { getFavouriteCreatorNames } from '$lib/server/posters/favourite-creators';
 import { loadMatchingGroups } from '$lib/server/posters/matching-groups';
+import { loadTaste } from '$lib/server/posters/taste';
 import { selectCandidate, selectChildrenBulk } from '$lib/server/posters/service';
 import { getActiveServerInstance } from '$lib/server/server-instances';
 
@@ -22,7 +22,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	}
 	const server = await getActiveServerInstance();
 	const [group] = server
-		? await loadMatchingGroups(db, server.id, await getFavouriteCreatorNames(db), {
+		? await loadMatchingGroups(db, server.id, await loadTaste(db, server.id), {
 				kind,
 				id: body.id
 			})

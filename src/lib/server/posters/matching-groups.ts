@@ -19,6 +19,8 @@ import {
 import { isRetiredArtworkUrl } from '$lib/posters/retired-links';
 import { findEquivalentStagedArtworkCandidate } from '$lib/posters/selection-match';
 
+import type { Taste } from './taste';
+
 type Database = LibSQLDatabase<typeof schema>;
 
 export type MatchingGroupKind = 'franchise' | 'show';
@@ -64,7 +66,7 @@ async function inChunks<T>(ids: number[], load: (chunk: number[]) => Promise<T[]
 export async function loadMatchingGroups(
 	database: Database,
 	serverInstanceId: string,
-	favourites: ReadonlySet<string>,
+	taste: Pick<Taste, 'favourites' | 'habits'>,
 	only?: { kind: MatchingGroupKind; id: string }
 ): Promise<MatchingGroup[]> {
 	const items = await database
@@ -228,7 +230,7 @@ export async function loadMatchingGroups(
 			}),
 			slots,
 			matching: matchingSlots(slots),
-			options: matchingOptions(slots, usable, favourites)
+			options: matchingOptions(slots, usable, taste)
 		};
 	});
 }

@@ -505,6 +505,8 @@
 	"jobs_error_provider_discovery": "Artwork discovery failed for this target.",
 	"jobs_error_sync_item": "This title could not be synchronized.",
 	"jobs_error_cancelled": "The job was cancelled.",
+	"jobs_error_generic": "The job failed.",
+	"jobs_error_credentials_rejected": "The server or provider rejected PosterPilot's credentials (HTTP 401/403). Update the token or API key in Settings, then try again.",
 	"jobs_error_unknown": "The job reported error {code}.",
 	"jobs_destination_server": "Media server",
 	"jobs_destination_kometa": "Kometa",
@@ -1403,5 +1405,11 @@
 	"look_set_count": "{count} sets",
 	"look_set": "Set {number} · {count} titles",
 	"look_sets_label": "{name}'s sets",
-	"matching_set_number": "set {number}"
+	"matching_set_number": "set {number}",
+	"look_fill": "Choose one",
+	"look_fill_change": "Change",
+	"look_fill_label": "Choose artwork for {title}",
+	"look_fill_title": "For {title}, by any creator",
+	"look_fill_choice": "Artwork {number} of {count}, by {author}",
+	"settings_build": "This version was built on {date} ({revision})"
 }

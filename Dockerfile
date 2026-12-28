@@ -28,6 +28,11 @@ COPY --from=build /app/build ./build
 COPY --from=build /app/drizzle ./drizzle
 EXPOSE 3000
 
+# Which build this is, shown in Settings. Last, so a new stamp reuses every layer above.
+ARG BUILD_DATE=""
+ARG BUILD_REVISION=""
+ENV BUILD_DATE=$BUILD_DATE BUILD_REVISION=$BUILD_REVISION
+
 # Tool-free health probe against the public /api/health endpoint (no curl/wget in
 # the image; bun is already present). Uses the configured PORT.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

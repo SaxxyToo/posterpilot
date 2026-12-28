@@ -1,4 +1,6 @@
 import type { PageServerLoad } from './$types';
+import { env } from '$env/dynamic/private';
+import { readBuildInfo } from '$lib/build-info';
 import {
 	getAuthState,
 	getArtworkRankingSettings,
@@ -48,6 +50,7 @@ export const load: PageServerLoad = async () => {
 	const restoreHistory = await listApplicationRestoreHistory();
 
 	return {
+		build: readBuildInfo(env),
 		config,
 		ranking,
 		diagnostics,

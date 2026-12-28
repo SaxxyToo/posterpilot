@@ -1,7 +1,7 @@
 import type { PageServerLoad } from './$types';
 import { db } from '$lib/server/db';
-import { getFavouriteCreatorNames } from '$lib/server/posters/favourite-creators';
 import { loadMatchingGroups } from '$lib/server/posters/matching-groups';
+import { loadTaste } from '$lib/server/posters/taste';
 import { getActiveServerInstance } from '$lib/server/server-instances';
 
 const improves = (group: { matching: number; options: { covers: number }[] }) =>
@@ -10,7 +10,7 @@ const improves = (group: { matching: number; options: { covers: number }[] }) =>
 export const load: PageServerLoad = async () => {
 	const server = await getActiveServerInstance();
 	const groups = server
-		? await loadMatchingGroups(db, server.id, await getFavouriteCreatorNames(db))
+		? await loadMatchingGroups(db, server.id, await loadTaste(db, server.id))
 		: [];
 	const itemsUnsearched = new Set(groups.flatMap((group) => group.unsearched));
 	return {

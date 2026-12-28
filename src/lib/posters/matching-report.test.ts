@@ -40,7 +40,9 @@ it('offers creators who improve on what is there, and other styles covering half
 	const wide = ['0', '1', '2'].map((slot) => art('Wide', slot));
 	const narrow = ['0', '1'].map((slot) => art('Narrow', slot));
 	const names = (picked: (string | null)[]) =>
-		matchingOptions(slots(...picked), [...narrow, ...wide], new Set()).map(({ author }) => author);
+		matchingOptions(slots(...picked), [...narrow, ...wide], { favourites: new Set() }).map(
+			({ author }) => author
+		);
 	expect(names([null, null, null])).toEqual(['Wide', 'Narrow']);
 	expect(names(['by:narrow', 'by:narrow', null])).toEqual(['Wide']);
 	expect(names(['by:wide', 'by:wide', 'by:wide'])).toEqual(['Narrow']);
@@ -53,7 +55,7 @@ it('puts a favourite first when they cover at least half', () => {
 		matchingOptions(
 			slots(...Array.from({ length: count }, () => null)),
 			[...wide, art('Wide', '4'), ...ana],
-			new Set(['ana'])
+			{ favourites: new Set(['ana']) }
 		);
 	expect(options(4)[0]).toMatchObject({ author: 'Ana', favourite: true });
 	expect(options(5)[0].author).toBe('Wide');
@@ -62,7 +64,7 @@ it('puts a favourite first when they cover at least half', () => {
 it("stays within the creator's biggest set, even over a better score", () => {
 	const main = ['0', '1'].map((slot) => art('Ana', slot, { setId: 'main' }));
 	const other = art('Ana', '0', { setId: 'other', score: 9 });
-	const [option] = matchingOptions(slots(null, null), [other, ...main], new Set());
+	const [option] = matchingOptions(slots(null, null), [other, ...main], { favourites: new Set() });
 	expect([...option.picks.values()].map(({ setId }) => setId)).toEqual(['main', 'main']);
 });
 
@@ -76,7 +78,12 @@ it("offers a creator's other sets as looks of their own, never mixed", () => {
 		art('Bo', '0'),
 		art('Bo', '1')
 	];
-	const options = matchingOptions(slots(null, null, null), candidates, new Set(), true);
+	const options = matchingOptions(
+		slots(null, null, null),
+		candidates,
+		{ favourites: new Set() },
+		true
+	);
 	expect(
 		options.map(({ author, design, designs, picks }) => [author, design, designs, picks.size])
 	).toEqual([
@@ -92,6 +99,27 @@ it('still offers another set once the creator is picked everywhere', () => {
 	const candidates = ['full', 'minimal'].flatMap((setId) =>
 		['0', '1'].map((slot) => art('Ana', slot, { setId }))
 	);
-	const options = matchingOptions(slots('by:ana', 'by:ana'), candidates, new Set());
+	const options = matchingOptions(slots('by:ana', 'by:ana'), candidates, { favourites: new Set() });
 	expect(options.map(({ design }) => design)).toEqual([2]);
+});
+
+it('puts creators applied before first, and unnamed sets after named ones covering half', () => {
+	const by = (author: string | null, setId: string, count: number) =>
+		Array.from({ length: count }, (_, slot) => art(author, String(slot), { setId }));
+	const candidates = [
+		...by(null, 'unnamed', 4),
+		...by('Wide', 'w', 3),
+		...by('Known', 'k', 2),
+		...by('Small', 's', 2)
+	];
+	const order = (habits: Map<string, number>, of: number) =>
+		matchingOptions(
+			slots(...Array.from({ length: of }, () => null)),
+			candidates,
+			{ favourites: new Set(), habits },
+			true
+		).map(({ author }) => author);
+	expect(order(new Map([['known', 9]]), 4)).toEqual(['Known', 'Wide', 'Small', null]);
+	expect(order(new Map([['known', 1]]), 5)[0]).toBe('Wide');
+	expect(order(new Map([['known', 9]]), 5)).toEqual(['Wide', null, 'Known', 'Small']);
 });

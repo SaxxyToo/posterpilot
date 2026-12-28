@@ -30,6 +30,8 @@ export interface MatchingOption {
 const MAX_OPTIONS = 8;
 const MAX_OPTIONS_OF_ONE_GROUP = 16;
 const MAX_DESIGNS = 8;
+/** A creator used once says little about taste. */
+const MIN_HABIT_TITLES = 2;
 
 /** One creator, on whichever site they publish; an uncredited set stands for itself. */
 export function creatorKey(
@@ -93,13 +95,14 @@ function designsOf(candidates: readonly MatchingCandidate[]): Map<string, Matchi
 /**
  * Creators who could dress a group alike: those who match more of it than now, and others
  * covering at least half, for a change of style. `everyone` lifts both limits, for a page
- * about this one group. Best first: a favourite
- * covering at least half of it, then the widest cover, then whoever is already used most.
+ * about this one group. Best first: of those covering at least half of it, favourites, then
+ * creators applied before, then others with a name; after that whatever covers most.
+ * Unnamed sets never go ahead of a creator who covers half.
  */
 export function matchingOptions(
 	slots: readonly MatchingSlot[],
 	candidates: readonly MatchingCandidate[],
-	favourites: ReadonlySet<string>,
+	taste: { favourites: ReadonlySet<string>; habits?: ReadonlyMap<string, number> },
 	everyone = false
 ): MatchingOption[] {
 	const matching = matchingSlots(slots);
@@ -108,13 +111,20 @@ export function matchingOptions(
 		candidates.filter((candidate) => known.has(candidate.slot)),
 		creatorKey
 	);
-	const creators: { looks: MatchingOption[]; leads: boolean; used: number; covers: number }[] = [];
+	const creators: {
+		looks: MatchingOption[];
+		tier: number;
+		used: number;
+		covers: number;
+		habit: number;
+	}[] = [];
 	for (const [key, group] of groups) {
 		if (key === null) continue;
 		const author = group[0].setAuthor?.trim() ?? '';
-		const favourite = author !== '' && favourites.has(creatorName(author));
+		const favourite = author !== '' && taste.favourites.has(creatorName(author));
 		// Already used wherever they have a poster: only their other sets change anything.
 		const used = slots.filter((slot) => slot.picked === key).length;
+		const habit = (author && taste.habits?.get(creatorName(author))) || 0;
 		const all = designsOf(group);
 		const designs = all
 			.map((picks, index) => ({ picks, index }))
@@ -139,17 +149,26 @@ export function matchingOptions(
 					picks
 				};
 			}),
-			leads: favourite && designs[0].picks.size * 2 >= slots.length,
+			tier:
+				designs[0].picks.size * 2 < slots.length || !author
+					? 0
+					: favourite
+						? 3
+						: habit >= MIN_HABIT_TITLES
+							? 2
+							: 1,
 			used,
-			covers: designs[0].picks.size
+			covers: designs[0].picks.size,
+			habit
 		});
 	}
 	return creators
 		.sort(
 			(a, b) =>
-				Number(b.leads) - Number(a.leads) ||
+				b.tier - a.tier ||
 				b.covers - a.covers ||
 				b.used - a.used ||
+				b.habit - a.habit ||
 				a.looks[0].key.localeCompare(b.looks[0].key)
 		)
 		.slice(0, everyone ? MAX_OPTIONS_OF_ONE_GROUP : MAX_OPTIONS)

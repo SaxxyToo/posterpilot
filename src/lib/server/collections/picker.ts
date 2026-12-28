@@ -228,31 +228,27 @@ export async function loadCollectionPicker(
 	const posterLooks = matchingOptions(
 		slots,
 		usable.filter(({ kind, provider }) => kind === 'poster' && provider !== 'tmdb'),
-		taste.favourites,
+		taste,
 		true
-	).map(
-		({ picks, ...look }): CollectionLook => ({
-			...look,
-			kind: 'creator',
-			used: [...(picks as Map<string, Candidate>).values()].filter(
-				(pick) => picked.get(pick.mediaItemId)?.poster?.url === pick.url
-			).length,
-			images: images(picks as Map<string, Candidate>)
-		})
-	);
+	).map(({ picks, ...look }): CollectionLook => ({
+		...look,
+		kind: 'creator',
+		used: [...(picks as Map<string, Candidate>).values()].filter(
+			(pick) => picked.get(pick.mediaItemId)?.poster?.url === pick.url
+		).length,
+		images: images(picks as Map<string, Candidate>)
+	}));
 	const backdrops = backdropLooks(usable, {
 		titleLanguage,
 		preferTitled,
 		favourites: taste.favourites
-	}).map(
-		({ picks, ...look }): CollectionLook => ({
-			...look,
-			design: 1,
-			designs: 1,
-			used: [...picks].filter(([id, pick]) => picked.get(id)?.background?.url === pick.url).length,
-			images: images(picks)
-		})
-	);
+	}).map(({ picks, ...look }): CollectionLook => ({
+		...look,
+		design: 1,
+		designs: 1,
+		used: [...picks].filter(([id, pick]) => picked.get(id)?.background?.url === pick.url).length,
+		images: images(picks)
+	}));
 
 	const franchises = suggest
 		? await loadFranchiseStyles(database, serverInstanceId, itemIds, taste)

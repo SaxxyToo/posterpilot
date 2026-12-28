@@ -305,6 +305,17 @@
 <svelte:head><title>{m.settings_title()} · PosterPilot</title></svelte:head>
 
 <h1 class="text-2xl font-semibold tracking-tight">{m.settings_title()}</h1>
+{#if data.build.date}
+	<p class="mt-1 text-xs text-text-muted">
+		{m.settings_build({
+			date: new Date(data.build.date).toLocaleString(data.locale, {
+				dateStyle: 'medium',
+				timeStyle: 'short'
+			}),
+			revision: data.build.revision ?? '—'
+		})}
+	</p>
+{/if}
 
 <div
 	class="mt-5 flex flex-wrap gap-1 border-b border-border"

@@ -505,6 +505,8 @@
 	"jobs_error_provider_discovery": "この対象のアートワーク検索に失敗しました。",
 	"jobs_error_sync_item": "このタイトルを同期できませんでした。",
 	"jobs_error_cancelled": "ジョブはキャンセルされました。",
+	"jobs_error_generic": "ジョブが失敗しました。",
+	"jobs_error_credentials_rejected": "サーバーまたはプロバイダーが PosterPilot の認証情報を拒否しました (HTTP 401/403)。設定でトークンまたは API キーを更新してから、もう一度お試しください。",
 	"jobs_error_unknown": "ジョブでエラー {code} が報告されました。",
 	"jobs_destination_server": "メディアサーバー",
 	"jobs_destination_kometa": "Kometa",
@@ -1403,5 +1405,11 @@
 	"look_set_count": "{count} セット",
 	"look_set": "セット {number}・{count} 作品",
 	"look_sets_label": "{name} のセット",
-	"matching_set_number": "セット {number}"
+	"matching_set_number": "セット {number}",
+	"look_fill": "選ぶ",
+	"look_fill_change": "変更",
+	"look_fill_label": "{title} の画像を選ぶ",
+	"look_fill_title": "{title}：すべての作成者から",
+	"look_fill_choice": "画像 {number}/{count}、{author}",
+	"settings_build": "このバージョンのビルド日時：{date}（{revision}）"
 }

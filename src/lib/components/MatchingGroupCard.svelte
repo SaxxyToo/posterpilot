@@ -3,6 +3,7 @@
 	import FindCoversButton from '$lib/components/FindCoversButton.svelte';
 	import JobProgress from '$lib/components/JobProgress.svelte';
 	import { providerLabel } from '$lib/provider-label';
+	import { shortTitles } from '$lib/posters/short-titles';
 	import { m } from '$lib/paraglide/messages';
 
 	interface Option {
@@ -70,6 +71,8 @@
 		return author ?? m.matching_set({ id: setId.replace(/^.*-/, '') });
 	}
 
+	const captions = $derived(shortTitles((chosen?.posters ?? []).map(({ title }) => title)));
+
 	/** The creator, and which of their sets when they have several. */
 	function look(option: Option): string {
 		return option.designs > 1
@@ -77,8 +80,8 @@
 			: creator(option);
 	}
 
-	function label(poster: Option['posters'][number]): string {
-		if (group.kind === 'franchise') return poster.title;
+	function label(poster: Option['posters'][number], index?: number): string {
+		if (group.kind === 'franchise') return index === undefined ? poster.title : captions[index];
 		return poster.season === null
 			? m.matching_show_cover()
 			: m.matching_season({ season: poster.season });
@@ -140,7 +143,7 @@
 	</div>
 	{#if chosen}
 		<ul class="mt-3 flex gap-3 overflow-x-auto pb-2">
-			{#each chosen.posters as poster (poster.key)}
+			{#each chosen.posters as poster, index (poster.key)}
 				<li class="w-24 flex-none">
 					<div class="aspect-[2/3] overflow-hidden rounded-control bg-surface-raised">
 						{#if poster.url}
@@ -155,7 +158,7 @@
 						{/if}
 					</div>
 					<p class="mt-1 line-clamp-2 text-xs text-text-muted" title={label(poster)}>
-						{label(poster)}
+						{label(poster, index)}
 					</p>
 				</li>
 			{/each}

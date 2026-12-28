@@ -41,6 +41,13 @@
 	const pickedPosters = $derived(pickedFor('poster'));
 	const pickedBackdrops = $derived(pickedFor('background'));
 
+	/** Everything suggested for a title, one creator's posters after another. */
+	const choicesFor = (id: number, kind: Kind) =>
+		(data.picker.titles[id]?.[kind].options ?? []).flatMap((option) => [
+			option,
+			...option.others.map((other) => ({ ...other, author: option.author }))
+		]);
+
 	let busy = $state(false);
 	let discoverBusy = $state(false);
 	let actionMessage = $state('');
@@ -225,6 +232,7 @@
 				looks={data.picker.posterLooks}
 				titles={members}
 				picked={pickedPosters}
+				choices={(id) => choicesFor(id, 'poster')}
 				{busy}
 				onUse={(images) => useLook('poster', images)}
 			/>
@@ -254,6 +262,7 @@
 					looks={data.picker.backdropLooks}
 					titles={members}
 					picked={pickedBackdrops}
+					choices={(id) => choicesFor(id, 'background')}
 					{busy}
 					onUse={(images) => useLook('background', images)}
 				/>
