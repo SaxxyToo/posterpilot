@@ -18,7 +18,17 @@ test.describe.serial('critical review, apply, FUN, backup, and collection flows'
 		await expect(page.getByRole('heading', { level: 1, name: t('review_title') })).toBeVisible();
 		const alpha = page.getByRole('article', { name: /Alpha Dawn/ });
 		await expect(alpha).toContainText(t('review_state_suggestion_ready'));
+		await page.keyboard.press('1');
+		// One title at a time: deciding moves on, and the way back to the title stays.
+		await expect(page.getByRole('article')).toHaveAccessibleName(/Bravo Night/);
+		await expect(alpha).toHaveCount(0);
+		await page.getByRole('button', { name: t('review_undo_pick') }).click();
+		await expect(alpha).toBeVisible();
 		await alpha.getByRole('button', { name: t('review_stage_suggestion') }).click();
+		await expect(page.getByRole('article')).toHaveAccessibleName(/Bravo Night/);
+		await expect(page.getByText(t('review_picked', { title: 'Alpha Dawn' }))).toBeVisible();
+
+		await gotoHydrated(page, '/review?state=all');
 		await expect(alpha).toContainText(t('review_state_staged'));
 		await alpha.getByRole('link', { name: t('review_open_item') }).click();
 
@@ -408,7 +418,7 @@ test.describe.serial('critical review, apply, FUN, backup, and collection flows'
 		await expect(page.getByRole('link', { name: /E2E Saga/ })).toHaveCount(0);
 		await gotoHydrated(page, `/collections/${scenario.primaryCollectionId}`);
 		await expect(page.getByRole('heading', { level: 1, name: 'E2E Saga' })).toBeVisible();
-		await expect(page.getByText(/^3 local · \d+ unavailable$/)).toBeVisible();
+		await expect(page.getByText(/^3 in your library · \d+ missing$/)).toBeVisible();
 		await expect(
 			page.getByRole('heading', { name: t('collection_unavailable_members') })
 		).toBeVisible();

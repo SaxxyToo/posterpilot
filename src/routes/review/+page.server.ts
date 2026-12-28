@@ -1,5 +1,5 @@
 import type { PageServerLoad } from './$types';
-import { resolveConfig } from '$lib/server/config';
+import { getCachedLibraries, resolveConfig } from '$lib/server/config';
 import { getActiveServerInstance } from '$lib/server/server-instances';
 import {
 	createReviewContext,
@@ -11,6 +11,8 @@ import {
 	type ReviewState
 } from '$lib/server/review';
 import {
+	clampQueueOffset,
+	isReviewQueue,
 	parseReviewFilter,
 	REVIEW_STATE_VALUES,
 	type ParsedReviewFilter
@@ -64,11 +66,16 @@ export const load: PageServerLoad = async ({ url }) => {
 	// reached a destination. Neither implies the other, so a user can ask for
 	// completed-but-uncovered titles, or the reverse.
 	const coverage = parseCoverageFilter(params);
+	const queue = isReviewQueue(params);
+	const pageSize = queue ? 1 : REVIEW_PAGE_SIZE;
 
 	if (!serverId) {
 		return {
 			filter,
 			coverage,
+			queue,
+			unsearchedIds: [] as number[],
+			libraryNames: [],
 			items: [],
 			total: 0,
 			showSuggestions: false,
@@ -80,7 +87,7 @@ export const load: PageServerLoad = async ({ url }) => {
 			views: [],
 			activeView,
 			reviewContextId: null,
-			pageSize: REVIEW_PAGE_SIZE
+			pageSize
 		};
 	}
 
@@ -88,16 +95,28 @@ export const load: PageServerLoad = async ({ url }) => {
 	// from, so item detail's next/previous walks exactly the list the user filtered.
 	// Both calls are reads: rendering coverage must never advance `reviewedAt`,
 	// because a destination being reconciled is not the user finishing a review.
-	const query = { ...filter, coverage };
-	const [result, views, orderedIds, { suggestPreselect }] = await Promise.all([
-		queryReviewInbox(query, { limit: REVIEW_PAGE_SIZE, offset: filter.offset }),
-		listReviewViews(serverId),
+	const query = { ...filter, coverage, queue };
+	const [orderedIds, unsearchedIds, views, libraryNames, { suggestPreselect }] = await Promise.all([
 		listReviewItemIds(query),
+		queue
+			? listReviewItemIds({ ...query, queue: false, attention: false, state: 'new' })
+			: Promise.resolve([]),
+		listReviewViews(serverId),
+		getCachedLibraries(serverId),
 		resolveConfig()
 	]);
+	if (queue) {
+		// Coming back from a title shows that title, wherever it sits in the queue now.
+		const focused = orderedIds.indexOf(Number(params.get('focus')));
+		filter.offset = clampQueueOffset(focused < 0 ? filter.offset : focused, orderedIds.length);
+	}
+	const result = await queryReviewInbox(query, { limit: pageSize, offset: filter.offset });
 	return {
 		filter,
 		coverage,
+		queue,
+		unsearchedIds,
+		libraryNames,
 		...result,
 		showSuggestions: suggestPreselect,
 		scopes,
@@ -108,6 +127,6 @@ export const load: PageServerLoad = async ({ url }) => {
 		// would report the entire inbox as the match count and let navigation walk
 		// into titles the coverage filter excluded.
 		reviewContextId: createReviewContext(query, orderedIds),
-		pageSize: REVIEW_PAGE_SIZE
+		pageSize
 	};
 };

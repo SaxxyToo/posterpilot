@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	isEditableReviewTarget,
+	queueShortcutForKey,
 	reviewShortcutForKey,
 	reviewShortcutsBlocked
 } from './review-shortcuts';
@@ -40,5 +41,19 @@ describe('review keyboard shortcuts', () => {
 		]) {
 			expect(reviewShortcutsBlocked(state)).toBe(true);
 		}
+	});
+});
+
+describe('queueShortcutForKey', () => {
+	it('picks by number and moves through the queue', () => {
+		expect(queueShortcutForKey({ key: '1' })).toEqual({ pick: 0 });
+		expect(queueShortcutForKey({ key: 'J' })).toBe('next');
+		expect(queueShortcutForKey({ key: 'k' })).toBe('previous');
+		expect(queueShortcutForKey({ key: 'r' })).toBe('keep');
+	});
+	it('leaves browser shortcuts, held keys and everything else alone', () => {
+		expect(queueShortcutForKey({ key: 'r', ctrlKey: true })).toBeNull();
+		expect(queueShortcutForKey({ key: '1', repeat: true })).toBeNull();
+		expect(queueShortcutForKey({ key: '0' })).toBeNull();
 	});
 });

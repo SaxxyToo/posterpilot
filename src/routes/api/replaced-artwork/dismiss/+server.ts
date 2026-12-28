@@ -5,11 +5,14 @@ import { dismissReplacedArtwork } from '$lib/server/replaced-artwork';
 import { getActiveServerInstance } from '$lib/server/server-instances';
 
 export const POST: RequestHandler = async ({ request }) => {
-	const body = (await request.json().catch(() => null)) as { revisionId?: unknown } | null;
-	if (typeof body?.revisionId !== 'string') {
+	const body = (await request.json().catch(() => null)) as {
+		revisionIds?: unknown;
+	} | null;
+	const ids = body?.revisionIds;
+	if (!Array.isArray(ids) || !ids.length || !ids.every((id) => typeof id === 'string')) {
 		return json({ error: { code: 'invalid_request' } }, { status: 400 });
 	}
 	const active = await getActiveServerInstance();
-	const dismissed = active && (await dismissReplacedArtwork(db, active.id, body.revisionId));
+	const dismissed = active && (await dismissReplacedArtwork(db, active.id, ids));
 	return dismissed ? json({ ok: true }) : json({ error: { code: 'not_found' } }, { status: 404 });
 };

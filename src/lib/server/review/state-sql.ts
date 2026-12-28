@@ -10,10 +10,9 @@ const latestOutcomeJob = sql`(
 		and latest_outcome.server_instance_id = ${mediaItems.serverInstanceId}
 )`;
 
-/** SQL counterpart to deriveReviewState, kept free of the live DB for unit tests. */
-export const reviewStateExpression = sql<ReviewState>`case
+const stateCase = sql`case
 	when ${mediaItems.ignored} = 1 then 'ignored'
-	when exists (
+	when ${anyPickWaiting} and exists (
 		select 1 from job_item_outcomes failed
 		where failed.media_item_id = ${mediaItems.id}
 			and failed.server_instance_id = ${mediaItems.serverInstanceId}
@@ -36,3 +35,11 @@ export const reviewStateExpression = sql<ReviewState>`case
 	when ${mediaItems.discoveryStatus} in ('empty', 'succeeded') then 'no_candidates'
 	else 'new'
 end`;
+
+/**
+ * SQL counterpart to deriveReviewState, kept free of the live DB for unit tests.
+ *
+ * Wrapped on purpose: selecting from one table, Drizzle drops the table name from columns
+ * directly inside a selected expression, and `id` would then mean the subquery's own.
+ */
+export const reviewStateExpression = sql<ReviewState>`${stateCase}`;

@@ -57,9 +57,6 @@
 
 <div class="py-2">
 	<header class="mb-8 max-w-3xl">
-		<p class="mb-2 text-xs font-semibold tracking-[0.18em] text-accent-300 uppercase">
-			{m.collections_eyebrow()}
-		</p>
 		<h1 class="text-3xl font-bold tracking-tight sm:text-4xl">{m.collections_title()}</h1>
 		<p class="mt-3 text-sm leading-6 text-text-secondary">{m.collections_intro()}</p>
 		<a class="btn btn-ghost mt-4" href="/matching">{m.matching_title()}</a>

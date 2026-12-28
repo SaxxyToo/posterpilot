@@ -103,9 +103,10 @@
 {:else}
 	{#if usable.length}
 		<div class="mt-6 flex flex-wrap items-center gap-4">
-			<label class="flex items-center gap-2 text-sm">
+			<label class="flex min-h-6 items-center gap-2 text-sm">
 				<input
 					type="checkbox"
+					class="size-6 flex-none"
 					checked={chosen.length === usable.length}
 					indeterminate={chosen.length > 0 && chosen.length < usable.length}
 					onchange={toggleAll}
@@ -130,7 +131,7 @@
 					{#if usable.includes(title)}
 						<input
 							type="checkbox"
-							class="mt-1"
+							class="size-6 flex-none"
 							aria-label={m.replaced_select({ title: name })}
 							checked={!unticked.has(title.mediaItemId)}
 							onchange={() => toggle(title.mediaItemId)}
@@ -138,7 +139,8 @@
 					{/if}
 					<a
 						href={`/item/${title.mediaItemId}?returnTo=/staged`}
-						class="min-w-0 text-sm font-semibold hover:underline">{name}</a
+						class="inline-flex min-h-6 min-w-0 items-center text-sm font-semibold hover:underline"
+						>{name}</a
 					>
 				</div>
 				<div class="flex h-36 gap-2 overflow-hidden">

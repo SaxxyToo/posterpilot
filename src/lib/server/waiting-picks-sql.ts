@@ -36,10 +36,16 @@ const rootWaits = (url: SQL, kind: SQL) =>
 /** The title's own poster is picked but not applied. */
 export const posterWaiting = rootWaits(sql`${mediaItems.selectedPosterUrl}`, sql`'poster'`);
 
+/** The title's own backdrop is picked but not applied. */
+export const backgroundWaiting = rootWaits(
+	sql`${mediaItems.selectedBackgroundUrl}`,
+	sql`'background'`
+);
+
 /** Any artwork of the title is picked but not applied. */
 export const anyPickWaiting = sql`(
 	${posterWaiting}
-	or ${rootWaits(sql`${mediaItems.selectedBackgroundUrl}`, sql`'background'`)}
+	or ${backgroundWaiting}
 	or exists (
 		select 1 from child_selections waiting_child
 		where waiting_child.media_item_id = ${mediaItems.id}

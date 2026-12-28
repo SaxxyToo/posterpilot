@@ -72,6 +72,7 @@
 		if (previewing || confirming || stagedCount === 0) return;
 		previewing = true;
 		preview = null;
+		jobId = null;
 		errorCode = null;
 		try {
 			const response = await fetch(
@@ -128,93 +129,99 @@
 	}
 </script>
 
-<section
-	class="surface p-5"
-	aria-labelledby="collection-apply-title"
-	aria-busy={previewing || confirming}
->
-	<div class="flex flex-wrap items-start justify-between gap-3">
-		<div>
-			<h2 id="collection-apply-title" class="text-lg font-semibold">
-				{m.collection_apply_title()}
-			</h2>
-			<p class="mt-1 max-w-2xl text-sm text-text-muted">{m.collection_apply_hint()}</p>
-		</div>
-		<span class="badge badge-info">{m.collection_apply_review_first()}</span>
-	</div>
-
-	<div class="mt-4 flex flex-wrap items-end gap-3">
-		<button
-			type="button"
-			class="btn btn-accent"
-			disabled={previewing || confirming || stagedCount === 0}
-			onclick={previewApply}
+<!-- Always in reach: a collection can be dozens of titles long. -->
+{#if stagedCount || jobId || errorCode}
+	<div
+		class="fixed inset-x-0 bottom-0 z-30 border-t border-accent-900/40 bg-background/95 backdrop-blur"
+	>
+		<section
+			class="mx-auto max-w-7xl px-4 py-3"
+			aria-label={m.collection_apply_title()}
+			aria-busy={previewing || confirming}
 		>
-			{previewing ? m.collection_apply_previewing() : m.collection_apply_preview()}
-		</button>
-		<p class="pb-2 text-xs text-text-muted">
-			{m.collection_apply_staged_count({ count: stagedCount })}
-		</p>
+			{#if errorCode}
+				<p class="mb-2 text-sm text-red-300" role="alert">{errorMessage(errorCode)}</p>
+			{/if}
+
+			{#if jobId}
+				<!-- Capped, so a job with many failures cannot cover the page it belongs to. -->
+				<div class="mb-2 max-h-[50vh] overflow-y-auto">
+					<JobProgress {jobId} onDone={jobDone} />
+				</div>
+			{/if}
+
+			{#if preview}
+				<h2 class="text-sm font-semibold">{m.collection_apply_preview_title()}</h2>
+				<p class="mt-1 text-xs text-text-muted">
+					{m.collection_apply_preview_summary({
+						items: preview.summary.actionableItemCount,
+						writes: preview.summary.operationCount,
+						skips: preview.summary.skipCount
+					})}
+				</p>
+				<ul class="mt-2 max-h-[40vh] divide-y divide-border overflow-y-auto pr-1 text-xs">
+					{#each preview.items as item (item.target.mediaItemId)}
+						<li class="flex flex-wrap items-center justify-between gap-2 py-1.5">
+							<span class="font-medium text-text-strong">
+								{titleById.get(item.target.mediaItemId) ?? m.collection_unknown_member()}
+							</span>
+							<span class="flex flex-wrap gap-1.5">
+								{#each item.operations as operation (operation.id)}
+									<span class="badge badge-muted">{slotLabel(operation.slot.kind)}</span>
+								{/each}
+								{#if item.skips.length}
+									<span class="badge badge-warn">
+										{m.collection_apply_member_skips({ count: item.skips.length })}
+									</span>
+								{/if}
+							</span>
+						</li>
+					{/each}
+				</ul>
+				<p class="mt-2 text-xs text-text-muted">{m.collection_apply_confirm_hint()}</p>
+				<div class="mt-2 flex flex-wrap justify-end gap-2">
+					<button type="button" class="btn btn-ghost" onclick={() => (preview = null)}>
+						{m.review_cancel()}
+					</button>
+					<button
+						type="button"
+						class="btn btn-accent"
+						disabled={confirming || !preview.planId || preview.summary.operationCount === 0}
+						onclick={confirmApply}
+					>
+						{confirming ? m.collection_apply_confirming() : m.collection_apply_confirm()}
+					</button>
+				</div>
+			{:else}
+				<div class="flex flex-wrap items-center justify-between gap-3">
+					<p class="text-sm">
+						{#if stagedCount}{m.collection_waiting({ count: stagedCount })}{/if}
+					</p>
+					<div class="flex gap-2">
+						{#if stagedCount}
+							<a class="btn btn-ghost" href="/staged">{m.item_stage_open()}</a>
+							<button
+								type="button"
+								class="btn btn-accent"
+								disabled={previewing || confirming}
+								onclick={previewApply}
+							>
+								{previewing ? m.collection_apply_previewing() : m.collection_apply_preview()}
+							</button>
+						{/if}
+						{#if jobId || errorCode}
+							<button
+								type="button"
+								class="btn btn-ghost"
+								onclick={() => {
+									jobId = null;
+									errorCode = null;
+								}}>{m.collection_apply_close()}</button
+							>
+						{/if}
+					</div>
+				</div>
+			{/if}
+		</section>
 	</div>
-
-	{#if stagedCount === 0}
-		<p class="mt-3 text-sm text-text-muted">{m.collection_apply_nothing_staged()}</p>
-	{/if}
-	{#if errorCode}
-		<p class="mt-3 text-sm text-red-300" role="alert">{errorMessage(errorCode)}</p>
-	{/if}
-
-	{#if preview}
-		<div class="mt-5 rounded-surface border border-accent-900/60 bg-background/50 p-4">
-			<h3 class="text-sm font-semibold">{m.collection_apply_preview_title()}</h3>
-			<p class="mt-1 text-xs text-text-muted">
-				{m.collection_apply_preview_summary({
-					items: preview.summary.actionableItemCount,
-					writes: preview.summary.operationCount,
-					skips: preview.summary.skipCount
-				})}
-			</p>
-			<ul class="mt-3 max-h-64 space-y-2 overflow-y-auto pr-1">
-				{#each preview.items as item (item.target.mediaItemId)}
-					<li class="rounded-surface border border-border bg-surface/70 p-3 text-xs">
-						<p class="font-medium text-text-strong">
-							{titleById.get(item.target.mediaItemId) ?? m.collection_unknown_member()}
-						</p>
-						<div class="mt-2 flex flex-wrap gap-1.5">
-							{#each item.operations as operation (operation.id)}
-								<span class="badge badge-muted">
-									{slotLabel(operation.slot.kind)} · {m.item_history_server()}
-								</span>
-							{/each}
-							{#if item.skips.length}
-								<span class="badge badge-warn">
-									{m.collection_apply_member_skips({ count: item.skips.length })}
-								</span>
-							{/if}
-						</div>
-					</li>
-				{/each}
-			</ul>
-			<p class="mt-3 text-xs text-text-muted">{m.collection_apply_confirm_hint()}</p>
-			<div class="mt-3 flex flex-wrap gap-2">
-				<button
-					type="button"
-					class="btn btn-accent"
-					disabled={confirming || !preview.planId || preview.summary.operationCount === 0}
-					onclick={confirmApply}
-				>
-					{confirming ? m.collection_apply_confirming() : m.collection_apply_confirm()}
-				</button>
-				<button type="button" class="btn btn-ghost" onclick={() => (preview = null)}>
-					{m.review_cancel()}
-				</button>
-			</div>
-		</div>
-	{/if}
-
-	{#if jobId}
-		<div class="mt-5">
-			<JobProgress {jobId} onDone={jobDone} />
-		</div>
-	{/if}
-</section>
+{/if}

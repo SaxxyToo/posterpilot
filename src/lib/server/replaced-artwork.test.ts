@@ -80,8 +80,8 @@ it('lists only replaced artwork and flags picks whose link is dead', async () =>
 });
 
 it('hides an entry once the current artwork is kept', async () => {
-	expect(await dismissReplacedArtwork(database(), 's', 'rev-3')).toBe(false);
-	expect(await dismissReplacedArtwork(database(), 's', 'rev-1')).toBe(true);
+	expect(await dismissReplacedArtwork(database(), 's', ['rev-3'])).toBe(false);
+	expect(await dismissReplacedArtwork(database(), 's', ['rev-1', 'rev-3'])).toBe(true);
 	const entries = await listReplacedArtwork(database(), 's');
 	expect(entries.map((entry) => entry.revisionId)).toEqual(['rev-2']);
 });

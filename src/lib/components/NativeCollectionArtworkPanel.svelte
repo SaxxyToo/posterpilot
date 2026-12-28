@@ -32,11 +32,7 @@
 		entity: {
 			available: boolean;
 			reason:
-				| 'not_native'
-				| 'provider_unknown'
-				| 'server_unavailable'
-				| 'server_scope_mismatch'
-				| null;
+				'not_native' | 'provider_unknown' | 'server_unavailable' | 'server_scope_mismatch' | null;
 		};
 		candidateSource: {
 			available: boolean;
@@ -403,7 +399,6 @@
 				</h2>
 				<p class="mt-1 max-w-3xl text-sm text-text-muted">{m.native_collection_hint()}</p>
 			</div>
-			<span class="badge badge-info">{m.collection_apply_review_first()}</span>
 		</div>
 	</header>
 

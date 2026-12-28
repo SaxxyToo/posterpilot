@@ -13,6 +13,8 @@ import {
 } from '$lib/server/coverage/observations-query';
 import { REVIEW_STATES, type ReviewState } from './state';
 import { reviewStateExpression } from './state-sql';
+import { backgroundWaiting, posterWaiting } from '$lib/server/waiting-picks-sql';
+import { REVIEW_QUEUE_STATES } from '$lib/review-filter';
 import { buildReviewDashboardSummary } from './dashboard-summary';
 import { styleTier, type FranchiseStyle } from '$lib/posters/matching-style';
 import { isRetiredArtworkUrl } from '$lib/posters/retired-links';
@@ -30,6 +32,8 @@ export interface ReviewFilter {
 	librarySectionKey?: string;
 	state?: ReviewState;
 	attention?: boolean;
+	/** Only titles that ask for a decision. */
+	queue?: boolean;
 	type?: 'movie' | 'show';
 	availability?: ReviewAvailability;
 	changedSince?: Date;
@@ -92,7 +96,9 @@ function reviewConditions(filter: ReviewFilter): SQL[] {
 		conditions.push(eq(mediaItems.sectionKey, filter.librarySectionKey));
 	}
 	if (filter.state) conditions.push(eq(reviewStateExpression, filter.state));
-	else if (filter.attention) {
+	else if (filter.queue) {
+		conditions.push(inArray(reviewStateExpression, [...REVIEW_QUEUE_STATES]));
+	} else if (filter.attention) {
 		conditions.push(sql`${reviewStateExpression} not in ('completed', 'ignored')`);
 	}
 	if (filter.type) conditions.push(eq(mediaItems.type, filter.type));
@@ -182,11 +188,8 @@ export async function queryReviewInbox(filter: ReviewFilter, page: ReviewPageOpt
 				lastVerifiedAt: mediaItems.lastVerifiedAt,
 				updatedAt: mediaItems.updatedAt,
 				state: reviewStateExpression,
-				stagedChildCount: sql<number>`(
-					select count(*) from child_selections staged_count
-					where staged_count.media_item_id = ${mediaItems.id}
-						and staged_count.server_instance_id = ${mediaItems.serverInstanceId}
-				)`
+				posterWaiting: sql<number>`${posterWaiting}`,
+				backgroundWaiting: sql<number>`${backgroundWaiting}`
 			})
 			.from(mediaItems)
 			.where(and(...conditions))
@@ -381,6 +384,8 @@ export async function queryReviewInbox(filter: ReviewFilter, page: ReviewPageOpt
 					candidateId: item.selectedBackgroundCandidateId,
 					provider: item.selectedBackgroundProvider
 				}),
+				posterWaiting: item.posterWaiting === 1,
+				backgroundWaiting: item.backgroundWaiting === 1,
 				hasCurrentPoster: item.hasCurrentPoster === 1,
 				hasCurrentBackground: item.hasCurrentBackground === 1
 			},

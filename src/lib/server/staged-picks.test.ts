@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { createClient, type Client } from '@libsql/client';
+import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/libsql';
 import { migrate } from 'drizzle-orm/libsql/migrator';
 import { randomUUID } from 'node:crypto';
@@ -99,6 +100,43 @@ it('lists only picks that differ from what was applied last', async () => {
 		[3, ['poster']],
 		[4, ['poster']]
 	]);
+});
+
+it('flags a partly failed job only while something is still missing', async () => {
+	await addTitle(9, {});
+	await addTitle(1, {
+		resolved: true,
+		selectedPosterUrl: url('a'),
+		selectedBackgroundUrl: url('b')
+	});
+	await applied(1, 'a', 10);
+	const [job] = await database()
+		.insert(schema.jobs)
+		.values({ type: 'apply', serverInstanceId: 's' })
+		.returning();
+	await database()
+		.insert(schema.jobItemOutcomes)
+		.values(
+			(['success', 'failed'] as const).map((status) => ({
+				jobId: job.id,
+				serverInstanceId: 's',
+				mediaItemId: 1,
+				kind: status === 'failed' ? ('background' as const) : ('poster' as const),
+				status
+			}))
+		);
+	const matching = () =>
+		database()
+			.select({ id: schema.mediaItems.id })
+			.from(schema.mediaItems)
+			.where(eq(reviewStateExpression, 'partial_failure'));
+	// Shown and filtered by the same rule.
+	expect(await reviewState(1)).toBe('partial_failure');
+	expect(await matching()).toEqual([{ id: 1 }]);
+	// The backdrop that failed to upload again was already there.
+	await applied(1, 'b', 10, { kind: 'background' });
+	expect(await reviewState(1)).toBe('completed');
+	expect(await matching()).toEqual([]);
 });
 
 it('tells season artwork apart from the title and leaves out picks made in Jellyfin', async () => {

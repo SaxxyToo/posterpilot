@@ -170,15 +170,16 @@ export async function listReplacedArtwork(
 export async function dismissReplacedArtwork(
 	database: Database,
 	serverInstanceId: string,
-	revisionId: string
+	revisionIds: readonly string[]
 ): Promise<boolean> {
 	const current = new Set(
 		(await changedSlots(database, serverInstanceId)).map((slot) => slot.revisionId)
 	);
-	if (!current.has(revisionId)) return false;
+	const accepted = revisionIds.filter((id) => current.has(id));
+	if (!accepted.length) return false;
 	// Entries that are no longer replaced have served their purpose.
 	const kept = (await dismissedRevisions(database)).filter((id) => current.has(id));
-	const value = JSON.stringify([...new Set([...kept, revisionId])]);
+	const value = JSON.stringify([...new Set([...kept, ...accepted])]);
 	await database
 		.insert(settings)
 		.values({ key: DISMISSED_KEY, value })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseReviewFilter } from './review-filter';
+import { clampQueueOffset, isReviewQueue, parseReviewFilter } from './review-filter';
 
 describe('parseReviewFilter', () => {
 	it('normalizes a complete valid server-side query', () => {
@@ -53,5 +53,27 @@ describe('parseReviewFilter', () => {
 			attention: true,
 			state: undefined
 		});
+	});
+});
+
+describe('review queue', () => {
+	it.each(['', 'server=a', 'library=movies&q=alien&type=movie&sort=title&offset=3'])(
+		'shows one title at a time for "%s"',
+		(query) => expect(isReviewQueue(new URLSearchParams(query))).toBe(true)
+	);
+	it.each([
+		'state=staged',
+		'state=all',
+		'attention=1',
+		'coverage=needs_artwork',
+		'job=4',
+		'view=x'
+	])('lists titles for "%s"', (query) =>
+		expect(isReviewQueue(new URLSearchParams(query))).toBe(false)
+	);
+	it('stays on a title after the last one is picked', () => {
+		expect(clampQueueOffset(5, 5)).toBe(4);
+		expect(clampQueueOffset(2, 5)).toBe(2);
+		expect(clampQueueOffset(1, 0)).toBe(0);
 	});
 });

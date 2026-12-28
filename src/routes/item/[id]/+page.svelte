@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { isPickWaiting } from '$lib/posters/waiting';
 	import { providerNoticeText, type ProviderNotice } from '$lib/provider-notice';
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { goto, invalidate, invalidateAll } from '$app/navigation';
 	import type { PosterCandidate } from '$lib/server/db/schema';
 	import type { SetGroups } from '$lib/posters/season-groups';
@@ -86,6 +86,13 @@
 	} from '$lib/review-shortcuts';
 
 	let { data } = $props();
+	const openedItemId = $derived(data.item.id);
+	// Decided when a title is opened: moving the match box after a change to it would
+	// throw away its own confirmation.
+	const matchFirst = $derived.by(() => {
+		void openedItemId;
+		return untrack(() => !data.item.resolved);
+	});
 
 	// svelte-ignore state_referenced_locally
 	let selectedPoster = $state<string | null>(data.item.selectedPosterUrl);
@@ -2111,9 +2118,9 @@
 	></div>
 	<div class="absolute inset-0 bg-gradient-to-r from-background/90 to-transparent"></div>
 
-	<div class="relative flex flex-col gap-5 p-5 sm:flex-row sm:items-end sm:p-7">
+	<div class="relative flex gap-4 p-3 sm:items-end sm:p-5">
 		<div
-			class="w-32 flex-none overflow-hidden rounded-surface border border-border shadow-2xl sm:w-40"
+			class="w-20 flex-none self-start overflow-hidden rounded-surface border border-border shadow-2xl sm:w-28"
 		>
 			{#if data.item.hasCurrentPoster}
 				<img
@@ -2130,13 +2137,15 @@
 
 		<div class="min-w-0 flex-1">
 			{#if data.item.logoUrl}
-				<img
-					src={data.item.logoUrl}
-					alt={data.item.title}
-					class="max-h-24 max-w-[60%] object-contain drop-shadow-lg"
-				/>
+				<h1>
+					<img
+						src={data.item.logoUrl}
+						alt={data.item.title}
+						class="max-h-12 max-w-[70%] object-contain drop-shadow-lg sm:max-h-16"
+					/>
+				</h1>
 			{:else}
-				<h1 class="text-3xl font-bold tracking-tight">{data.item.title}</h1>
+				<h1 class="text-xl font-bold tracking-tight sm:text-3xl">{data.item.title}</h1>
 			{/if}
 
 			{#if metaBits.length}
@@ -2149,20 +2158,16 @@
 				</p>
 			{/if}
 
-			{#if data.item.genres?.length}
-				<div class="mt-2 flex flex-wrap gap-1.5">
-					{#each data.item.genres as g (g)}<span class="chip">{g}</span>{/each}
-				</div>
-			{/if}
-
-			{#if data.item.tagline}
-				<p class="mt-3 text-sm text-text-muted italic">“{data.item.tagline}”</p>
-			{/if}
 			{#if data.item.overview}
-				<p class="mt-2 line-clamp-3 max-w-2xl text-sm text-text-secondary">{data.item.overview}</p>
+				<p class="mt-2 hidden max-w-2xl text-sm text-text-secondary sm:line-clamp-2">
+					{data.item.overview}
+				</p>
 			{/if}
 
-			<div class="mt-4 flex flex-wrap items-center gap-2">
+			<!-- One row that swipes on a phone, so it does not push the artwork down. -->
+			<div
+				class="mt-3 flex items-center gap-2 overflow-x-auto p-0.5 whitespace-nowrap *:shrink-0 sm:flex-wrap"
+			>
 				<button
 					onclick={() => discover()}
 					disabled={busy || !data.item.resolved}
@@ -2173,7 +2178,7 @@
 				{#if suggestions.ids.size > 0}
 					<button
 						type="button"
-						class="btn btn-accent"
+						class="btn btn-ghost"
 						disabled={busy}
 						aria-keyshortcuts="S"
 						onclick={stageSuggestions}>{m.review_stage_suggestion()}</button
@@ -2217,11 +2222,14 @@
 	</div>
 </section>
 
-<ManualTmdbMatch item={data.item} locale={data.locale} />
+{#if matchFirst}
+	<!-- Nothing can be found until the title is matched, so that comes first here. -->
+	<ManualTmdbMatch item={data.item} locale={data.locale} />
+{/if}
 
 {#each shortlistSections as section (section.kind)}
 	{@const titleId = section.kind === 'poster' ? 'shortlist-title' : 'shortlist-background-title'}
-	<section class="mt-6" aria-labelledby={titleId}>
+	<section class="mt-4" aria-labelledby={titleId}>
 		<div class="mb-1 flex flex-wrap items-center gap-3">
 			<h2 id={titleId} class="section-title">{section.title}</h2>
 			{#if section.kind === 'background' && allBackdropCount > section.entries.length}
@@ -2238,7 +2246,7 @@
 				/>
 			{/if}
 		</div>
-		<p class="mb-3 max-w-2xl text-xs text-text-muted">{section.hint}</p>
+		<p class="mb-3 hidden max-w-2xl text-xs text-text-muted sm:block">{section.hint}</p>
 		<PosterShortlist
 			kind={section.kind}
 			entries={section.entries.map(({ candidate, reason, others }) => ({
@@ -2268,94 +2276,6 @@
 		/>
 	</section>
 {/each}
-
-<!-- Destination coverage.
-     Sits directly under the hero because "did my artwork actually land" is the
-     question this page exists to answer, and the artwork history further down
-     answers a different one: what we did, not what is true now.
-
-     Each slot keeps the status the reconciler gave it rather than being folded
-     into a panel-level verdict. -->
-<section class="mt-6" aria-labelledby="artwork-coverage-title">
-	<div class="mb-3 flex flex-wrap items-end justify-between gap-3">
-		<h2 id="artwork-coverage-title" class="section-title mb-0">{m.coverage_filter_label()}</h2>
-		{#if occurrenceReport.reportable}
-			<!-- Only when the title exists more than once. With a single copy there is
-			     nothing "across servers and libraries" to report, and the panels below
-			     already say what happened to it. -->
-			<ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-secondary">
-				{#each occurrenceReport.destinations.filter((entry) => entry.destination === 'server') as entry (entry.destination)}
-					<li><span class="text-text-muted">{entry.destinationLabel}:</span> {entry.label}</li>
-				{/each}
-			</ul>
-		{/if}
-	</div>
-	<div class="grid gap-3">
-		{#each coverageReports as report (report.destination)}
-			<div class="surface p-3">
-				<h3 class="text-xs font-semibold tracking-wide text-text-muted uppercase">
-					{report.label}
-				</h3>
-				{#if report.empty}
-					<!-- Stated, not omitted. A destination that disappears when it holds no
-					     evidence is one the reader never learns to ask about, and its silence
-					     would read as coverage. `missing` is the honest wording for it: it says
-					     PosterPilot did not apply anything here, which is a claim about what we
-					     did — never a claim that the title has no artwork. -->
-					<div class="mt-2"><CoverageBadge status="missing" /></div>
-				{:else}
-					<!-- A show whose every episode was applied has a long slot list, so it
-					     scrolls in place rather than burying the rest of the page — the same
-					     bounded-list treatment the collection and migration panels use. -->
-					<ul class="mt-2 max-h-72 space-y-1.5 overflow-y-auto pr-1">
-						{#each report.slots as slot (slot.key)}
-							<li class="flex flex-wrap items-center justify-between gap-2">
-								<span class="text-xs text-text-secondary">{slot.label}</span>
-								<CoverageBadge status={slot.status} />
-							</li>
-						{/each}
-					</ul>
-				{/if}
-				{#if report.note}
-					<p class="mt-2 text-xs text-text-muted">{report.note}</p>
-				{/if}
-			</div>
-		{/each}
-	</div>
-</section>
-
-{#if data.item.cast?.length}
-	<section class="mt-6">
-		<h2 class="section-title">{m.item_cast()}</h2>
-		<div class="flex gap-4 overflow-x-auto pb-2">
-			{#each data.item.cast as person (person.name)}
-				<div class="w-20 flex-none text-center">
-					<div
-						class="aspect-[2/3] w-20 overflow-hidden rounded-surface border border-border bg-surface"
-					>
-						{#if person.profileUrl}
-							<img
-								src={person.profileUrl}
-								alt={person.name}
-								loading="lazy"
-								class="h-full w-full object-cover"
-							/>
-						{/if}
-					</div>
-					<p class="mt-1 truncate text-xs font-medium text-text-strong" title={person.name}>
-						{person.name}
-					</p>
-					{#if person.character}<p
-							class="truncate text-[10px] text-text-muted"
-							title={person.character}
-						>
-							{person.character}
-						</p>{/if}
-				</div>
-			{/each}
-		</div>
-	</section>
-{/if}
 
 <!-- Artwork browser: tabs by kind, sets as cards -->
 <div id="artwork-compare" tabindex="-1" class="scroll-mt-20 focus-visible:outline-none"></div>
@@ -2717,6 +2637,97 @@
 	<p class="mt-8 pb-4 text-sm text-text-muted">
 		{data.item.resolved ? m.item_no_candidates_resolved() : m.item_no_candidates_unresolved()}
 	</p>
+{/if}
+
+<!-- Destination coverage.
+     Below the artwork, which is what the page is for, and just above the history,
+     which answers a different question: what we did, not what is true now.
+
+     Each slot keeps the status the reconciler gave it rather than being folded
+     into a panel-level verdict. -->
+<section class="mt-6" aria-labelledby="artwork-coverage-title">
+	<div class="mb-3 flex flex-wrap items-end justify-between gap-3">
+		<h2 id="artwork-coverage-title" class="section-title mb-0">{m.coverage_filter_label()}</h2>
+		{#if occurrenceReport.reportable}
+			<!-- Only when the title exists more than once. With a single copy there is
+			     nothing "across servers and libraries" to report, and the panels below
+			     already say what happened to it. -->
+			<ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-secondary">
+				{#each occurrenceReport.destinations.filter((entry) => entry.destination === 'server') as entry (entry.destination)}
+					<li><span class="text-text-muted">{entry.destinationLabel}:</span> {entry.label}</li>
+				{/each}
+			</ul>
+		{/if}
+	</div>
+	<div class="grid gap-3">
+		{#each coverageReports as report (report.destination)}
+			<div class="surface p-3">
+				<h3 class="text-xs font-semibold tracking-wide text-text-muted uppercase">
+					{report.label}
+				</h3>
+				{#if report.empty}
+					<!-- Stated, not omitted. A destination that disappears when it holds no
+					     evidence is one the reader never learns to ask about, and its silence
+					     would read as coverage. `missing` is the honest wording for it: it says
+					     PosterPilot did not apply anything here, which is a claim about what we
+					     did — never a claim that the title has no artwork. -->
+					<div class="mt-2"><CoverageBadge status="missing" /></div>
+				{:else}
+					<!-- A show whose every episode was applied has a long slot list, so it
+					     scrolls in place rather than burying the rest of the page — the same
+					     bounded-list treatment the collection and migration panels use. -->
+					<ul class="mt-2 max-h-72 space-y-1.5 overflow-y-auto pr-1">
+						{#each report.slots as slot (slot.key)}
+							<li class="flex flex-wrap items-center justify-between gap-2">
+								<span class="text-xs text-text-secondary">{slot.label}</span>
+								<CoverageBadge status={slot.status} />
+							</li>
+						{/each}
+					</ul>
+				{/if}
+				{#if report.note}
+					<p class="mt-2 text-xs text-text-muted">{report.note}</p>
+				{/if}
+			</div>
+		{/each}
+	</div>
+</section>
+
+{#if data.item.cast?.length}
+	<section class="mt-6">
+		<h2 class="section-title">{m.item_cast()}</h2>
+		<div class="flex gap-4 overflow-x-auto pb-2">
+			{#each data.item.cast as person (person.name)}
+				<div class="w-20 flex-none text-center">
+					<div
+						class="aspect-[2/3] w-20 overflow-hidden rounded-surface border border-border bg-surface"
+					>
+						{#if person.profileUrl}
+							<img
+								src={person.profileUrl}
+								alt={person.name}
+								loading="lazy"
+								class="h-full w-full object-cover"
+							/>
+						{/if}
+					</div>
+					<p class="mt-1 truncate text-xs font-medium text-text-strong" title={person.name}>
+						{person.name}
+					</p>
+					{#if person.character}<p
+							class="truncate text-[10px] text-text-muted"
+							title={person.character}
+						>
+							{person.character}
+						</p>{/if}
+				</div>
+			{/each}
+		</div>
+	</section>
+{/if}
+
+{#if !matchFirst}
+	<ManualTmdbMatch item={data.item} locale={data.locale} />
 {/if}
 
 <div class="pb-28">

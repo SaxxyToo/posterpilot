@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { CollectionSource } from '$lib/collections/arrange';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { invalidateAll } from '$app/navigation';
 	import CollectionApplyPanel from '$lib/components/CollectionApplyPanel.svelte';
 	import CollectionHistoryPanel from '$lib/components/CollectionHistoryPanel.svelte';
@@ -43,6 +44,12 @@
 		const known = new Set(suggested.map(({ candidateId }) => candidateId));
 		const rest = kind === 'poster' ? (data.picker.fillers[id] ?? []) : [];
 		return [...suggested, ...rest.filter(({ candidateId }) => !known.has(candidateId))];
+	}
+
+	/** Titles whose choices are showing. Closed ones do not load any. */
+	const openTitles = new SvelteSet<number>();
+	function toggleTitle(id: number) {
+		if (!openTitles.delete(id)) openTitles.add(id);
 	}
 
 	let busy = $state(false);
@@ -153,10 +160,10 @@
 	<title>{data.collection.name} · {m.collections_title()} · {m.app_name()}</title>
 </svelte:head>
 
-<div class={waiting.length ? 'pb-24' : ''}>
+<div class="pb-24">
 	<a class="btn btn-ghost mb-4" href="/collections">← {m.collections_back()}</a>
 
-	<header class="surface relative overflow-hidden px-5 py-10 sm:px-8 sm:py-14">
+	<header class="surface relative overflow-hidden px-5 py-5 sm:px-8 sm:py-7">
 		{#if heroMember?.background.current.available}
 			<img
 				src={currentArtworkUrl(heroMember, 'background')}
@@ -172,14 +179,14 @@
 		></div>
 		<div class="relative max-w-3xl">
 			<span class="badge badge-muted">◎ {sourceLabel(data.collection.source)}</span>
-			<h1 class="mt-3 text-3xl font-bold tracking-tight sm:text-5xl">{data.collection.name}</h1>
-			<p class="mt-3 text-sm text-text-secondary">
+			<h1 class="mt-2 text-2xl font-bold tracking-tight sm:text-4xl">{data.collection.name}</h1>
+			<p class="mt-2 text-sm text-text-secondary">
 				{m.collections_members_summary({
 					local: members.length,
 					unavailable: data.collection.unavailableMembers.length
 				})}
 			</p>
-			<p class="mt-5 max-w-2xl text-sm leading-6 text-text-secondary">{m.collection_intro()}</p>
+			<p class="mt-2 max-w-2xl text-sm text-text-secondary">{m.collection_intro()}</p>
 		</div>
 	</header>
 
@@ -277,127 +284,161 @@
 				{m.collection_no_local_members()}
 			</p>
 		{/if}
-		<div class="space-y-4">
+		<div class="space-y-2">
 			{#each members as member (member.id)}
 				{@const choices = data.picker.titles[member.id]}
-				<article class="surface p-4" aria-labelledby={`title-${member.id}`}>
-					<div class="mb-3 flex flex-wrap items-center gap-3">
-						<h3 id={`title-${member.id}`} class="font-semibold">
-							{member.title}
-							{#if member.year}<span class="font-normal text-text-muted">({member.year})</span>{/if}
+				{@const isWaiting = waiting.includes(member.id)}
+				{@const isOpen = openTitles.has(member.id)}
+				<article class="surface" aria-labelledby={`title-${member.id}`}>
+					<div class="flex items-center gap-3 p-2 pr-3">
+						<h3 class="min-w-0 flex-1">
+							<button
+								type="button"
+								class="flex w-full items-center gap-3 rounded-control text-left"
+								aria-expanded={isOpen}
+								aria-label={m.collection_choose_title({ title: member.title })}
+								onclick={() => toggleTitle(member.id)}
+							>
+								{#each [{ kind: 'poster' as const, artwork: member.poster, shape: 'h-15 w-10' }, { kind: 'background' as const, artwork: member.background, shape: 'hidden h-15 w-27 sm:block' }] as slot (slot.kind)}
+									{@const picked = isWaiting ? choices?.[slot.kind].pickedUrl : null}
+									{@const src = picked
+										? thumb(picked)
+										: slot.artwork.current.available
+											? currentArtworkUrl(member, slot.kind)
+											: null}
+									<span
+										class="{slot.shape} flex-none overflow-hidden rounded-control border bg-background {picked
+											? 'border-accent-500'
+											: 'border-border'}"
+									>
+										{#if src}
+											<img {src} alt="" loading="lazy" class="h-full w-full object-cover" />
+										{/if}
+									</span>
+								{/each}
+								<span class="min-w-0 flex-1">
+									<span id={`title-${member.id}`} class="block font-semibold">
+										{member.title}
+										{#if member.year}<span class="font-normal text-text-muted">({member.year})</span
+											>{/if}
+									</span>
+									{#if isWaiting}
+										<span class="badge badge-info mt-1">{m.collection_waiting_badge()}</span>
+									{/if}
+								</span>
+								<span
+									aria-hidden="true"
+									class="text-text-muted transition-transform motion-reduce:transition-none {isOpen
+										? 'rotate-180'
+										: ''}">▾</span
+								>
+							</button>
 						</h3>
-						{#if waiting.includes(member.id)}
-							<span class="badge badge-info">{m.collection_waiting_badge()}</span>
-						{/if}
 						<a
-							class="btn btn-ghost ml-auto px-2 py-1 text-xs"
+							class="btn btn-ghost px-2 py-1 text-xs"
 							href={`/item/${member.id}`}
 							aria-label={m.collection_open_title_label({ title: member.title })}
 							>{m.collection_open_title()}</a
 						>
 					</div>
-					<div class="grid gap-5 xl:grid-cols-2">
-						{#each [{ kind: 'poster' as const, label: m.collection_poster(), artwork: member.poster }, { kind: 'background' as const, label: m.collection_background(), artwork: member.background }] as slot (slot.kind)}
-							{@const choice = choices?.[slot.kind]}
-							{@const listed = choice?.options.some(
-								(option) => option.picked || option.others.some((other) => other.picked)
-							)}
-							<section
-								class="min-w-0"
-								aria-label={m.collection_member_slot({ title: member.title, slot: slot.label })}
-							>
-								<div class="flex gap-3">
-									{#each [{ label: m.collection_current(), src: slot.artwork.current.available ? currentArtworkUrl(member, slot.kind) : null }, ...(choice?.pickedUrl && !listed ? [{ label: m.collection_picked_label(), src: thumb(choice.pickedUrl) }] : [])] as image (image.label)}
-										<figure
-											class="flex-none p-1 {slot.kind === 'poster'
-												? 'w-20 sm:w-28'
-												: 'w-28 sm:w-48'}"
-										>
-											<div
-												class="overflow-hidden rounded-control border border-border bg-background {slot.kind ===
-												'poster'
-													? 'aspect-[2/3]'
-													: 'aspect-video'}"
-											>
-												{#if image.src}
-													<img
-														src={image.src}
-														alt={`${slot.label}: ${image.label}`}
-														loading="lazy"
-														class="h-full w-full object-cover"
+					{#if isOpen}
+						<div class="border-t border-border p-4">
+							<div class="grid gap-5 xl:grid-cols-2">
+								{#each [{ kind: 'poster' as const, label: m.collection_poster(), artwork: member.poster }, { kind: 'background' as const, label: m.collection_background(), artwork: member.background }] as slot (slot.kind)}
+									{@const choice = choices?.[slot.kind]}
+									{@const listed = choice?.options.some(
+										(option) => option.picked || option.others.some((other) => other.picked)
+									)}
+									<section
+										class="min-w-0"
+										aria-label={m.collection_member_slot({ title: member.title, slot: slot.label })}
+									>
+										<div class="flex gap-3">
+											{#each [{ label: m.collection_current(), src: slot.artwork.current.available ? currentArtworkUrl(member, slot.kind) : null }, ...(choice?.pickedUrl && !listed ? [{ label: m.collection_picked_label(), src: thumb(choice.pickedUrl) }] : [])] as image (image.label)}
+												<figure
+													class="flex-none p-1 {slot.kind === 'poster'
+														? 'w-20 sm:w-28'
+														: 'w-28 sm:w-48'}"
+												>
+													<div
+														class="overflow-hidden rounded-control border border-border bg-background {slot.kind ===
+														'poster'
+															? 'aspect-[2/3]'
+															: 'aspect-video'}"
+													>
+														{#if image.src}
+															<img
+																src={image.src}
+																alt={`${slot.label}: ${image.label}`}
+																loading="lazy"
+																class="h-full w-full object-cover"
+															/>
+														{:else}
+															<span
+																class="flex h-full items-center justify-center p-2 text-center text-[11px] text-text-muted"
+																>{m.collection_no_artwork()}</span
+															>
+														{/if}
+													</div>
+													<figcaption class="mt-1 text-xs text-text-secondary">
+														{slot.label} · {image.label}
+													</figcaption>
+												</figure>
+											{/each}
+											<div class="min-w-0 flex-1 border-l border-border pl-3">
+												{#if choice?.options.length}
+													<PosterShortlist
+														small
+														kind={slot.kind}
+														entries={choice.options.map((option) => ({
+															id: option.candidateId,
+															src: thumb(option.url),
+															author: option.author,
+															provider: option.provider,
+															reason: option.reason,
+															picked: option.picked,
+															votes: option.votes,
+															rating: option.rating,
+															others: option.others.map((other) => ({
+																id: other.candidateId,
+																src: thumb(other.url),
+																picked: other.picked,
+																votes: other.votes,
+																rating: other.rating
+															}))
+														}))}
+														disabled={busy}
+														onPick={(id) => pickForTitle(member, slot.kind, id)}
 													/>
 												{:else}
-													<span
-														class="flex h-full items-center justify-center p-2 text-center text-[11px] text-text-muted"
-														>{m.collection_no_artwork()}</span
-													>
+													<p class="p-2 text-xs text-text-muted">{m.collection_no_options()}</p>
 												{/if}
 											</div>
-											<figcaption class="mt-1 text-xs text-text-secondary">
-												{slot.label} · {image.label}
-											</figcaption>
-										</figure>
-									{/each}
-									<div class="min-w-0 flex-1 border-l border-border pl-3">
-										{#if choice?.options.length}
-											<PosterShortlist
-												small
-												kind={slot.kind}
-												entries={choice.options.map((option) => ({
-													id: option.candidateId,
-													src: thumb(option.url),
-													author: option.author,
-													provider: option.provider,
-													reason: option.reason,
-													picked: option.picked,
-													votes: option.votes,
-													rating: option.rating,
-													others: option.others.map((other) => ({
-														id: other.candidateId,
-														src: thumb(other.url),
-														picked: other.picked,
-														votes: other.votes,
-														rating: other.rating
-													}))
-												}))}
+										</div>
+										{#if choice?.pickedUrl}
+											<button
+												type="button"
+												class="btn btn-ghost mt-2 px-2 py-1 text-xs"
 												disabled={busy}
-												onPick={(id) => pickForTitle(member, slot.kind, id)}
-											/>
-										{:else}
-											<p class="p-2 text-xs text-text-muted">{m.collection_no_options()}</p>
+												aria-label={m.collection_unpick_label({
+													title: member.title,
+													slot: slot.label
+												})}
+												onclick={() => clearForTitle(member, slot.kind)}
+												>{m.collection_unpick()}</button
+											>
 										{/if}
-									</div>
-								</div>
-								{#if choice?.pickedUrl}
-									<button
-										type="button"
-										class="btn btn-ghost mt-2 px-2 py-1 text-xs"
-										disabled={busy}
-										aria-label={m.collection_unpick_label({
-											title: member.title,
-											slot: slot.label
-										})}
-										onclick={() => clearForTitle(member, slot.kind)}>{m.collection_unpick()}</button
-									>
-								{/if}
-							</section>
-						{/each}
-					</div>
+									</section>
+								{/each}
+							</div>
+						</div>
+					{/if}
 				</article>
 			{/each}
 		</div>
 	</section>
 
 	<div class="mt-8 space-y-6">
-		<div id="apply" class="scroll-mt-20">
-			<CollectionApplyPanel
-				collectionId={data.collection.id}
-				members={members.map((member) => ({ id: member.id, title: member.title }))}
-				stagedCount={waiting.length}
-				{selectionRevision}
-				onChanged={() => invalidateAll()}
-			/>
-		</div>
 		<NativeCollectionArtworkPanel
 			collectionId={data.collection.id}
 			locale={data.locale}
@@ -436,16 +477,12 @@
 	{/if}
 </div>
 
-{#if waiting.length}
-	<div
-		class="fixed inset-x-0 bottom-0 z-30 border-t border-accent-900/40 bg-background/95 backdrop-blur"
-	>
-		<div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-			<p class="text-sm">{m.collection_waiting({ count: waiting.length })}</p>
-			<div class="flex gap-2">
-				<a class="btn btn-ghost" href="/staged">{m.item_stage_open()}</a>
-				<a class="btn btn-accent" href="#apply">{m.collection_go_apply()}</a>
-			</div>
-		</div>
-	</div>
-{/if}
+{#key data.collection.id}
+	<CollectionApplyPanel
+		collectionId={data.collection.id}
+		members={members.map((member) => ({ id: member.id, title: member.title }))}
+		stagedCount={waiting.length}
+		{selectionRevision}
+		onChanged={() => invalidateAll()}
+	/>
+{/key}

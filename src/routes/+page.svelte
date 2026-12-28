@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { SvelteSet } from 'svelte/reactivity';
 	import ArtworkStorageNotice from '$lib/components/ArtworkStorageNotice.svelte';
+	import { libraryName } from '$lib/library-name';
 	import ReplacedArtworkNotice from '$lib/components/ReplacedArtworkNotice.svelte';
 	import JobDetails from '$lib/components/JobDetails.svelte';
 	import JobProgress from '$lib/components/JobProgress.svelte';
@@ -268,7 +269,7 @@
 			<h2 id="dashboard-next-actions" class="section-title">{m.dashboard_next_actions()}</h2>
 			<p class="mt-1 text-xs text-text-muted">{m.dashboard_next_actions_hint()}</p>
 		</div>
-		<a class="text-xs text-text-muted hover:text-accent-200" href={reviewUrl({ attention: true })}>
+		<a class="text-xs text-text-muted hover:text-accent-200" href={reviewUrl({})}>
 			{m.dashboard_open_review()} →
 		</a>
 	</div>
@@ -328,9 +329,11 @@
 					class="chip hover:border-border-hover"
 					href={reviewUrl({ library: library.sectionKey, attention: true })}
 				>
-					{library.sectionKey} · {m.dashboard_actionable_count({
-						count: library.actionable
-					})}{#if library.exceptions > 0}
+					{libraryName(data.libraryNames, library.sectionKey, m.review_library())} · {m.dashboard_actionable_count(
+						{
+							count: library.actionable
+						}
+					)}{#if library.exceptions > 0}
 						· {m.dashboard_exception_count({ count: library.exceptions })}{/if}
 				</a>
 			{/each}

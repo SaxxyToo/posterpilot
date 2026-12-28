@@ -14,6 +14,7 @@ export type ReviewState = (typeof REVIEW_STATES)[number];
 
 export interface ReviewFacts {
 	ignored: boolean;
+	/** Part of the last job failed. Only matters while something is still waiting. */
 	partialFailure: boolean;
 	externallyChanged: boolean;
 	/** A pick that is not applied yet. */
@@ -29,7 +30,7 @@ export interface ReviewFacts {
 /** One deterministic actionable state, ordered from exceptions to ordinary work. */
 export function deriveReviewState(facts: ReviewFacts): ReviewState {
 	if (facts.ignored) return 'ignored';
-	if (facts.partialFailure) return 'partial_failure';
+	if (facts.partialFailure && facts.hasStagedSelection) return 'partial_failure';
 	if (facts.externallyChanged) return 'externally_changed';
 	if (facts.hasStagedSelection) return 'staged';
 	if (!facts.resolved) return 'unresolved';

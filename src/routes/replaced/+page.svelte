@@ -2,11 +2,13 @@
 	import { invalidateAll } from '$app/navigation';
 	import { applyStoredPicks, postJson } from '$lib/apply-stored';
 	import { SvelteSet } from 'svelte/reactivity';
+	import { groupReplaced } from '$lib/replaced-groups';
 	import JobProgress from '$lib/components/JobProgress.svelte';
 	import { m } from '$lib/paraglide/messages';
 
 	let { data } = $props();
 
+	const groups = $derived(groupReplaced(data.replaced));
 	const usable = $derived(data.replaced.filter((entry) => !entry.problem));
 	// Everything that can be fixed starts ticked: re-applying all of it is the usual wish.
 	const unticked = new SvelteSet<string>();
@@ -28,6 +30,15 @@
 		const episode = entry.episode === null ? '' : `E${String(entry.episode).padStart(2, '0')}`;
 		return `${kind} · S${season}${episode}`;
 	}
+
+	/** What one card stands for: a single slot, or how many of a kind share a problem. */
+	const groupLabel = (group: (typeof groups)[number]) =>
+		group.entries.length === 1
+			? slotLabel(group.first)
+			: m.replaced_group({
+					kind: slotLabel({ ...group.first, season: null }),
+					count: group.entries.length
+				});
 
 	function toggle(id: string): void {
 		if (!unticked.delete(id)) unticked.add(id);
@@ -59,9 +70,11 @@
 			if (!jobId) error = m.replaced_nothing();
 		});
 
-	const keepCurrent = (revisionId: string) =>
+	const keepCurrent = (group: (typeof groups)[number]) =>
 		run(async () => {
-			await postJson('/api/replaced-artwork/dismiss', { revisionId });
+			await postJson('/api/replaced-artwork/dismiss', {
+				revisionIds: group.entries.map((entry) => entry.revisionId)
+			});
 			await invalidateAll();
 		});
 </script>
@@ -81,9 +94,10 @@
 {:else}
 	{#if usable.length}
 		<div class="mt-6 flex flex-wrap items-center gap-4">
-			<label class="flex items-center gap-2 text-sm">
+			<label class="flex min-h-6 items-center gap-2 text-sm">
 				<input
 					type="checkbox"
+					class="size-6 flex-none"
 					checked={chosen.length === usable.length}
 					indeterminate={chosen.length > 0 && chosen.length < usable.length}
 					onchange={toggleAll}
@@ -101,7 +115,9 @@
 	{/if}
 
 	<ul class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-		{#each data.replaced as entry (entry.revisionId)}
+		{#each groups as group (group.key)}
+			{@const entry = group.first}
+			{@const label = groupLabel(group)}
 			{@const name = entry.year ? `${entry.title} (${entry.year})` : entry.title}
 			{@const shape = entry.kind === 'poster' ? 'aspect-[2/3]' : 'aspect-video'}
 			<li class="surface flex flex-col gap-3 p-4">
@@ -109,8 +125,8 @@
 					{#if !entry.problem}
 						<input
 							type="checkbox"
-							class="mt-1"
-							aria-label={m.replaced_select({ title: `${name}, ${slotLabel(entry)}` })}
+							class="size-6 flex-none"
+							aria-label={m.replaced_select({ title: `${name}, ${label}` })}
 							checked={!unticked.has(entry.revisionId)}
 							onchange={() => toggle(entry.revisionId)}
 						/>
@@ -118,12 +134,13 @@
 					<div class="min-w-0">
 						<a
 							href={`/item/${entry.mediaItemId}?returnTo=/replaced`}
-							class="text-sm font-semibold hover:underline">{name}</a
+							class="inline-flex min-h-6 items-center text-sm font-semibold hover:underline"
+							>{name}</a
 						>
-						<p class="text-xs text-text-muted">{slotLabel(entry)}</p>
+						<p class="text-xs text-text-muted">{label}</p>
 					</div>
 				</div>
-				<div class="grid grid-cols-2 gap-3">
+				<div class="grid grid-cols-2 gap-3 {group.entries.length > 1 ? 'hidden' : ''}">
 					<figure>
 						<div class="{shape} overflow-hidden rounded-control bg-surface-raised">
 							{#if entry.pickUrl}
@@ -164,8 +181,8 @@
 					type="button"
 					class="btn btn-ghost mt-auto self-start px-3 py-1 text-xs"
 					disabled={busy}
-					aria-label={m.replaced_keep_label({ title: `${name}, ${slotLabel(entry)}` })}
-					onclick={() => keepCurrent(entry.revisionId)}>{m.replaced_keep()}</button
+					aria-label={m.replaced_keep_label({ title: `${name}, ${label}` })}
+					onclick={() => keepCurrent(group)}>{m.replaced_keep()}</button
 				>
 			</li>
 		{/each}

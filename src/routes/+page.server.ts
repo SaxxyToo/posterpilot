@@ -1,7 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { getJob, getStats, listActiveJobs, listJobs } from '$lib/server/queries';
-import { resolveConfig } from '$lib/server/config';
+import { getCachedLibraries, resolveConfig } from '$lib/server/config';
 import { isSetupDismissed } from '$lib/server/setup-state';
 import { getActiveServerInstance } from '$lib/server/server-instances';
 import { getReviewDashboardSummary } from '$lib/server/review';
@@ -32,18 +32,20 @@ export const load: PageServerLoad = async ({ url }) => {
 		parsedJobId !== null && Number.isSafeInteger(parsedJobId) && parsedJobId > 0
 			? parsedJobId
 			: null;
-	const [stats, activeJobsList, recentJobCandidates, focusedJob, review] = await Promise.all([
-		activeServerInstance ? getStats(activeServerInstance.id) : Promise.resolve(emptyStats),
-		// All pending/running jobs get live progress + cancel on the dashboard.
-		activeServerInstance ? listActiveJobs(activeServerInstance.id) : Promise.resolve([]),
-		activeServerInstance ? listJobs(16, activeServerInstance.id) : Promise.resolve([]),
-		activeServerInstance && focusedJobId
-			? getJob(focusedJobId, activeServerInstance.id)
-			: Promise.resolve(null),
-		activeServerInstance
-			? getReviewDashboardSummary(activeServerInstance.id)
-			: Promise.resolve(buildReviewDashboardSummary([], [], 0))
-	]);
+	const [stats, activeJobsList, recentJobCandidates, focusedJob, review, libraryNames] =
+		await Promise.all([
+			activeServerInstance ? getStats(activeServerInstance.id) : Promise.resolve(emptyStats),
+			// All pending/running jobs get live progress + cancel on the dashboard.
+			activeServerInstance ? listActiveJobs(activeServerInstance.id) : Promise.resolve([]),
+			activeServerInstance ? listJobs(16, activeServerInstance.id) : Promise.resolve([]),
+			activeServerInstance && focusedJobId
+				? getJob(focusedJobId, activeServerInstance.id)
+				: Promise.resolve(null),
+			activeServerInstance
+				? getReviewDashboardSummary(activeServerInstance.id)
+				: Promise.resolve(buildReviewDashboardSummary([], [], 0)),
+			activeServerInstance ? getCachedLibraries(activeServerInstance.id) : Promise.resolve([])
+		]);
 	const activeJobIds = new Set(activeJobsList.map((job) => job.id));
 	const jobs = recentJobCandidates.filter((job) => !activeJobIds.has(job.id)).slice(0, 8);
 	if (
@@ -58,6 +60,7 @@ export const load: PageServerLoad = async ({ url }) => {
 		activeJobsList,
 		jobs,
 		review,
+		libraryNames,
 		activeServerInstanceId: activeServerInstance?.id ?? null
 	};
 };

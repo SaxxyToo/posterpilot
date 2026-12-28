@@ -71,7 +71,13 @@ searched, ready to review; nothing is applied.
 
 ## Work from the Review inbox
 
-**Review** is the fastest title-by-title workflow. It derives actionable states for
+**Review** shows one title at a time: those with artwork to choose from, no match yet,
+artwork that changed in Jellyfin, or an apply that partly failed. Pick a poster and the
+next title opens; **Take back** undoes the last pick. **Skip** leaves a title for later and
+**Keep current** marks it as done without changing anything. On a keyboard, 1–9 pick,
+J skips, K goes back and R keeps the current artwork. Picks wait on the **Staged** page.
+
+Choosing a state or a coverage filter shows a list instead. Review derives states for
 new, unresolved, no-candidate, suggestion-ready, staged, partially failed, externally
 changed, ignored, and completed items. Filter by server/library/type/state/provider,
 search, choose a deterministic sort, or save the current filter as a named view.
