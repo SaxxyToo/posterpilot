@@ -19,13 +19,6 @@
 	const heroMember = $derived(
 		members.find((member) => member.background.current.available) ?? members[0]
 	);
-	const stagedCount = $derived(
-		members.reduce(
-			(count, member) =>
-				count + Number(member.poster.staged.available) + Number(member.background.staged.available),
-			0
-		)
-	);
 	const selectionRevision = $derived(
 		members
 			.map(
@@ -400,7 +393,7 @@
 			<CollectionApplyPanel
 				collectionId={data.collection.id}
 				members={members.map((member) => ({ id: member.id, title: member.title }))}
-				{stagedCount}
+				stagedCount={waiting.length}
 				{selectionRevision}
 				onChanged={() => invalidateAll()}
 			/>

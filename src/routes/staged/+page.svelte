@@ -52,7 +52,10 @@
 
 	const apply = () =>
 		run(async () => {
-			jobId = await applyStoredPicks(chosen.map((title) => title.mediaItemId));
+			jobId = await applyStoredPicks(
+				chosen.map((title) => title.mediaItemId),
+				'waiting'
+			);
 			if (!jobId) error = m.replaced_nothing();
 		});
 

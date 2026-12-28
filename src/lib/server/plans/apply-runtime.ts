@@ -61,8 +61,12 @@ export async function resolveDatabaseApplyTargets(
 	return resolveScopedApplyTargets(db, itemIds, expectedServerInstanceId);
 }
 
-export async function previewDatabaseArtworkApply(request: PlanArtworkApplyRequest) {
+export async function previewDatabaseArtworkApply(
+	request: PlanArtworkApplyRequest,
+	{ onlyWaiting = false }: { onlyWaiting?: boolean } = {}
+) {
 	const planner = createDatabaseApplyPlanner({
+		onlyWaiting,
 		resolveDestinationSlots: createApplyDestinationResolver({
 			serverRegistry: databaseServerRegistry
 		})

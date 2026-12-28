@@ -7,7 +7,12 @@ import {
 	mediaItems,
 	posterCandidates
 } from '$lib/server/db/schema';
-import { jellyfinPickCheck, type PickSlot } from '$lib/server/jellyfin-picker/picks';
+import {
+	jellyfinPickCheck,
+	jellyfinPicksFor,
+	type PickSlot
+} from '$lib/server/jellyfin-picker/picks';
+import { pickSlotKey as slotKey, type PicksInPlace } from '$lib/posters/waiting';
 import { isRetiredArtworkUrl } from '$lib/posters/retired-links';
 
 type Database = LibSQLDatabase<typeof schema>;
@@ -29,8 +34,55 @@ export interface StagedTitle {
 	problem: 'ignored' | 'retired_link' | null;
 }
 
-const slotKey = (slot: Omit<PickSlot, 'mediaItemId'>) =>
-	`${slot.kind}:${slot.season ?? ''}:${slot.episode ?? ''}`;
+/** What was applied last to each slot, by `<title id>:<slot key>`. */
+async function loadLastApplied(
+	database: Database,
+	serverInstanceId: string,
+	mediaItemId?: number
+): Promise<Map<string, string>> {
+	const applied = await database
+		.select({
+			mediaItemId: appliedPosters.mediaItemId,
+			kind: appliedPosters.kind,
+			season: appliedPosters.season,
+			episode: appliedPosters.episode,
+			url: appliedPosters.url
+		})
+		.from(appliedPosters)
+		.where(
+			and(
+				eq(appliedPosters.serverInstanceId, serverInstanceId),
+				eq(appliedPosters.status, 'success'),
+				mediaItemId === undefined ? undefined : eq(appliedPosters.mediaItemId, mediaItemId)
+			)
+		)
+		.orderBy(asc(appliedPosters.appliedAt), asc(appliedPosters.id));
+	// Oldest first, so the last write per slot is what was applied most recently.
+	const last = new Map<string, string>();
+	for (const { mediaItemId: id, kind, season, episode, url } of applied) {
+		last.set(`${id}:${slotKey({ kind: kind ?? 'poster', season, episode })}`, url);
+	}
+	return last;
+}
+
+/**
+ * Addresses already in place for one title, by slot: what was applied last, and what was
+ * chosen in Jellyfin. A pick with any other address is still waiting.
+ */
+export async function loadPicksInPlace(
+	database: Database,
+	serverInstanceId: string,
+	mediaItemId: number
+): Promise<PicksInPlace> {
+	const [applied, jellyfin] = await Promise.all([
+		loadLastApplied(database, serverInstanceId, mediaItemId),
+		jellyfinPicksFor(database, mediaItemId)
+	]);
+	const inPlace: PicksInPlace = {};
+	for (const [key, url] of applied) (inPlace[key.slice(key.indexOf(':') + 1)] ??= []).push(url);
+	for (const [key, url] of Object.entries(jellyfin)) (inPlace[key] ??= []).push(url);
+	return inPlace;
+}
 
 /**
  * Titles with a saved pick that is not what was last applied. A pick stays saved after it is
@@ -74,30 +126,10 @@ export async function listStagedTitles(
 	]);
 	if (!items.length) return [];
 
-	const [applied, chosenInJellyfin] = await Promise.all([
-		database
-			.select({
-				mediaItemId: appliedPosters.mediaItemId,
-				kind: appliedPosters.kind,
-				season: appliedPosters.season,
-				episode: appliedPosters.episode,
-				url: appliedPosters.url
-			})
-			.from(appliedPosters)
-			.where(
-				and(
-					eq(appliedPosters.serverInstanceId, serverInstanceId),
-					eq(appliedPosters.status, 'success')
-				)
-			)
-			.orderBy(asc(appliedPosters.appliedAt), asc(appliedPosters.id)),
+	const [lastApplied, chosenInJellyfin] = await Promise.all([
+		loadLastApplied(database, serverInstanceId),
 		jellyfinPickCheck(database)
 	]);
-	// Oldest first, so the last write per slot is what was applied most recently.
-	const lastApplied = new Map<string, string>();
-	for (const { mediaItemId, kind, season, episode, url } of applied) {
-		lastApplied.set(`${mediaItemId}:${slotKey({ kind: kind ?? 'poster', season, episode })}`, url);
-	}
 	const childrenByItem = Map.groupBy(children, (row) => row.mediaItemId);
 
 	const waiting = items.flatMap((item) => {

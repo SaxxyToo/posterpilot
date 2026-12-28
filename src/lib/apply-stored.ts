@@ -8,9 +8,20 @@ async function post(url: string, body: unknown) {
 	return response.json();
 }
 
-/** Apply every pick saved for these titles. Null when there was nothing to apply. */
-export async function applyStoredPicks(itemIds: number[]): Promise<number | null> {
-	const plan = await post('/api/apply/preview', { itemIds, method: 'server', selection: 'stored' });
+/**
+ * Apply the picks saved for these titles: only the waiting ones, or `all` to write applied
+ * ones again. Null when there was nothing to apply.
+ */
+export async function applyStoredPicks(
+	itemIds: number[],
+	which: 'waiting' | 'all'
+): Promise<number | null> {
+	const plan = await post('/api/apply/preview', {
+		itemIds,
+		method: 'server',
+		selection: 'stored',
+		onlyWaiting: which === 'waiting'
+	});
 	if (!plan.planId) return null;
 	return (await post('/api/apply', { planId: plan.planId, digest: plan.digest })).jobId;
 }

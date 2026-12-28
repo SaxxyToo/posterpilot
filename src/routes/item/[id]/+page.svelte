@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isPickWaiting } from '$lib/posters/waiting';
 	import { providerNoticeText, type ProviderNotice } from '$lib/provider-notice';
 	import { onMount, tick } from 'svelte';
 	import { goto, invalidate, invalidateAll } from '$app/navigation';
@@ -261,9 +262,16 @@
 	const stagedEpisodes = $derived(
 		Object.keys(childSel).filter((k) => k.startsWith('title_card:')).length
 	);
-	/** Everything the next apply would write: root artwork plus staged seasons and episodes. */
-	const stagedPieces = $derived(
-		(selectedPoster ? 1 : 0) + (selectedBackground ? 1 : 0) + stagedSeasons + stagedEpisodes
+	const root = (kind: string) => ({ kind, season: null, episode: null });
+	const posterWaiting = $derived(isPickWaiting(data.picksInPlace, root('poster'), selectedPoster));
+	const backgroundWaiting = $derived(
+		isPickWaiting(data.picksInPlace, root('background'), selectedBackground)
+	);
+	/** Picks that are not applied yet: what the next apply writes. */
+	const waitingPieces = $derived(
+		Number(posterWaiting) +
+			Number(backgroundWaiting) +
+			Object.entries(childSel).filter(([key, url]) => !data.picksInPlace[key]?.includes(url)).length
 	);
 	const hasStaged = $derived(
 		Boolean(selectedPoster) ||
@@ -1474,14 +1482,10 @@
 	 * to the next title during a review.
 	 */
 	async function stageForLater() {
-		if (busy || finishingAdvance || !hasStaged) return;
+		if (busy || finishingAdvance || !waitingPieces) return;
 		busy = true;
 		try {
 			await invalidate('app:staged');
-			if (!data.stagedIds.includes(data.item.id)) {
-				setMessage(m.item_stage_already_applied());
-				return;
-			}
 			if (data.reviewNavigation) {
 				await goto(reviewAdvanceTarget(data.reviewNavigation, data.returnTo) ?? data.returnTo);
 				return;
@@ -1512,7 +1516,11 @@
 			const res = await fetch(`/api/items/${data.item.id}/apply`, {
 				method: 'POST',
 				headers: jsonHeaders,
-				body: JSON.stringify({ method: 'server' })
+				// Finishing a review checks every saved pick, so that plan covers all of them.
+				body: JSON.stringify({
+					method: 'server',
+					onlyWaiting: !shouldAdvance && waitingPieces > 0
+				})
 			});
 			if (!res.ok) throw new Error(String(res.status));
 			const preview = (await res.json()) as typeof applyPreview;
@@ -2351,7 +2359,7 @@
 
 <!-- Artwork browser: tabs by kind, sets as cards -->
 <div id="artwork-compare" tabindex="-1" class="scroll-mt-20 focus-visible:outline-none"></div>
-{#if selectedPosterPreview || selectedBackgroundPreview}
+{#if (posterWaiting && selectedPosterPreview) || (backgroundWaiting && selectedBackgroundPreview)}
 	<!-- What is on the server now beside what is staged to replace it, so the change
 	     is seen before Apply rather than described after it. -->
 	<section
@@ -2359,7 +2367,7 @@
 		aria-label={m.item_compare_title()}
 		data-artwork-comparison
 	>
-		{#if selectedPosterPreview}
+		{#if posterWaiting && selectedPosterPreview}
 			{@render comparePair(
 				m.item_poster(),
 				data.item.hasCurrentPoster
@@ -2369,7 +2377,7 @@
 				'h-36 w-24'
 			)}
 		{/if}
-		{#if selectedBackgroundPreview}
+		{#if backgroundWaiting && selectedBackgroundPreview}
 			{@render comparePair(
 				m.item_backdrop(),
 				data.item.hasCurrentBackground
@@ -2380,7 +2388,7 @@
 			)}
 		{/if}
 		<p class="pb-5 text-xs text-text-secondary">
-			{m.item_compare_total({ count: stagedPieces })}
+			{m.item_compare_total({ count: waitingPieces })}
 		</p>
 	</section>
 {/if}
@@ -2822,7 +2830,8 @@
 				? m.item_label_backdrop_suffix()
 				: ''}{#if stagedSeasons}
 				· {m.item_staged_seasons({ count: stagedSeasons })}{/if}{#if stagedEpisodes}
-				· {m.item_staged_episodes({ count: stagedEpisodes })}{/if}
+				· {m.item_staged_episodes({ count: stagedEpisodes })}{/if}{#if hasStaged && !waitingPieces}
+				· <span class="text-emerald-300">✓ {m.item_picks_applied()}</span>{/if}
 		</span>
 
 		<details class="text-xs">
@@ -2948,12 +2957,17 @@
 				<button
 					onclick={() => requestApply(false)}
 					disabled={busy || finishingAdvance || !hasStaged}
-					class="btn btn-accent">{busy ? m.item_working() : m.item_apply()}</button
+					class="btn btn-accent"
+					>{busy
+						? m.item_working()
+						: hasStaged && !waitingPieces
+							? m.item_apply_again()
+							: m.item_apply()}</button
 				>
 				<button
 					type="button"
 					class="btn btn-subtle"
-					disabled={busy || finishingAdvance || !hasStaged}
+					disabled={busy || finishingAdvance || !waitingPieces}
 					title={m.item_stage_hint()}
 					onclick={stageForLater}
 					>{data.reviewNavigation ? m.item_stage_next() : m.item_stage()}</button

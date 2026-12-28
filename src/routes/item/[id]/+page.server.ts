@@ -2,6 +2,7 @@ import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { getItemDetail } from '$lib/server/queries';
 import { db } from '$lib/server/db';
+import { loadPicksInPlace } from '$lib/server/staged-picks';
 import { readItemCoverage } from '$lib/server/coverage/refresh';
 import { loadCoverageOccurrenceCounts } from '$lib/server/coverage/observations-query';
 import { canonicalIdentityKey } from '$lib/artwork-coverage';
@@ -100,7 +101,10 @@ export const load: PageServerLoad = async ({ params, url }) => {
 	// identity, which the detail row is what proves. It is never derived from that
 	// row's candidates or history: destination evidence is a projection over the
 	// server, and nothing on this page implies what it holds.
-	const coverage = await loadCoverage(activeServer.id, itemId, detail.item);
+	const [coverage, picksInPlace] = await Promise.all([
+		loadCoverage(activeServer.id, itemId, detail.item),
+		loadPicksInPlace(db, activeServer.id, itemId)
+	]);
 	const reviewContext =
 		candidateNavigation && candidateNavigation.serverInstanceId === detail.item.serverInstanceId
 			? candidateNavigation
@@ -118,6 +122,8 @@ export const load: PageServerLoad = async ({ params, url }) => {
 	return {
 		...detail,
 		coverage,
+		/** Artwork applied already, so a saved pick is only waiting when it differs. */
+		picksInPlace,
 		suggestPreselect: config.suggestPreselect,
 		preferTitledBackdrops: config.preferTitledBackdrops,
 		titledBackdropsLocked: isEnvManaged('preferTitledBackdrops'),

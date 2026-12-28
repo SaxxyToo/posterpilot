@@ -1,7 +1,7 @@
 <script lang="ts">
 	import '../app.css';
 	import { onMount } from 'svelte';
-	import { beforeNavigate, onNavigate, goto } from '$app/navigation';
+	import { afterNavigate, beforeNavigate, goto, invalidate, onNavigate } from '$app/navigation';
 	import { page, updated } from '$app/state';
 	import { m } from '$lib/paraglide/messages';
 	import { setLocale } from '$lib/paraglide/runtime';
@@ -162,6 +162,18 @@
 			// Ignore — localStorage may be unavailable (private mode, etc.).
 		}
 	}
+
+	// Jobs finish while another page is open, so what is waiting is read again on every page
+	// change, and every few seconds until the running ones are done.
+	afterNavigate(({ type }) => {
+		if (type !== 'enter') void invalidate('app:staged');
+	});
+	const jobsRunning = $derived(data.activeJobs > 0);
+	$effect(() => {
+		if (!jobsRunning) return;
+		const timer = setInterval(() => void invalidate('app:staged'), 5000);
+		return () => clearInterval(timer);
+	});
 
 	onMount(() => {
 		appHydrated = true;

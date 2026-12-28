@@ -209,9 +209,9 @@
 										></progress>
 									</div>
 								</div>
-								{#if collection.stagedMemberCount > 0}
+								{#if collection.waitingCount > 0}
 									<p class="mt-4 text-xs text-emerald-300">
-										✓ {m.collections_staged_summary({ count: collection.stagedMemberCount })}
+										✓ {m.collections_staged_summary({ count: collection.waitingCount })}
 									</p>
 								{/if}
 							</div>

@@ -17,6 +17,8 @@ export const POST: RequestHandler = async ({ request }) => {
 		itemIds?: number[];
 		method?: 'server';
 		selection?: 'auto' | 'stored';
+		/** Leave out picks that are applied already. */
+		onlyWaiting?: boolean;
 		resultSetFingerprint?: string | null;
 		selectionScope?: { query?: string; fingerprint?: string };
 	};
@@ -44,15 +46,18 @@ export const POST: RequestHandler = async ({ request }) => {
 		if (!itemIds?.length) return json({ error: 'invalid_request' }, { status: 400 });
 		const targets = await resolveDatabaseApplyTargets(itemIds, serverInstanceId);
 		return json(
-			await previewDatabaseArtworkApply({
-				context: {
-					source: 'bulk',
-					resultSetFingerprint
+			await previewDatabaseArtworkApply(
+				{
+					context: {
+						source: 'bulk',
+						resultSetFingerprint
+					},
+					targets,
+					selectionMode: body.selection ?? 'auto',
+					method: body.method
 				},
-				targets,
-				selectionMode: body.selection ?? 'auto',
-				method: body.method
-			})
+				{ onlyWaiting: body.onlyWaiting === true }
+			)
 		);
 	} catch (error) {
 		if (error instanceof LibrarySelectionError) {

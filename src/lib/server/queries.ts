@@ -1,3 +1,4 @@
+import { posterWaiting } from '$lib/server/waiting-picks-sql';
 import type { StoredServerInstanceType } from '$lib/server/server-instances/validation';
 import { latestProviderNotices } from '$lib/provider-notice';
 import {
@@ -123,6 +124,8 @@ export interface LibraryListItem {
 	hasCandidates: boolean;
 	hasPoster: boolean;
 	hasStagedPoster: boolean;
+	/** The picked poster has not been applied yet. */
+	posterWaiting: boolean;
 	posterVersion: string;
 }
 
@@ -201,6 +204,7 @@ export async function listLibrary(
 			hasCandidates: mediaItems.hasCandidates,
 			hasPoster: sql<number>`case when ${mediaItems.currentPosterUrl} is null then 0 else 1 end`,
 			hasStagedPoster: sql<number>`case when ${mediaItems.selectedPosterUrl} is null then 0 else 1 end`,
+			posterWaiting: sql<number>`case when ${posterWaiting} then 1 else 0 end`,
 			currentPosterFingerprint: mediaItems.currentPosterFingerprint,
 			artworkVersion: mediaItems.artworkVersion
 		})
@@ -218,6 +222,7 @@ export async function listLibrary(
 		hasCandidates: row.hasCandidates,
 		hasPoster: row.hasPoster === 1,
 		hasStagedPoster: row.hasStagedPoster === 1,
+		posterWaiting: row.posterWaiting === 1,
 		posterVersion: row.currentPosterFingerprint ?? String(row.artworkVersion)
 	}));
 }
@@ -386,6 +391,7 @@ export async function listFunEligibleItems(
 			runtime: mediaItems.runtime,
 			rating: mediaItems.rating,
 			hasPoster: sql<number>`case when ${mediaItems.currentPosterUrl} is null then 0 else 1 end`,
+			posterWaiting: sql<number>`case when ${posterWaiting} then 1 else 0 end`,
 			currentPosterFingerprint: mediaItems.currentPosterFingerprint,
 			artworkVersion: mediaItems.artworkVersion
 		})
@@ -428,6 +434,7 @@ export async function listFunItemsByIds(
 			runtime: mediaItems.runtime,
 			rating: mediaItems.rating,
 			hasPoster: sql<number>`case when ${mediaItems.currentPosterUrl} is null then 0 else 1 end`,
+			posterWaiting: sql<number>`case when ${posterWaiting} then 1 else 0 end`,
 			currentPosterFingerprint: mediaItems.currentPosterFingerprint,
 			artworkVersion: mediaItems.artworkVersion
 		})

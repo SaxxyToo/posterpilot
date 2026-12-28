@@ -19,9 +19,10 @@
 	}
 	let {
 		group,
-		onSearched
+		onChanged
 	}: {
-		onSearched: () => unknown;
+		/** Artwork was found or applied. */
+		onChanged: () => unknown;
 		group: {
 			kind: 'franchise' | 'show';
 			id: string;
@@ -58,8 +59,8 @@
 					creator: chosen.key
 				})) as { itemIds: number[] }
 			).itemIds;
-			jobId = await applyStoredPicks(picked);
-			if (!jobId) error = m.replaced_nothing();
+			jobId = await applyStoredPicks(picked, 'waiting');
+			if (!jobId) error = m.matching_already_applied();
 		} catch {
 			error = picked ? m.matching_not_applied() : m.matching_failed();
 		} finally {
@@ -169,9 +170,9 @@
 			<p class="mb-2 text-xs text-text-muted">
 				{m.matching_group_unsearched({ count: group.unsearched.length, total: group.total })}
 			</p>
-			<FindCoversButton itemIds={group.unsearched} onDone={onSearched} />
+			<FindCoversButton itemIds={group.unsearched} onDone={onChanged} />
 		</div>
 	{/if}
 	{#if error}<p class="mt-2 text-sm text-red-300" role="alert">{error}</p>{/if}
-	{#if jobId}<div class="mt-3"><JobProgress {jobId} /></div>{/if}
+	{#if jobId}<div class="mt-3"><JobProgress {jobId} onDone={() => onChanged()} /></div>{/if}
 </section>

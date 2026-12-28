@@ -35,16 +35,19 @@ export const POST: RequestHandler = async ({ params, request }) => {
 		});
 		const targets = await resolveDatabaseApplyTargets(scope.itemIds, serverInstanceId);
 		return json(
-			await previewDatabaseArtworkApply({
-				context: {
-					source: 'collection',
-					collectionId: scope.collectionId,
-					membershipFingerprint: scope.membershipFingerprint
+			await previewDatabaseArtworkApply(
+				{
+					context: {
+						source: 'collection',
+						collectionId: scope.collectionId,
+						membershipFingerprint: scope.membershipFingerprint
+					},
+					targets,
+					selectionMode: 'stored',
+					method: body.method
 				},
-				targets,
-				selectionMode: 'stored',
-				method: body.method
-			})
+				{ onlyWaiting: true }
+			)
 		);
 	} catch (error) {
 		if (error instanceof CollectionApplyScopeError) return scopeError(error);

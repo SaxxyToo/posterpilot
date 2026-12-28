@@ -8,6 +8,8 @@ import {
 	providerDiscoveryRuns
 } from '$lib/server/db/schema';
 import { resolveConfig } from '$lib/server/config';
+import { isPickWaiting } from '$lib/posters/waiting';
+import { loadPicksInPlace } from '$lib/server/staged-picks';
 import { autoSelectArtwork } from '$lib/server/posters/service';
 import { getProviderPriority, getScoreWeights } from '$lib/server/posters/score-weights';
 import { storedArtworkMatchesCandidate } from '$lib/server/tmdb/artwork-url';
@@ -328,6 +330,23 @@ export interface DatabaseApplyPlannerOptions {
 	resolveDestinationSlots(input: ResolveApplyDestinationsInput): Promise<DestinationSlotSnapshot[]>;
 	loadDefaults?: () => Promise<ApplyPlannerDefaults>;
 	clock?: () => Date;
+	/** Plan only picks that are not applied yet, instead of every saved one. */
+	onlyWaiting?: boolean;
+}
+
+async function loadWaitingItemData(ref: ApplyItemRef): Promise<ApplyPlannerItemData | null> {
+	const [data, inPlace] = await Promise.all([
+		loadDatabaseApplyPlannerItemData(ref),
+		loadPicksInPlace(db, ref.serverInstanceId, ref.mediaItemId)
+	]);
+	return (
+		data && {
+			...data,
+			storedSelections: data.storedSelections.filter(({ slot, url }) =>
+				isPickWaiting(inPlace, slot, url)
+			)
+		}
+	);
 }
 
 /**
@@ -336,7 +355,7 @@ export interface DatabaseApplyPlannerOptions {
  */
 export function createDatabaseApplyPlanner(options: DatabaseApplyPlannerOptions) {
 	const dependencies: ApplyPlannerDependencies = {
-		loadItemData: loadDatabaseApplyPlannerItemData,
+		loadItemData: options.onlyWaiting ? loadWaitingItemData : loadDatabaseApplyPlannerItemData,
 		loadDefaults: options.loadDefaults ?? loadEffectiveDefaults,
 		selectAutomatic: (ref, inputs) => autoSelectArtwork(ref.mediaItemId, inputs),
 		resolveDestinationSlots: options.resolveDestinationSlots,

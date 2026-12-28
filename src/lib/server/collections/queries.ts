@@ -44,7 +44,6 @@ export interface CollectionIndexEntry {
 	unavailableMemberCount: number;
 	posterArtworkCount: number;
 	backgroundArtworkCount: number;
-	stagedMemberCount: number;
 	previewMembers: CollectionIndexPreviewMember[];
 	heroBackgroundItemId: number | null;
 	lastSyncedAt: Date | null;
@@ -238,7 +237,6 @@ export function createCollectionQueries(database: Database) {
 					| 'unavailableMemberCount'
 					| 'posterArtworkCount'
 					| 'backgroundArtworkCount'
-					| 'stagedMemberCount'
 					| 'previewMembers'
 					| 'heroBackgroundItemId'
 				>;
@@ -247,7 +245,6 @@ export function createCollectionQueries(database: Database) {
 					CollectionIndexPreviewMember & {
 						hasBackground: boolean;
 						hasCurrentBackground: boolean;
-						staged: boolean;
 					}
 				>;
 				unavailable: Set<string>;
@@ -281,8 +278,7 @@ export function createCollectionQueries(database: Database) {
 					artworkVersion: row.artworkVersion ?? 0,
 					selectionVersion: row.selectionRevision ?? 0,
 					hasBackground: Boolean(row.currentBackground || row.selectedBackground),
-					hasCurrentBackground: Boolean(row.currentBackground),
-					staged: Boolean(row.selectedPoster || row.selectedBackground)
+					hasCurrentBackground: Boolean(row.currentBackground)
 				});
 			} else {
 				group.unavailable.add(`${row.membershipSource}:${row.sourceMemberId}`);
@@ -301,12 +297,9 @@ export function createCollectionQueries(database: Database) {
 						(member) => member.hasCurrentPoster || member.hasStagedPoster
 					).length,
 					backgroundArtworkCount: members.filter((member) => member.hasBackground).length,
-					stagedMemberCount: members.filter((member) => member.staged).length,
 					previewMembers: members
 						.slice(0, 4)
-						.map(
-							({ hasBackground: _, hasCurrentBackground: __, staged: ___, ...member }) => member
-						),
+						.map(({ hasBackground: _, hasCurrentBackground: __, ...member }) => member),
 					heroBackgroundItemId: members.find((member) => member.hasCurrentBackground)?.id ?? null
 				};
 			})

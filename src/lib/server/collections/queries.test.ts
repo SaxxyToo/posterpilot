@@ -168,8 +168,7 @@ describe('server-scoped collection reads', () => {
 			localMemberCount: 2,
 			unavailableMemberCount: 1,
 			posterArtworkCount: 2,
-			backgroundArtworkCount: 2,
-			stagedMemberCount: 1
+			backgroundArtworkCount: 2
 		});
 		expect(result[0].previewMembers.map((member) => member.id)).toEqual([1, 2]);
 		expect(JSON.stringify(result)).not.toContain('current-secret');

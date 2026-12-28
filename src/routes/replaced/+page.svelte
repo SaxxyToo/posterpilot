@@ -55,7 +55,7 @@
 	const reapply = () =>
 		run(async () => {
 			const itemIds = [...new Set(chosen.map((entry) => entry.mediaItemId))];
-			jobId = await applyStoredPicks(itemIds);
+			jobId = await applyStoredPicks(itemIds, 'all');
 			if (!jobId) error = m.replaced_nothing();
 		});
 

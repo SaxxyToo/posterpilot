@@ -41,6 +41,19 @@ export async function recordJellyfinPick(
 		.onConflictDoUpdate({ target: settings.key, set: { value } });
 }
 
+/** Addresses chosen in Jellyfin for one title, by `kind:season:episode`. */
+export async function jellyfinPicksFor(
+	database: Database,
+	mediaItemId: number
+): Promise<Record<string, string>> {
+	const prefix = `${mediaItemId}:`;
+	return Object.fromEntries(
+		Object.entries(await readPicks(database))
+			.filter(([key]) => key.startsWith(prefix))
+			.map(([key, { url }]) => [key.slice(prefix.length), url])
+	);
+}
+
 /** Whether this slot's current pick was made in Jellyfin after PosterPilot last applied it. */
 export async function jellyfinPickCheck(
 	database: Database

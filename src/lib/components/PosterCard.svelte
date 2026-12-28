@@ -56,7 +56,9 @@
 
 	<!-- Status badge: applied takes priority over "covers available" (mutually exclusive). -->
 	<div class="pointer-events-none absolute top-2 left-2 flex gap-1">
-		{#if item.hasStagedPoster}
+		{#if item.posterWaiting}
+			<span class="badge badge-info">{m.collection_waiting_badge()}</span>
+		{:else if item.hasStagedPoster}
 			<span class="badge badge-changed">✓ {m.poster_badge_changed()}</span>
 		{:else if item.hasCandidates}
 			<span class="badge badge-mediux">{m.poster_badge_covers()}</span>

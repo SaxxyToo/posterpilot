@@ -840,7 +840,7 @@ describe('frozen apply flow', () => {
 		expect(enqueue).not.toHaveBeenCalled();
 	});
 
-	it('rejects pending stored-slot changes even if a legacy timestamp was not advanced', async () => {
+	it('rejects a pick added after the preview', async () => {
 		const fixture = setup();
 		const item = fixture.items[0];
 		item.storedSelections = [
@@ -867,6 +867,8 @@ describe('frozen apply flow', () => {
 			setId: item.candidates[1].setId,
 			setAuthor: item.candidates[1].setAuthor
 		});
+		// Every saved pick moves the revision.
+		item.item.identity.selectionRevision = (item.item.identity.selectionRevision ?? 0) + 1;
 
 		await expect(
 			confirmApplyPlan(
@@ -883,6 +885,52 @@ describe('frozen apply flow', () => {
 				}
 			)
 		).rejects.toMatchObject({ code: 'plan_stale' });
+	});
+
+	it('accepts a plan that left out a pick that is applied already', async () => {
+		const fixture = setup();
+		const item = fixture.items[0];
+		item.storedSelections = [
+			{
+				slot: item.candidates[0].slot,
+				candidateId: item.candidates[0].candidateId,
+				url: item.candidates[0].url,
+				provider: item.candidates[0].provider,
+				setId: item.candidates[0].setId,
+				setAuthor: item.candidates[0].setAuthor
+			}
+		];
+		const preview = await fixture.planner({
+			context: { source: 'single' },
+			targets: [{ serverInstanceId: 'server-a', mediaItemId: 1 }],
+			selectionMode: 'stored',
+			method: 'server'
+		});
+		item.storedSelections.push({
+			slot: item.candidates[1].slot,
+			candidateId: item.candidates[1].candidateId,
+			url: item.candidates[1].url,
+			provider: item.candidates[1].provider,
+			setId: item.candidates[1].setId,
+			setAuthor: item.candidates[1].setAuthor
+		});
+		// Only the first was waiting, so the plan never listed the second.
+
+		await expect(
+			confirmApplyPlan(
+				{
+					planId: preview.plan!.id,
+					digest: preview.plan!.digest,
+					serverInstanceId: 'server-a'
+				},
+				{
+					store: fixture.store,
+					loadItemData: fixture.loadItemData,
+					resolveDestinationSlots: fixture.resolveDestinationSlots,
+					enqueue: async () => 1
+				}
+			)
+		).resolves.toMatchObject({ jobId: 1 });
 	});
 
 	it('keeps a legacy TMDB stored selection fresh after freezing its canonical URL', async () => {

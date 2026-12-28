@@ -28,7 +28,15 @@ beforeEach(async () => {
 			has_candidates integer NOT NULL DEFAULT 0,
 			discovery_status text NOT NULL DEFAULT 'not_started'
 		);
-		CREATE TABLE child_selections (media_item_id integer, server_instance_id text);
+		CREATE TABLE child_selections (
+			media_item_id integer, server_instance_id text, url text, kind text,
+			season integer, episode integer
+		);
+		CREATE TABLE applied_posters (
+			id integer PRIMARY KEY, media_item_id integer, server_instance_id text, url text,
+			status text, kind text, season integer, episode integer, applied_at integer
+		);
+		CREATE TABLE settings (key text PRIMARY KEY, value text NOT NULL);
 		CREATE TABLE job_item_outcomes (
 			job_id integer, media_item_id integer, server_instance_id text, status text
 		);

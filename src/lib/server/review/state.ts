@@ -16,7 +16,10 @@ export interface ReviewFacts {
 	ignored: boolean;
 	partialFailure: boolean;
 	externallyChanged: boolean;
+	/** A pick that is not applied yet. */
 	hasStagedSelection: boolean;
+	/** Picks were made and every one is applied. */
+	picksApplied: boolean;
 	resolved: boolean;
 	reviewed: boolean;
 	hasCandidates: boolean;
@@ -30,7 +33,7 @@ export function deriveReviewState(facts: ReviewFacts): ReviewState {
 	if (facts.externallyChanged) return 'externally_changed';
 	if (facts.hasStagedSelection) return 'staged';
 	if (!facts.resolved) return 'unresolved';
-	if (facts.reviewed) return 'completed';
+	if (facts.reviewed || facts.picksApplied) return 'completed';
 	if (facts.hasCandidates) return 'suggestion_ready';
 	if (facts.discoveryStatus === 'empty' || facts.discoveryStatus === 'succeeded') {
 		return 'no_candidates';

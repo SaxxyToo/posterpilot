@@ -6,6 +6,7 @@ const base: ReviewFacts = {
 	partialFailure: false,
 	externallyChanged: false,
 	hasStagedSelection: false,
+	picksApplied: false,
 	resolved: true,
 	reviewed: false,
 	hasCandidates: false,
@@ -20,6 +21,9 @@ describe('deriveReviewState', () => {
 		expect(deriveReviewState({ ...base, hasCandidates: true })).toBe('suggestion_ready');
 		expect(deriveReviewState({ ...base, hasStagedSelection: true })).toBe('staged');
 		expect(deriveReviewState({ ...base, reviewed: true, hasCandidates: true })).toBe('completed');
+		expect(deriveReviewState({ ...base, picksApplied: true, hasCandidates: true })).toBe(
+			'completed'
+		);
 	});
 
 	it('gives explicit exceptions and ignore state precedence', () => {

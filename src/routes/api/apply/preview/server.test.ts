@@ -77,15 +77,18 @@ describe('POST /api/apply/preview', () => {
 			items: [{ operations: [{ id: 'op-1' }] }]
 		});
 		expect(h.resolveTargets).toHaveBeenCalledWith([1, 2], 'server-a');
-		expect(h.preview).toHaveBeenCalledWith({
-			context: { source: 'bulk', resultSetFingerprint: 'filter-v1' },
-			targets: [
-				{ serverInstanceId: 'server-a', mediaItemId: 1 },
-				{ serverInstanceId: 'server-a', mediaItemId: 2 }
-			],
-			selectionMode: 'auto',
-			method: 'both'
-		});
+		expect(h.preview).toHaveBeenCalledWith(
+			{
+				context: { source: 'bulk', resultSetFingerprint: 'filter-v1' },
+				targets: [
+					{ serverInstanceId: 'server-a', mediaItemId: 1 },
+					{ serverInstanceId: 'server-a', mediaItemId: 2 }
+				],
+				selectionMode: 'auto',
+				method: 'both'
+			},
+			{ onlyWaiting: false }
+		);
 	});
 
 	it('rematerializes an all-matching selection and binds the plan to its exact fingerprint', async () => {
@@ -110,14 +113,17 @@ describe('POST /api/apply/preview', () => {
 			'exact-filter-v2'
 		);
 		expect(h.resolveTargets).toHaveBeenCalledWith([3, 4, 5], 'server-a');
-		expect(h.preview).toHaveBeenCalledWith({
-			context: { source: 'bulk', resultSetFingerprint: 'exact-filter-v2' },
-			targets: [
-				{ serverInstanceId: 'server-a', mediaItemId: 1 },
-				{ serverInstanceId: 'server-a', mediaItemId: 2 }
-			],
-			selectionMode: 'stored',
-			method: 'server'
-		});
+		expect(h.preview).toHaveBeenCalledWith(
+			{
+				context: { source: 'bulk', resultSetFingerprint: 'exact-filter-v2' },
+				targets: [
+					{ serverInstanceId: 'server-a', mediaItemId: 1 },
+					{ serverInstanceId: 'server-a', mediaItemId: 2 }
+				],
+				selectionMode: 'stored',
+				method: 'server'
+			},
+			{ onlyWaiting: false }
+		);
 	});
 });

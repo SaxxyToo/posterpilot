@@ -61,19 +61,22 @@ describe('/api/collections/[id]/apply/preview', () => {
 		expect(h.loadScope).toHaveBeenCalledWith({}, 'server-a', 'collection-a', {
 			requireLocalMembers: true
 		});
-		expect(h.preview).toHaveBeenCalledWith({
-			context: {
-				source: 'collection',
-				collectionId: 'collection-a',
-				membershipFingerprint: 'fingerprint-a'
+		expect(h.preview).toHaveBeenCalledWith(
+			{
+				context: {
+					source: 'collection',
+					collectionId: 'collection-a',
+					membershipFingerprint: 'fingerprint-a'
+				},
+				targets: [
+					{ serverInstanceId: 'server-a', mediaItemId: 2 },
+					{ serverInstanceId: 'server-a', mediaItemId: 5 }
+				],
+				selectionMode: 'stored',
+				method: 'server'
 			},
-			targets: [
-				{ serverInstanceId: 'server-a', mediaItemId: 2 },
-				{ serverInstanceId: 'server-a', mediaItemId: 5 }
-			],
-			selectionMode: 'stored',
-			method: 'server'
-		});
+			{ onlyWaiting: true }
+		);
 	});
 
 	it('rejects unexpected fields before planning', async () => {

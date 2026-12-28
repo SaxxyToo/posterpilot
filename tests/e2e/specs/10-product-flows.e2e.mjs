@@ -978,9 +978,11 @@ test.describe.serial('critical review, apply, FUN, backup, and collection flows'
 		await expect(alpha).toHaveCount(0, { timeout: 30_000 });
 
 		await gotoHydrated(page, `/item/${itemId}`);
-		await page.getByRole('button', { name: t('item_stage'), exact: true }).click();
+		// Applied picks are no longer waiting anywhere.
 		await expect(
-			page.getByRole('status').filter({ hasText: t('item_stage_already_applied') })
-		).toBeVisible();
+			page.getByRole('button', { name: t('item_apply_again'), exact: true })
+		).toBeEnabled();
+		await expect(page.getByRole('button', { name: t('item_stage'), exact: true })).toBeDisabled();
+		await expect(page.locator('[data-artwork-comparison]')).toHaveCount(0);
 	});
 });

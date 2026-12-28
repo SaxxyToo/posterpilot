@@ -16,6 +16,8 @@ export const POST: RequestHandler = async ({ params, request }) => {
 
 	const body = (await request.json().catch(() => ({}))) as {
 		method?: 'server';
+		/** Leave out picks that are applied already. */
+		onlyWaiting?: boolean;
 		planId?: string;
 		digest?: string;
 	};
@@ -39,12 +41,15 @@ export const POST: RequestHandler = async ({ params, request }) => {
 
 		const [target] = await resolveDatabaseApplyTargets([id], serverInstanceId);
 		return json(
-			await previewDatabaseArtworkApply({
-				context: { source: 'single' },
-				targets: [target],
-				selectionMode: 'stored',
-				method: body.method
-			})
+			await previewDatabaseArtworkApply(
+				{
+					context: { source: 'single' },
+					targets: [target],
+					selectionMode: 'stored',
+					method: body.method
+				},
+				{ onlyWaiting: body.onlyWaiting === true }
+			)
 		);
 	} catch (error) {
 		return applyRouteError(error);

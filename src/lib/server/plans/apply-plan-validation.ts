@@ -770,18 +770,18 @@ export async function assertApplyPlanFresh(
 				failStale('A frozen artwork selection changed');
 			}
 		}
-		if (payload.defaults.selectionMode === 'stored') {
+		// Current plans may leave out picks that are applied already, and the selection revision
+		// checked above moves with every pick. Legacy plans have no revision to compare.
+		if (legacyV1 && payload.defaults.selectionMode === 'stored') {
 			const currentStored = selectionFrom.storedSelections
 				.map((selection) =>
-					legacyV1
-						? freezeLegacyV1StoredSelection(
-								selection,
-								selectionFrom,
-								selections.find(
-									(planned) => applySlotKey(planned.slot) === applySlotKey(selection.slot)
-								)
-							)
-						: freezeApplyStoredSelection(selection, selectionFrom)
+					freezeLegacyV1StoredSelection(
+						selection,
+						selectionFrom,
+						selections.find(
+							(planned) => applySlotKey(planned.slot) === applySlotKey(selection.slot)
+						)
+					)
 				)
 				.sort((a, b) => selectionKey(a).localeCompare(selectionKey(b)));
 			const plannedStored = [...selections].sort((a, b) =>

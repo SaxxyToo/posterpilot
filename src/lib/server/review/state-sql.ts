@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { mediaItems } from '$lib/server/db/schema';
+import { anyPickSaved, anyPickWaiting } from '$lib/server/waiting-picks-sql';
 import type { ReviewState } from './state';
 
 const latestOutcomeJob = sql`(
@@ -28,15 +29,9 @@ export const reviewStateExpression = sql<ReviewState>`case
 	when ${mediaItems.externalArtworkChangedAt} is not null
 		and (${mediaItems.lastVerifiedAt} is null or ${mediaItems.externalArtworkChangedAt} > ${mediaItems.lastVerifiedAt})
 		then 'externally_changed'
-	when ${mediaItems.selectedPosterUrl} is not null
-		or ${mediaItems.selectedBackgroundUrl} is not null
-		or exists (
-			select 1 from child_selections staged_child
-			where staged_child.media_item_id = ${mediaItems.id}
-				and staged_child.server_instance_id = ${mediaItems.serverInstanceId}
-		) then 'staged'
+	when ${anyPickWaiting} then 'staged'
 	when ${mediaItems.resolved} = 0 then 'unresolved'
-	when ${mediaItems.reviewedAt} is not null then 'completed'
+	when ${mediaItems.reviewedAt} is not null or ${anyPickSaved} then 'completed'
 	when ${mediaItems.hasCandidates} = 1 then 'suggestion_ready'
 	when ${mediaItems.discoveryStatus} in ('empty', 'succeeded') then 'no_candidates'
 	else 'new'

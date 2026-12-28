@@ -49,12 +49,15 @@ describe('POST /api/items/[id]/apply', () => {
 			planId: 'single-plan',
 			items: [{ operations: [{ id: 'poster' }, { id: 'background' }] }]
 		});
-		expect(h.preview).toHaveBeenCalledWith({
-			context: { source: 'single' },
-			targets: [{ serverInstanceId: 'server-a', mediaItemId: 4 }],
-			selectionMode: 'stored',
-			method: 'both'
-		});
+		expect(h.preview).toHaveBeenCalledWith(
+			{
+				context: { source: 'single' },
+				targets: [{ serverInstanceId: 'server-a', mediaItemId: 4 }],
+				selectionMode: 'stored',
+				method: 'both'
+			},
+			{ onlyWaiting: false }
+		);
 		expect(h.confirm).not.toHaveBeenCalled();
 	});
 

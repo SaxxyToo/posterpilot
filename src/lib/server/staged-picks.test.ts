@@ -6,7 +6,10 @@ import { randomUUID } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import * as schema from '$lib/server/db/schema';
 import { recordJellyfinPick } from '$lib/server/jellyfin-picker/picks';
-import { listStagedTitles } from './staged-picks';
+import { isPickWaiting } from '$lib/posters/waiting';
+import { reviewStateExpression } from '$lib/server/review/state-sql';
+import { listStagedTitles, loadPicksInPlace } from './staged-picks';
+import { anyPickWaiting } from './waiting-picks-sql';
 
 let client: Client;
 let path: string;
@@ -47,11 +50,24 @@ async function applied(
 		});
 }
 
-const waiting = async () =>
-	(await listStagedTitles(database(), 's')).map(({ mediaItemId, picks }) => [
-		mediaItemId,
-		picks.map(({ kind }) => kind)
-	]);
+/** What is waiting, after checking that the SQL used by Review and the library agrees. */
+async function waiting() {
+	const titles = await listStagedTitles(database(), 's');
+	const bySql = await database()
+		.select({ id: schema.mediaItems.id })
+		.from(schema.mediaItems)
+		.where(anyPickWaiting)
+		.orderBy(schema.mediaItems.id);
+	expect(bySql.map(({ id }) => id)).toEqual(titles.map(({ mediaItemId }) => mediaItemId));
+	return titles.map(({ mediaItemId, picks }) => [mediaItemId, picks.map(({ kind }) => kind)]);
+}
+
+const reviewState = async (id: number) =>
+	(
+		await database()
+			.select({ id: schema.mediaItems.id, state: reviewStateExpression })
+			.from(schema.mediaItems)
+	).find((row) => row.id === id)?.state;
 
 beforeEach(async () => {
 	path = `/tmp/posterpilot-staged-${randomUUID()}.db`;
@@ -107,4 +123,42 @@ it('says why a title cannot be applied', async () => {
 	const titles = await listStagedTitles(database(), 's');
 	expect(titles.map(({ problem }) => problem)).toEqual(['ignored', 'retired_link']);
 	expect(titles[1].picks[0].previewUrl).toBeNull();
+});
+
+it('is no longer staged in Review once every pick is applied', async () => {
+	await addTitle(1, {
+		resolved: true,
+		hasCandidates: true,
+		selectedPosterUrl: url('a'),
+		selectedBackgroundUrl: url('b')
+	});
+	await applied(1, 'a', 10);
+	expect(await reviewState(1)).toBe('staged');
+	await applied(1, 'b', 10, { kind: 'background' });
+	expect(await reviewState(1)).toBe('completed');
+	await database()
+		.update(schema.mediaItems)
+		.set({ selectedPosterUrl: url('new') });
+	expect(await reviewState(1)).toBe('staged');
+});
+
+it('knows which addresses are in place for one title', async () => {
+	await addTitle(1, { type: 'show' });
+	await applied(1, 'old', 10);
+	await applied(1, 'a', 20);
+	await applied(1, 'card', 20, { kind: 'title_card', season: 1, episode: 2 });
+	await recordJellyfinPick(
+		database(),
+		{ mediaItemId: 1, kind: 'background', season: null, episode: null },
+		url('b')
+	);
+	const inPlace = await loadPicksInPlace(database(), 's', 1);
+	const root = { season: null, episode: null };
+	expect(isPickWaiting(inPlace, { kind: 'poster', ...root }, url('a'))).toBe(false);
+	expect(isPickWaiting(inPlace, { kind: 'poster', ...root }, url('old'))).toBe(true);
+	expect(isPickWaiting(inPlace, { kind: 'background', ...root }, url('b'))).toBe(false);
+	expect(isPickWaiting(inPlace, { kind: 'background', ...root }, null)).toBe(false);
+	expect(isPickWaiting(inPlace, { kind: 'title_card', season: 1, episode: 2 }, url('card'))).toBe(
+		false
+	);
 });
