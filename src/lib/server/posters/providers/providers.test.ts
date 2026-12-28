@@ -5,7 +5,7 @@ import {
 	parseThePosterDb,
 	parseThePosterDbAssets,
 	parseThePosterDbSearchResults,
-	bestThePosterDbResultId,
+	thePosterDbResultIds,
 	TMDB_MAX_CANDIDATES_PER_KIND
 } from './parse';
 
@@ -264,7 +264,7 @@ describe('parseThePosterDb — CDN urls', () => {
  * first, whose page holds no posters at all. Picking a mismatched set would paint
  * another film's artwork onto the library, so no match yields null.
  */
-describe('bestThePosterDbResultId', () => {
+describe('thePosterDbResultIds', () => {
 	const hit = (id: string, title: string, year: string) =>
 		`<a href="https://theposterdb.com/posters/${id}" class="x"><strong>${title}</strong> (${year})</a>`;
 
@@ -272,37 +272,53 @@ describe('bestThePosterDbResultId', () => {
 		const html =
 			hit('26308', "Making 'Saving Private Ryan'", '2004') +
 			hit('17657', 'Saving Private Ryan', '1998');
-		expect(bestThePosterDbResultId(html, { title: 'Saving Private Ryan', year: 1998 })).toBe(
+		expect(thePosterDbResultIds(html, { title: 'Saving Private Ryan', year: 1998 })).toEqual([
 			'17657'
-		);
+		]);
 	});
 
 	it('prefers the right year when a title repeats', () => {
 		const html = hit('1', 'Dune', '1984') + hit('2', 'Dune', '2021');
-		expect(bestThePosterDbResultId(html, { title: 'Dune', year: 2021 })).toBe('2');
+		expect(thePosterDbResultIds(html, { title: 'Dune', year: 2021 })).toEqual(['2']);
 	});
 
 	it('matches across accents and punctuation', () => {
 		const html = hit('9', 'WALL·E', '2008');
-		expect(bestThePosterDbResultId(html, { title: 'Wall-E', year: 2008 })).toBe('9');
+		expect(thePosterDbResultIds(html, { title: 'Wall-E', year: 2008 })).toEqual(['9']);
 	});
 
 	it('returns null rather than a wrong set', () => {
 		const html = hit('26308', "Making 'Saving Private Ryan'", '2004');
-		expect(bestThePosterDbResultId(html, { title: 'Saving Private Ryan', year: 1998 })).toBeNull();
-		expect(bestThePosterDbResultId('<html>no hits</html>', { title: 'X', year: null })).toBeNull();
+		expect(thePosterDbResultIds(html, { title: 'Saving Private Ryan', year: 1998 })).toEqual([]);
+		expect(thePosterDbResultIds('<html>no hits</html>', { title: 'X', year: null })).toEqual([]);
 	});
 
 	it('returns null when the only same-title hit lists a different year (a remake is another film)', () => {
 		const html = hit('1', 'Dune', '1984');
-		expect(bestThePosterDbResultId(html, { title: 'Dune', year: 2021 })).toBeNull();
+		expect(thePosterDbResultIds(html, { title: 'Dune', year: 2021 })).toEqual([]);
 	});
 
 	it('accepts a hit that lists no year when the wanted year has no exact match', () => {
 		const yearless = (id: string, title: string) =>
 			`<a href="https://theposterdb.com/posters/${id}" class="x"><strong>${title}</strong></a>`;
 		const html = hit('1', 'Dune', '1984') + yearless('3', 'Dune');
-		expect(bestThePosterDbResultId(html, { title: 'Dune', year: 2021 })).toBe('3');
+		expect(thePosterDbResultIds(html, { title: 'Dune', year: 2021 })).toEqual(['3']);
+	});
+
+	it('lists every entry of the same year, the oldest first', () => {
+		const html = ['2494590', '2494589', '520']
+			.map((id) => `<a href="/posters/${id}"><strong>Spider-Man</strong> (2002)</a>`)
+			.join('');
+		expect(thePosterDbResultIds(html, { title: 'Spider-Man', year: 2002 })).toEqual([
+			'520',
+			'2494589',
+			'2494590'
+		]);
+	});
+
+	it('reads escaped characters in a title', () => {
+		const html = '<a href="/posters/7"><strong>Kiki&#039;s Cats &amp; Dogs</strong> (1989)</a>';
+		expect(thePosterDbResultIds(html, { title: "Kiki's Cats & Dogs", year: 1989 })).toEqual(['7']);
 	});
 });
 

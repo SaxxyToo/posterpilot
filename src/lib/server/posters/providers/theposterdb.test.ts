@@ -96,6 +96,19 @@ describe('ThePosterDB discovery', () => {
 		expect(fetchText).toHaveBeenCalledTimes(2);
 	});
 
+	it('searches by title alone when the year hides the film, and skips empty entries', async () => {
+		const entry = (id: number) =>
+			`<a href="https://theposterdb.com/posters/${id}"><strong>Test Movie</strong> (2001)</a>`;
+		vi.mocked(fetchText).mockImplementation(async (url) => {
+			if (url.includes('/search')) return url.includes('2001') ? entry(900) : entry(900) + entry(5);
+			return url.endsWith('/posters/5') ? poster('a') : '<html></html>';
+		});
+		const result = await discover(config());
+		expect(result.urls).toHaveLength(1);
+		// Two searches, and each entry opened once.
+		expect(fetchText).toHaveBeenCalledTimes(4);
+	});
+
 	describe('seasons', () => {
 		const show = { title: 'Test Movie', year: 2001, type: 'show' } as MediaItem;
 		const FILTER =

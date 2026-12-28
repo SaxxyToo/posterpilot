@@ -162,15 +162,19 @@ export function matchingOptions(
 			habit
 		});
 	}
-	return creators
-		.sort(
-			(a, b) =>
-				b.tier - a.tier ||
-				b.covers - a.covers ||
-				b.used - a.used ||
-				b.habit - a.habit ||
-				a.looks[0].key.localeCompare(b.looks[0].key)
-		)
-		.slice(0, everyone ? MAX_OPTIONS_OF_ONE_GROUP : MAX_OPTIONS)
-		.flatMap(({ looks }) => looks);
+	creators.sort(
+		(a, b) =>
+			b.tier - a.tier ||
+			b.covers - a.covers ||
+			b.used - a.used ||
+			b.habit - a.habit ||
+			a.looks[0].key.localeCompare(b.looks[0].key)
+	);
+	const shown = creators.slice(0, everyone ? MAX_OPTIONS_OF_ONE_GROUP : MAX_OPTIONS);
+	// A look that covers more than any of these is worth a place, unnamed or not.
+	const widest = creators.reduce((a, b) => (b.covers > a.covers ? b : a), creators[0]);
+	if (widest && shown.every(({ covers }) => covers < widest.covers)) {
+		shown[shown.length - 1] = widest;
+	}
+	return shown.flatMap(({ looks }) => looks);
 }

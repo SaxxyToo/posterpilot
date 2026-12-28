@@ -123,3 +123,13 @@ it('puts creators applied before first, and unnamed sets after named ones coveri
 	expect(order(new Map([['known', 1]]), 5)[0]).toBe('Wide');
 	expect(order(new Map([['known', 9]]), 5)).toEqual(['Wide', null, 'Known', 'Small']);
 });
+
+it('keeps the widest look when too many named creators come before it', () => {
+	const candidates = [
+		...['0', '1', '2'].map((slot) => art(null, slot, { setId: 'unnamed' })),
+		...Array.from({ length: 9 }, (_, n) => ['0', '1'].map((slot) => art(`C${n}`, slot))).flat()
+	];
+	const options = matchingOptions(slots(null, null, null), candidates, { favourites: new Set() });
+	expect(options).toHaveLength(8);
+	expect(options.at(-1)).toMatchObject({ author: null, designs: 1 });
+});

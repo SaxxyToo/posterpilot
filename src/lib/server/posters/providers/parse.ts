@@ -230,33 +230,48 @@ function normalizeTitle(value: string): string {
 	);
 }
 
+const decodeEntities = (value: string) =>
+	value
+		.replace(/&#0*39;|&apos;/g, "'")
+		.replace(/&quot;/g, '"')
+		.replace(/&amp;/g, '&');
+
 /**
- * The id of the search hit that actually matches the wanted title, or null.
+ * The ids of the search hits that actually match the wanted title, likeliest first.
+ *
+ * One film can be listed several times under the same year, the extra entries holding no
+ * posters: "Spider-Man (2002)" has three. The oldest entry (lowest id) is the real one.
+ *
  *
  * The top-ranked hit is not the answer: searching "Saving Private Ryan 1998" ranks
  * the documentary "Making 'Saving Private Ryan' (2004)" first, whose page holds no
  * posters. Prefer an exact title match on the right year; a hit that lists no year
  * is acceptable (nothing disproves it), but a hit listing a DIFFERENT year is a
- * different film — "Dune (1984)" is not "Dune (2021)" — and yields null rather
+ * different film — "Dune (1984)" is not "Dune (2021)" — and is left out rather
  * than painting another film's artwork onto the library, which is worse than none.
  */
-export function bestThePosterDbResultId(
+export function thePosterDbResultIds(
 	html: string,
 	want: { title: string; year: number | null }
-): string | null {
+): string[] {
 	const wanted = normalizeTitle(want.title);
-	if (!wanted) return null;
+	if (!wanted) return [];
 	const matches: { id: string; year: string | null }[] = [];
 	for (const [, id, inner] of html.matchAll(RESULT_RE)) {
 		const title = inner.match(RESULT_TITLE_RE)?.[1];
-		if (!title || normalizeTitle(title) !== wanted) continue;
+		if (!title || normalizeTitle(decodeEntities(title)) !== wanted) continue;
+		if (matches.some((match) => match.id === id)) continue;
 		matches.push({ id, year: inner.match(RESULT_YEAR_RE)?.[1] ?? null });
 	}
-	if (!matches.length) return null;
-	if (!want.year) return matches[0].id;
-	const sameYear = matches.find((match) => match.year === String(want.year));
-	const yearless = matches.find((match) => match.year === null);
-	return (sameYear ?? yearless)?.id ?? null;
+	const sameYear = matches.filter((match) => match.year === String(want.year));
+	const fitting = !want.year
+		? matches
+		: sameYear.length
+			? sameYear
+			: matches.filter((match) => match.year === null);
+	return (want.year ? fitting.toSorted((a, b) => Number(a.id) - Number(b.id)) : fitting).map(
+		({ id }) => id
+	);
 }
 
 /** Extract poster URLs from a ThePosterDB poster page into one set. */

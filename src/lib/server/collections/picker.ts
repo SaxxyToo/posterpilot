@@ -18,6 +18,7 @@ import {
 	type ShortlistReason
 } from '$lib/posters/shortlist';
 import { loadFranchiseStyles } from '$lib/server/posters/franchise-styles';
+import { mostLikedFirst } from '$lib/posters/votes';
 import type { Taste } from '$lib/server/posters/taste';
 import { isArtworkLanguageEligible, type ArtworkLanguagePolicy } from '$lib/tmdb-artwork-language';
 
@@ -69,10 +70,13 @@ export interface CollectionPicker {
 	matching: number;
 	/** Titles never searched for artwork, or whose results point to a site that closed. */
 	unsearched: number[];
+	/** Posters by everyone else, for titles some look has none for. */
+	fillers: Record<number, (PickerImage & { author: string | null; picked: boolean })[]>;
 	titles: Record<number, { poster: TitleOptions; background: TitleOptions }>;
 }
 
 const CHUNK = 400;
+const MAX_FILLERS = 24;
 
 /**
  * Everything the collection page offers: looks for the whole collection, and for each title
@@ -292,6 +296,34 @@ export async function loadCollectionPicker(
 		};
 	}
 
+	const fillers: CollectionPicker['fillers'] = {};
+	for (const { id } of items) {
+		if (posterLooks.every(({ images }) => images.some((image) => image.mediaItemId === id))) {
+			continue;
+		}
+		const posters = (byItem.get(id) ?? []).filter(({ kind }) => kind === 'poster');
+		const oneEach = new Map<string, Candidate>();
+		for (const poster of posters) {
+			const creator = creatorKey(poster);
+			if (creator && !oneEach.has(creator)) oneEach.set(creator, poster);
+		}
+		const others = mostLikedFirst(
+			posters.filter(
+				({ provider, language, languageProvenance }) =>
+					(provider === 'tmdb' || provider === 'fanarttv') &&
+					(languageProvenance !== 'tagged' || language === titleLanguage)
+			)
+		);
+		const pickedId = picked.get(id)?.poster?.id;
+		fillers[id] = [...new Set([...oneEach.values(), ...others])]
+			.slice(0, MAX_FILLERS)
+			.map((poster) => ({
+				...image(poster),
+				author: poster.setAuthor,
+				picked: poster.id === pickedId
+			}));
+	}
+
 	return {
 		posterLooks,
 		backdropLooks: backdrops,
@@ -303,6 +335,7 @@ export async function loadCollectionPicker(
 					(all.get(item.id) ?? []).some(({ url }) => isRetiredArtworkUrl(url))
 			)
 			.map(({ id }) => id),
+		fillers,
 		titles
 	};
 }

@@ -4,11 +4,11 @@ import type { AppConfig } from '$lib/server/config';
 import type { MediaItem } from '$lib/server/db/schema';
 import type { ArtworkSet, PosterProvider, ProviderDiscovery } from './types';
 import {
-	bestThePosterDbResultId,
 	hasNextThePosterDbPage,
 	parseThePosterDbAssets,
 	parseThePosterDbSeason,
-	parseThePosterDbSeasons
+	parseThePosterDbSeasons,
+	thePosterDbResultIds
 } from './parse';
 import { isCloudflareChallenge, ProviderError, providerErrorCode } from './provider-error';
 import { thePosterDbLimiter } from './theposterdb-limiter';
@@ -44,6 +44,8 @@ const BASE_URL = 'https://theposterdb.com';
 const MAX_PAGES = 8;
 /** Pages per season. A long show multiplies this, and requests are spaced out. */
 const MAX_SEASON_PAGES = 2;
+/** Entries opened per search before giving up: extra ones for the same film are empty. */
+const MAX_ENTRIES = 3;
 
 interface Scrape {
 	sets: ArtworkSet[];
@@ -86,20 +88,35 @@ export const thePosterDbProvider: PosterProvider = {
 				return html;
 			};
 
-			const term = encodeURIComponent(`${item.title} ${item.year ?? ''}`.trim());
 			const section = item.type === 'show' ? 'shows' : 'movies';
-			const searchHtml = await get(`${BASE_URL}/search?term=${term}&section=${section}`);
-			// The search page lists sets but embeds no poster images: the matching hit has
-			// to be opened. Chosen by title, not by rank — see bestThePosterDbResultId.
-			const titleId = bestThePosterDbResultId(searchHtml, { title: item.title, year: item.year });
-			if (!titleId) return { sets: [], incomplete: [], unreadable: false };
-
-			const titleUrl = `${BASE_URL}/posters/${titleId}`;
-			const titleHtml = await get(titleUrl);
-			const sets = parseThePosterDbAssets(titleHtml);
-			if (!sets.length) {
-				return { sets, incomplete: [], unreadable: titleHtml.includes('data-poster-id=') };
+			// The year narrows most searches, but buries films with a short name: "Alien 1979"
+			// does not list Alien at all, "Alien" does. So the title alone is tried second.
+			const terms = new Set([`${item.title} ${item.year ?? ''}`.trim(), item.title]);
+			const opened = new Set<string>();
+			let titleUrl = '';
+			let titleHtml = '';
+			let sets: ArtworkSet[] = [];
+			search: for (const term of terms) {
+				// The search page lists entries but embeds no poster images: the matching one has
+				// to be opened. Chosen by title, not by rank — see thePosterDbResultIds.
+				const ids = thePosterDbResultIds(
+					await get(`${BASE_URL}/search?term=${encodeURIComponent(term)}&section=${section}`),
+					{ title: item.title, year: item.year }
+				);
+				for (const id of ids.slice(0, MAX_ENTRIES)) {
+					if (opened.has(id)) continue;
+					opened.add(id);
+					titleUrl = `${BASE_URL}/posters/${id}`;
+					titleHtml = await get(titleUrl);
+					sets = parseThePosterDbAssets(titleHtml);
+					if (sets.length) break search;
+					// Posters are there but hidden: another entry would not change that.
+					if (titleHtml.includes('data-poster-id=')) {
+						return { sets, incomplete: [], unreadable: true };
+					}
+				}
 			}
+			if (!sets.length) return { sets, incomplete: [], unreadable: false };
 			const incomplete: Scrape['incomplete'] = [];
 			try {
 				let html = titleHtml;

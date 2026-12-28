@@ -41,12 +41,16 @@
 	const pickedPosters = $derived(pickedFor('poster'));
 	const pickedBackdrops = $derived(pickedFor('background'));
 
-	/** Everything suggested for a title, one creator's posters after another. */
-	const choicesFor = (id: number, kind: Kind) =>
-		(data.picker.titles[id]?.[kind].options ?? []).flatMap((option) => [
+	/** What could fill a gap: everything suggested for the title, then everyone else's. */
+	function choicesFor(id: number, kind: Kind) {
+		const suggested = (data.picker.titles[id]?.[kind].options ?? []).flatMap((option) => [
 			option,
 			...option.others.map((other) => ({ ...other, author: option.author }))
 		]);
+		const known = new Set(suggested.map(({ candidateId }) => candidateId));
+		const rest = kind === 'poster' ? (data.picker.fillers[id] ?? []) : [];
+		return [...suggested, ...rest.filter(({ candidateId }) => !known.has(candidateId))];
+	}
 
 	let busy = $state(false);
 	let discoverBusy = $state(false);

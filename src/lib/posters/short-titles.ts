@@ -13,7 +13,7 @@ export function shortTitles(titles: readonly string[]): string[] {
 	const counts = new Map<string, number>();
 	for (const title of titles) {
 		const parts = words(title);
-		for (let length = 2; length < parts.length; length++) {
+		for (let length = 2; length <= parts.length; length++) {
 			const opening = parts.slice(0, length).join(' ').toLowerCase();
 			counts.set(opening, (counts.get(opening) ?? 0) + 1);
 		}
@@ -23,7 +23,7 @@ export function shortTitles(titles: readonly string[]): string[] {
 		if (title.length <= FITS) return title;
 		const parts = words(title);
 		// The series' own name: the first film is often called just that.
-		if (counts.has(parts.join(' ').toLowerCase())) return title;
+		if ((counts.get(parts.join(' ').toLowerCase()) ?? 0) > 1) return title;
 		for (let length = parts.length - 1; length >= 2; length--) {
 			if ((counts.get(parts.slice(0, length).join(' ').toLowerCase()) ?? 0) < wanted) continue;
 			const rest = parts
