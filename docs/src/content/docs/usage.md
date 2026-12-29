@@ -547,6 +547,14 @@ There you can re-apply every affected title at once, or keep what is showing now
 Re-applying writes all picks saved for a title. A pick whose link no longer works has to
 be chosen again on the title's page.
 
+### New files from Radarr and Sonarr
+
+Jellyfin treats a movie or episode with a new file name as a new item. The next sync recognises a
+movie or show that came back, by its TMDB, IMDb or TVDB ID, and keeps its picks, match and history.
+It then compares the artwork: anything Jellyfin did not find again waits on the **Staged** page,
+including title cards of replaced episodes. Nothing is applied by itself. Posters and backgrounds
+saved in the media folder normally survive; title cards are named after the video file and do not.
+
 ### Matching posters
 
 **Collections → Matching posters** lists franchises, film series and shows with the creators

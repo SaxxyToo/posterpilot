@@ -36,6 +36,8 @@ import {
 	writeTmdbMetadataIfCurrent,
 	type TmdbIdentityGuard
 } from '$lib/server/tmdb/repair';
+import { adoptReturnedTitles } from './returned-titles';
+import { checkLostArtwork } from '$lib/server/lost-artwork';
 import { requireScopedMediaItemsById } from './scoped-item-query';
 import { requireScopedDiscoverItemsById } from './discover-scope';
 
@@ -171,6 +173,26 @@ export async function runSyncJob(
 						isNull(mediaItems.sourceRemovedAt)
 					)
 				);
+		}
+	}
+	// A title whose file was replaced comes back under a new id. Carry it over rather than
+	// starting blank; the loop below then brings the existing entry up to date.
+	const wholeRun = !payload.itemIds && !options.repairItemIds;
+	if (wholeRun) {
+		// Without it the sync still works, only with blank entries for those titles.
+		const returned = await adoptReturnedTitles(db, serverInstanceId, work).catch(async (error) => {
+			await logEvent('warn', 'sync', 'Titles with new files could not be carried over', {
+				serverInstanceId,
+				error: errorMessage(error)
+			});
+			return [];
+		});
+		for (const id of returned) unavailableItemIds.delete(id);
+		if (returned.length) {
+			await logEvent('info', 'sync', 'Kept picks and history for titles with new files', {
+				serverInstanceId,
+				titles: returned.length
+			});
 		}
 	}
 	if (unavailableItemIds.size) {
@@ -583,6 +605,29 @@ export async function runSyncJob(
 		// swallowed rather than allowed to decide anything.
 		processed++;
 		await ctx.progress(processed, item.title).catch(() => undefined);
+	}
+
+	if (wholeRun && !ctx.isCancelled()) {
+		await ctx.setPhase('artwork_observation');
+		try {
+			const waiting = await checkLostArtwork({
+				database: db,
+				server,
+				serverInstanceId,
+				onCheck: () => ctx.setPhase('artwork_observation')
+			});
+			if (waiting) {
+				await logEvent('warn', 'sync', 'Artwork lost with replaced files is waiting on Staged', {
+					serverInstanceId,
+					artworks: waiting
+				});
+			}
+		} catch (error) {
+			await logEvent('warn', 'sync', 'Artwork of replaced files could not be checked', {
+				serverInstanceId,
+				error: errorMessage(error)
+			});
+		}
 	}
 
 	// Native collection discovery is optional and authoritative only for a complete

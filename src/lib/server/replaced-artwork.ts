@@ -10,6 +10,7 @@ import {
 	settings
 } from '$lib/server/db/schema';
 import { jellyfinPickCheck } from '$lib/server/jellyfin-picker/picks';
+import { lostArtworkTimes } from '$lib/server/lost-artwork';
 import { isRetiredArtworkUrl } from '$lib/posters/retired-links';
 import { findEquivalentStagedArtworkCandidate } from '$lib/posters/selection-match';
 
@@ -113,9 +114,12 @@ export async function listReplacedArtwork(
 		database.select().from(childSelections).where(inArray(childSelections.mediaItemId, itemIds))
 	]);
 	const pickedInJellyfin = await jellyfinPickCheck(database);
+	const lostAt = await lostArtworkTimes(database);
 	const candidatesByItem = Map.groupBy(candidates, (candidate) => candidate.mediaItemId);
 
 	return visible.flatMap((slot) => {
+		// Lost with a replaced file: already waiting on the Staged page.
+		if (lostAt(slot) > slot.appliedAt) return [];
 		const child = children.find(
 			(row) =>
 				row.mediaItemId === slot.mediaItemId &&

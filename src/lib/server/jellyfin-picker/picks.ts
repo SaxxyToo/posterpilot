@@ -15,7 +15,8 @@ export interface PickSlot {
 }
 type Picks = Record<string, { url: string; at: number }>;
 
-const slotKey = (slot: PickSlot) =>
+/** `<title id>:<kind>:<season>:<episode>`; `waiting-picks-sql.ts` builds the same key. */
+export const pickKey = (slot: PickSlot) =>
 	`${slot.mediaItemId}:${slot.kind}:${slot.season ?? ''}:${slot.episode ?? ''}`;
 
 async function readPicks(database: Database): Promise<Picks> {
@@ -33,7 +34,7 @@ export async function recordJellyfinPick(
 	slot: PickSlot,
 	url: string
 ): Promise<void> {
-	const picks = { ...(await readPicks(database)), [slotKey(slot)]: { url, at: Date.now() } };
+	const picks = { ...(await readPicks(database)), [pickKey(slot)]: { url, at: Date.now() } };
 	const value = JSON.stringify(picks);
 	await database
 		.insert(settings)
@@ -41,17 +42,23 @@ export async function recordJellyfinPick(
 		.onConflictDoUpdate({ target: settings.key, set: { value } });
 }
 
-/** Addresses chosen in Jellyfin for one title, by `kind:season:episode`. */
-export async function jellyfinPicksFor(
-	database: Database,
-	mediaItemId: number
-): Promise<Record<string, string>> {
-	const prefix = `${mediaItemId}:`;
-	return Object.fromEntries(
-		Object.entries(await readPicks(database))
-			.filter(([key]) => key.startsWith(prefix))
-			.map(([key, { url }]) => [key.slice(prefix.length), url])
-	);
+/** Every slot whose artwork was chosen in Jellyfin, with its address and when, in ms. */
+export async function jellyfinPickTimes(
+	database: Database
+): Promise<{ slot: PickSlot; url: string; at: number }[]> {
+	return Object.entries(await readPicks(database)).map(([key, { url, at }]) => {
+		const [mediaItemId, kind, season, episode] = key.split(':');
+		return {
+			slot: {
+				mediaItemId: Number(mediaItemId),
+				kind: kind as PickSlot['kind'],
+				season: season ? Number(season) : null,
+				episode: episode ? Number(episode) : null
+			},
+			url,
+			at
+		};
+	});
 }
 
 /** Whether this slot's current pick was made in Jellyfin after PosterPilot last applied it. */
@@ -60,7 +67,7 @@ export async function jellyfinPickCheck(
 ): Promise<(slot: PickSlot, url: string | null | undefined, appliedAt: Date) => boolean> {
 	const picks = await readPicks(database);
 	return (slot, url, appliedAt) => {
-		const pick = picks[slotKey(slot)];
+		const pick = picks[pickKey(slot)];
 		return pick !== undefined && pick.url === url && pick.at >= appliedAt.getTime();
 	};
 }

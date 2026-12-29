@@ -9,9 +9,10 @@ import {
 } from '$lib/server/db/schema';
 import {
 	jellyfinPickCheck,
-	jellyfinPicksFor,
+	jellyfinPickTimes,
 	type PickSlot
 } from '$lib/server/jellyfin-picker/picks';
+import { lostArtworkTimes } from '$lib/server/lost-artwork';
 import { pickSlotKey as slotKey, type PicksInPlace } from '$lib/posters/waiting';
 import { isRetiredArtworkUrl } from '$lib/posters/retired-links';
 
@@ -34,19 +35,21 @@ export interface StagedTitle {
 	problem: 'ignored' | 'retired_link' | null;
 }
 
-/** What was applied last to each slot, by `<title id>:<slot key>`. */
+/** What was applied last to each slot and not lost since, by `<title id>:<slot key>`. */
 async function loadLastApplied(
 	database: Database,
 	serverInstanceId: string,
 	mediaItemId?: number
 ): Promise<Map<string, string>> {
+	const lostAt = await lostArtworkTimes(database);
 	const applied = await database
 		.select({
 			mediaItemId: appliedPosters.mediaItemId,
 			kind: appliedPosters.kind,
 			season: appliedPosters.season,
 			episode: appliedPosters.episode,
-			url: appliedPosters.url
+			url: appliedPosters.url,
+			appliedAt: appliedPosters.appliedAt
 		})
 		.from(appliedPosters)
 		.where(
@@ -59,8 +62,9 @@ async function loadLastApplied(
 		.orderBy(asc(appliedPosters.appliedAt), asc(appliedPosters.id));
 	// Oldest first, so the last write per slot is what was applied most recently.
 	const last = new Map<string, string>();
-	for (const { mediaItemId: id, kind, season, episode, url } of applied) {
-		last.set(`${id}:${slotKey({ kind: kind ?? 'poster', season, episode })}`, url);
+	for (const { mediaItemId: id, season, episode, url, appliedAt, ...row } of applied) {
+		const slot = { mediaItemId: id, kind: row.kind ?? 'poster', season, episode };
+		if (appliedAt >= lostAt(slot)) last.set(`${id}:${slotKey(slot)}`, url);
 	}
 	return last;
 }
@@ -74,13 +78,17 @@ export async function loadPicksInPlace(
 	serverInstanceId: string,
 	mediaItemId: number
 ): Promise<PicksInPlace> {
-	const [applied, jellyfin] = await Promise.all([
+	const [applied, jellyfin, lostAt] = await Promise.all([
 		loadLastApplied(database, serverInstanceId, mediaItemId),
-		jellyfinPicksFor(database, mediaItemId)
+		jellyfinPickTimes(database),
+		lostArtworkTimes(database)
 	]);
 	const inPlace: PicksInPlace = {};
 	for (const [key, url] of applied) (inPlace[key.slice(key.indexOf(':') + 1)] ??= []).push(url);
-	for (const [key, url] of Object.entries(jellyfin)) (inPlace[key] ??= []).push(url);
+	for (const { slot, url, at } of jellyfin) {
+		if (slot.mediaItemId !== mediaItemId || at < lostAt(slot).getTime()) continue;
+		(inPlace[slotKey(slot)] ??= []).push(url);
+	}
 	return inPlace;
 }
 
@@ -126,9 +134,10 @@ export async function listStagedTitles(
 	]);
 	if (!items.length) return [];
 
-	const [lastApplied, chosenInJellyfin] = await Promise.all([
+	const [lastApplied, chosenInJellyfin, lostAt] = await Promise.all([
 		loadLastApplied(database, serverInstanceId),
-		jellyfinPickCheck(database)
+		jellyfinPickCheck(database),
+		lostArtworkTimes(database)
 	]);
 	const childrenByItem = Map.groupBy(children, (row) => row.mediaItemId);
 
@@ -144,7 +153,7 @@ export async function listStagedTitles(
 			}
 			// Jellyfin already saved the ones chosen in its own picker.
 			const slot = { mediaItemId: item.id, kind, season, episode };
-			return chosenInJellyfin(slot, url, new Date(0)) ? [] : [{ kind, season, episode, url }];
+			return chosenInJellyfin(slot, url, lostAt(slot)) ? [] : [{ kind, season, episode, url }];
 		});
 		return picks.length ? [{ item, picks }] : [];
 	});

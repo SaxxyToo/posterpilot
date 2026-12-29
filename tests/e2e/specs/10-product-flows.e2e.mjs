@@ -995,4 +995,48 @@ test.describe.serial('critical review, apply, FUN, backup, and collection flows'
 		await expect(page.getByRole('button', { name: t('item_stage'), exact: true })).toBeDisabled();
 		await expect(page.locator('[data-artwork-comparison]')).toHaveCount(0);
 	});
+
+	test('keeps a movie whose file was replaced and stages only the artwork it lost', async ({
+		page,
+		runtime,
+		scenario
+	}) => {
+		const itemId = scenario.primaryItems.alpha;
+		const client = createClient({ url: `file:${runtime.databaseFile}` });
+		try {
+			await client.execute({
+				sql: "update media_items set imdb_id = 'tt0000001' where id = ?",
+				args: [itemId]
+			});
+			const replaced = await page.request.post(
+				`${runtime.fakeJellyfinUrl}/__e2e/replace-file?from=jf-alpha&to=jf-alpha-4k&imdb=tt0000001`
+			);
+			expect(replaced.ok()).toBeTruthy();
+
+			await gotoHydrated(page, '/');
+			const jobId = await triggerJob(page, '/api/sync', () =>
+				page.getByRole('button', { name: t('dashboard_sync') }).click()
+			);
+			// The stream ends with the job. TMDB is out of reach here, so its outcome is not the point.
+			await page.request.get(`/api/jobs/${jobId}/stream`, { timeout: 60_000 });
+
+			const { rows } = await client.execute({
+				sql: 'select id, rating_key, source_removed_at from media_items where title = ?',
+				args: ['Alpha Dawn']
+			});
+			expect(rows.map((row) => ({ ...row }))).toEqual([
+				{ id: itemId, rating_key: 'jf-alpha-4k', source_removed_at: null }
+			]);
+		} finally {
+			client.close();
+		}
+
+		await gotoHydrated(page, '/staged');
+		const alpha = page.getByRole('listitem').filter({ hasText: 'Alpha Dawn' });
+		await expect(alpha.locator('img')).toHaveCount(1);
+		await page.getByLabel(t('replaced_select_all')).uncheck();
+		await alpha.getByRole('checkbox').check();
+		await page.getByRole('button', { name: t('staged_apply', { count: 1 }) }).click();
+		await expect(alpha).toHaveCount(0, { timeout: 30_000 });
+	});
 });

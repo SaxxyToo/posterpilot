@@ -179,6 +179,19 @@ function createJellyfinServer() {
 			return;
 		}
 
+		// Test control: Radarr replaced a file, so the movie comes back under another id.
+		// Its poster was saved next to the movie and is found again; its backdrop was not.
+		if (request.method === 'POST' && path === '/__e2e/replace-file') {
+			const item = fixture.items.find(({ Id }) => Id === url.searchParams.get('from'));
+			const poster = fixture.artwork.get(item.Id)?.poster;
+			fixture.artwork.delete(item.Id);
+			item.Id = url.searchParams.get('to');
+			item.ProviderIds = { Imdb: url.searchParams.get('imdb') };
+			fixture.artwork.set(item.Id, { poster });
+			sendJson(response, {});
+			return;
+		}
+
 		if (request.method === 'GET' && path === '/System/Info') {
 			sendJson(response, { ServerName: 'Living Room A', Version: '10.10.0-e2e' });
 			return;
