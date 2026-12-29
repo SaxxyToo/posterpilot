@@ -244,15 +244,13 @@ describe('artwork of titles with new files', () => {
 			kind: 'poster',
 			url: 'other'
 		});
-		await database()
-			.insert(schema.events)
-			.values({
-				serverInstanceId: 's',
-				level: 'info',
-				type: 'sync',
-				message: 'seen',
-				mediaItemId: 2
-			});
+		await database().insert(schema.events).values({
+			serverInstanceId: 's',
+			level: 'info',
+			type: 'sync',
+			message: 'seen',
+			mediaItemId: 2
+		});
 		expect(await adopt('new')).toEqual([1]);
 		const [event] = await database().select().from(schema.events);
 		expect(event.mediaItemId).toBe(1);
