@@ -996,7 +996,7 @@ test.describe.serial('critical review, apply, FUN, backup, and collection flows'
 		await expect(page.locator('[data-artwork-comparison]')).toHaveCount(0);
 	});
 
-	test('keeps a movie whose file was replaced and stages only the artwork it lost', async ({
+	test('keeps a movie whose file was replaced and puts back the artwork it lost', async ({
 		page,
 		runtime,
 		scenario
@@ -1031,13 +1031,21 @@ test.describe.serial('critical review, apply, FUN, backup, and collection flows'
 			client.close();
 		}
 
-		await gotoHydrated(page, '/staged');
-		const alpha = page.getByRole('listitem').filter({ hasText: 'Alpha Dawn' });
-		await expect(alpha.locator('img')).toHaveCount(1);
-		await page.getByLabel(t('replaced_select_all')).uncheck();
-		await alpha.getByRole('checkbox').check();
-		await page.getByRole('button', { name: t('staged_apply', { count: 1 }) }).click();
-		await expect(alpha).toHaveCount(0, { timeout: 30_000 });
+		// The poster was found again; the backdrop comes back without anybody applying it.
+		const backdropOf = (id) =>
+			page.request.get(`${runtime.fakeJellyfinUrl}/Items/${id}/Images/Backdrop`);
+		await expect
+			.poll(async () => (await backdropOf('jf-alpha-4k')).ok(), { timeout: 30_000 })
+			.toBe(true);
+		await expect
+			.poll(
+				async () => {
+					await gotoHydrated(page, '/staged');
+					return page.getByRole('listitem').filter({ hasText: 'Alpha Dawn' }).count();
+				},
+				{ timeout: 30_000 }
+			)
+			.toBe(0);
 
 		// Replaced once more, and applied without a sync in between: it is found by itself.
 		const again = await page.request.post(
@@ -1056,9 +1064,6 @@ test.describe.serial('critical review, apply, FUN, backup, and collection flows'
 		const { jobId: applyJobId } = await apply({ planId, digest });
 		const stream = await page.request.get(`/api/jobs/${applyJobId}/stream`, { timeout: 60_000 });
 		expect(await stream.text()).toContain('"status":"completed"');
-		const backdrop = await page.request.get(
-			`${runtime.fakeJellyfinUrl}/Items/jf-alpha-remux/Images/Backdrop`
-		);
-		expect(backdrop.ok()).toBeTruthy();
+		expect((await backdropOf('jf-alpha-remux')).ok()).toBeTruthy();
 	});
 });

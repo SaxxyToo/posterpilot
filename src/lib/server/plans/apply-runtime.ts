@@ -90,11 +90,15 @@ async function followTargets(targets: readonly ApplyItemRef[]): Promise<void> {
 
 export async function previewDatabaseArtworkApply(
 	request: PlanArtworkApplyRequest,
-	{ onlyWaiting = false }: { onlyWaiting?: boolean } = {}
+	{
+		onlyWaiting = false,
+		onlySlots
+	}: { onlyWaiting?: boolean; onlySlots?: ReadonlySet<string> } = {}
 ) {
 	await followTargets(request.targets);
 	const planner = createDatabaseApplyPlanner({
 		onlyWaiting,
+		onlySlots,
 		resolveDestinationSlots: createApplyDestinationResolver({
 			serverRegistry: databaseServerRegistry
 		})

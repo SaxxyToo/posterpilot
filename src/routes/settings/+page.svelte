@@ -138,6 +138,7 @@
 	let applyConcurrency = $state<string | number>(String(initialData.config.applyConcurrency));
 	let suggestPreselect = $state(initialData.config.suggestPreselect);
 	let discoverNewTitles = $state(initialData.config.discoverNewTitles);
+	let restoreLostArtwork = $state(initialData.config.restoreLostArtwork);
 	let jellyfinItemLock = $state(initialData.config.jellyfinItemLock);
 	let incrementalSync = $state(initialData.config.incrementalSync);
 	let thumbCacheTtlDays = $state<string | number>(String(initialData.config.thumbCacheTtlDays));
@@ -228,6 +229,7 @@
 				applyConcurrency: String(applyConcurrency),
 				suggestPreselect: String(suggestPreselect),
 				discoverNewTitles: String(discoverNewTitles),
+				restoreLostArtwork: String(restoreLostArtwork),
 				jellyfinItemLock: String(jellyfinItemLock),
 				incrementalSync: String(incrementalSync),
 				thumbCacheTtlDays: String(thumbCacheTtlDays),
@@ -401,6 +403,7 @@
 			bind:thumbCacheMaxMb
 			bind:suggestPreselect
 			bind:discoverNewTitles
+			bind:restoreLostArtwork
 			bind:jellyfinItemLock
 			bind:incrementalSync
 			bind:funEnabled

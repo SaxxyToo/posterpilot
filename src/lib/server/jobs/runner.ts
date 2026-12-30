@@ -9,6 +9,7 @@ import { canonicalJsonDigest } from '$lib/server/plans/canonical-json';
 import { resolveConfig } from '$lib/server/config';
 import { emitProgress } from './events';
 import { searchNewTitles } from './new-titles';
+import { putBackLostArtwork } from '$lib/server/restore-artwork-runtime';
 import {
 	calculateRetryDelayMs,
 	classifyJobFailure,
@@ -539,8 +540,18 @@ async function finish(
 	// abandoned stalled attempt must not fire completion side effects either.
 	if (!finished) return;
 	await emit(job.id);
+	await queueArtworkRestore(job);
 	await queueNewTitleSearch(job);
 	notifyDrained();
+}
+
+/** After any job: put back artwork a sync found missing, unless another job is in the way. */
+async function queueArtworkRestore({ serverInstanceId }: JobRow): Promise<void> {
+	if (!serverInstanceId) return;
+	await putBackLostArtwork(serverInstanceId, async (payload) => {
+		const options = { initiator: 'system', trigger: 'restore_artwork' };
+		return (await enqueueJobDetailed(payload, options)).jobId;
+	});
 }
 
 /** After any job: a search that lost out to another job gets its next chance here. */

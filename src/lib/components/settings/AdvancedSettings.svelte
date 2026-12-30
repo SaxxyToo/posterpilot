@@ -19,6 +19,7 @@
 		thumbCacheMaxMb = $bindable(),
 		suggestPreselect = $bindable(),
 		discoverNewTitles = $bindable(),
+		restoreLostArtwork = $bindable(),
 		jellyfinItemLock = $bindable(),
 		incrementalSync = $bindable(),
 		funEnabled = $bindable(),
@@ -39,6 +40,7 @@
 		thumbCacheMaxMb: string | number;
 		suggestPreselect: boolean;
 		discoverNewTitles: boolean;
+		restoreLostArtwork: boolean;
 		jellyfinItemLock: boolean;
 		incrementalSync: boolean;
 		funEnabled: boolean;
@@ -223,6 +225,10 @@
 		<label class="flex items-center gap-2 text-sm text-text-secondary">
 			<input type="checkbox" bind:checked={discoverNewTitles} disabled={env.discoverNewTitles} />
 			{m.settings_discover_new_titles()}
+		</label>
+		<label class="flex items-center gap-2 text-sm text-text-secondary">
+			<input type="checkbox" bind:checked={restoreLostArtwork} disabled={env.restoreLostArtwork} />
+			{m.settings_restore_lost_artwork()}
 		</label>
 		<label class="flex items-center gap-2 text-sm text-text-secondary">
 			<input type="checkbox" bind:checked={incrementalSync} disabled={env.incrementalSync} />

@@ -15,7 +15,8 @@ it('reacts to added titles and seasons, not to playback or single episodes', () 
 	const message = (NotificationType: string, ItemType: string) => ({ NotificationType, ItemType });
 	expect(announcesNewTitle(message('ItemAdded', 'Movie'))).toBe(true);
 	expect(announcesNewTitle(message('ItemAdded', 'Season'))).toBe(true);
-	expect(announcesNewTitle(message('ItemAdded', 'Episode'))).toBe(false);
+	expect(announcesNewTitle(message('ItemAdded', 'Episode'))).toBe(true);
+	expect(announcesNewTitle(message('ItemAdded', 'Audio'))).toBe(false);
 	expect(announcesNewTitle(message('PlaybackStart', 'Movie'))).toBe(false);
 	expect(announcesNewTitle('ItemAdded')).toBe(false);
 });

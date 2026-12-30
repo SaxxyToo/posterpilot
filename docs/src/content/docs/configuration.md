@@ -345,6 +345,9 @@ and locks the control in the UI.
 - **Search for new titles** (`DISCOVER_NEW_TITLES`, default on). When a sync adds a title,
   PosterPilot searches for its covers so they are ready to review. Nothing is picked or
   applied, and the first sync of a library is left alone.
+- **Put lost artwork back** (`RESTORE_LOST_ARTWORK`, default on). When Radarr or Sonarr
+  replaced a file and its artwork went with it, the next sync applies again what was in place
+  before. Off, it waits on the **Staged** page.
 - **Suggested artwork** (`SUGGEST_PRESELECT`, default on). When on, the item and
   review views offer up to five posters, each with the reason it is there, and label
   matching artwork for the other slots. Accepting or
@@ -471,6 +474,7 @@ and are locked in the UI.
 | `HTTP_CACHE_TTL_DAYS`     | HTTP cache TTL            | `7`                                   | How long cached HTTP responses (scrapes) are reused, in days.                                 |
 | `APPLY_CONCURRENCY`       | Apply concurrency         | `4`                                   | How many items a bulk apply processes concurrently.                                           |
 | `DISCOVER_NEW_TITLES`     | Search for new titles     | on                                    | Search covers for titles a sync adds. Nothing is picked or applied.                           |
+| `RESTORE_LOST_ARTWORK` | Put lost artwork back | on | Apply artwork again that was lost with a replaced file. |
 | `SUGGEST_PRESELECT`       | Suggested artwork         | on                                    | Offer suggested posters and matching artwork; accepting/staging remains explicit.             |
 | `PREFER_TITLED_BACKDROPS` | Switch on a title's page  | off                                   | Offer backdrops that have the title on them first.                                            |
 | `JELLYFIN_ITEM_LOCK`      | Lock artwork on Jellyfin | off                               | Set the item's `LockData` after applying artwork. Also stops that item's metadata refreshes until undo. |

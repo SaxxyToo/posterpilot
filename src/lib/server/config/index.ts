@@ -59,6 +59,8 @@ export interface AppConfig {
 	/** Offer backdrops that have the title on them before those without. */
 	preferTitledBackdrops: boolean;
 	discoverNewTitles: boolean;
+	/** Re-apply artwork that went away when a file was replaced. */
+	restoreLostArtwork: boolean;
 	/**
 	 * Whether applying artwork on Jellyfin sets the item's `LockData`. That
 	 * lock covers the whole item — it also stops metadata refreshes — so it is
@@ -113,6 +115,7 @@ const ENV_MAP: Record<ConfigKey, string> = {
 	suggestPreselect: 'SUGGEST_PRESELECT',
 	preferTitledBackdrops: 'PREFER_TITLED_BACKDROPS',
 	discoverNewTitles: 'DISCOVER_NEW_TITLES',
+	restoreLostArtwork: 'RESTORE_LOST_ARTWORK',
 	jellyfinItemLock: 'JELLYFIN_ITEM_LOCK',
 	incrementalSync: 'INCREMENTAL_SYNC',
 	thumbCacheTtlDays: 'THUMB_CACHE_TTL_DAYS',
@@ -141,6 +144,7 @@ const DEFAULTS = {
 	suggestPreselect: true,
 	preferTitledBackdrops: false,
 	discoverNewTitles: true,
+	restoreLostArtwork: true,
 	jellyfinItemLock: false,
 	incrementalSync: true,
 	thumbCacheTtlDays: 30,
@@ -175,6 +179,7 @@ const WRITABLE_KEYS: ConfigKey[] = [
 	'suggestPreselect',
 	'preferTitledBackdrops',
 	'discoverNewTitles',
+	'restoreLostArtwork',
 	'jellyfinItemLock',
 	'incrementalSync',
 	'thumbCacheTtlDays',
@@ -281,6 +286,10 @@ export async function resolveConfig(): Promise<AppConfig> {
 			DEFAULTS.preferTitledBackdrops
 		),
 		discoverNewTitles: toBool(rawValue('discoverNewTitles', persisted), DEFAULTS.discoverNewTitles),
+		restoreLostArtwork: toBool(
+			rawValue('restoreLostArtwork', persisted),
+			DEFAULTS.restoreLostArtwork
+		),
 		jellyfinItemLock: toBool(rawValue('jellyfinItemLock', persisted), DEFAULTS.jellyfinItemLock),
 		incrementalSync: toBool(rawValue('incrementalSync', persisted), DEFAULTS.incrementalSync),
 		thumbCacheTtlDays: toInt(rawValue('thumbCacheTtlDays', persisted), DEFAULTS.thumbCacheTtlDays),
@@ -568,6 +577,7 @@ export interface PublicConfig {
 	/** Whether the UI pre-selects the top-scored candidate as a suggestion. */
 	suggestPreselect: boolean;
 	discoverNewTitles: boolean;
+	restoreLostArtwork: boolean;
 	/**
 	 * Whether applying artwork on Jellyfin sets the item's `LockData`. That
 	 * lock covers the whole item — it also stops metadata refreshes — so it is
@@ -617,6 +627,7 @@ export async function publicConfig(serverInstanceId?: string): Promise<PublicCon
 		applyConcurrency: c.applyConcurrency,
 		suggestPreselect: c.suggestPreselect,
 		discoverNewTitles: c.discoverNewTitles,
+		restoreLostArtwork: c.restoreLostArtwork,
 		jellyfinItemLock: c.jellyfinItemLock,
 		incrementalSync: c.incrementalSync,
 		thumbCacheTtlDays: c.thumbCacheTtlDays,

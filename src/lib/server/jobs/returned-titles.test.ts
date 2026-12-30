@@ -6,7 +6,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { eq, sql } from 'drizzle-orm';
 import * as schema from '$lib/server/db/schema';
-import { checkLostArtwork } from '$lib/server/lost-artwork';
+import { assumeArtworkLost, checkLostArtwork } from '$lib/server/lost-artwork';
+import { listLostPicks, restoreLostArtwork } from '$lib/server/restore-artwork';
 import { listStagedTitles, loadPicksInPlace } from '$lib/server/staged-picks';
 import { anyPickWaiting } from '$lib/server/waiting-picks-sql';
 import { followReplacedFiles } from './follow-replaced';
@@ -207,6 +208,54 @@ describe('artwork of titles with new files', () => {
 		readArtwork.mockClear();
 		expect(await check(at(26))).toBe(0);
 		expect(readArtwork).not.toHaveBeenCalled();
+	});
+
+	it('puts back only what was in place before', async () => {
+		await adopt('new');
+		await updated(1);
+		images = { 'new:poster': 'poster' };
+		await check();
+		const lost = async () => (await listLostPicks(database(), 's')).map(({ key }) => key);
+		expect(await lost()).toEqual(['1:background::']);
+
+		const pick = (selectedBackgroundUrl: string | null, ignored = false) =>
+			database()
+				.update(schema.mediaItems)
+				.set({ selectedBackgroundUrl, ignored })
+				.where(eq(schema.mediaItems.id, 1));
+		await pick('picked since');
+		expect(await lost()).toEqual([]);
+		await pick('backdrop', true);
+		expect(await lost()).toEqual([]);
+		await pick('backdrop');
+		await applied(1, 'background', 'backdrop', 21);
+		expect(await lost()).toEqual([]);
+	});
+
+	it('tries each loss three times, not counting a failure to queue', async () => {
+		await adopt('new');
+		await updated(1);
+		images = { 'new:poster': 'poster' };
+		await check();
+		const apply = vi.fn(async (ids: number[], slots: ReadonlySet<string>) => {
+			void ids;
+			void slots;
+		});
+		const restore = (minutes: number) =>
+			restoreLostArtwork(database(), 's', apply, at(22).getTime() + minutes * 60_000);
+
+		apply.mockRejectedValueOnce(new Error('another job is running'));
+		await expect(restore(0)).rejects.toThrow();
+		expect(await restore(0)).toBe(1);
+		expect(apply).toHaveBeenLastCalledWith([1], new Set(['1:background::']));
+		expect(await restore(1)).toBe(0);
+		expect(await restore(40)).toBe(1);
+		expect(await restore(80)).toBe(1);
+		expect(await restore(500)).toBe(0);
+
+		// Replaced once more: a new loss.
+		await assumeArtworkLost(database(), 's', [1], at(23));
+		expect(await restore(3000)).toBe(2);
 	});
 
 	it('looks again next time when Jellyfin was not ready', async () => {

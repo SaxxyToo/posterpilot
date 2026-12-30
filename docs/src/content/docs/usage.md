@@ -551,10 +551,15 @@ be chosen again on the title's page.
 
 Jellyfin treats a movie or episode with a new file name as a new item. The next sync recognises a
 movie or show that came back, by its TMDB, IMDb or TVDB ID, and keeps its picks, match and history.
-It then compares the artwork: anything Jellyfin did not find again waits on the **Staged** page,
-including title cards of replaced episodes. Nothing is applied by itself. Applying to such
-a title before the sync also works: PosterPilot looks up the new item first. Posters and backgrounds
-saved in the media folder normally survive; title cards are named after the video file and do not.
+It then compares the artwork, including title cards of replaced episodes, and applies again what
+is gone. Only artwork that was in place before is put back, never a new pick or a suggestion. Each
+loss is tried up to three times; what cannot be put back waits on the **Staged** page. Turn this off
+under **Settings → Advanced** (`RESTORE_LOST_ARTWORK=false`) to have everything wait there.
+
+Saving artwork in the media folder does not prevent the loss. Radarr counts files such as
+`folder.jpg` and `backdrop.jpg` as part of the video file and deletes them when it upgrades it, even
+with its own metadata options off. Sonarr does the same with title cards. Set up the webhook under
+**Settings → Media server** so a sync follows each import.
 
 ### Matching posters
 

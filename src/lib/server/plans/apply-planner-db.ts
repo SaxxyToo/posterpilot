@@ -9,6 +9,7 @@ import {
 } from '$lib/server/db/schema';
 import { resolveConfig } from '$lib/server/config';
 import { isPickWaiting } from '$lib/posters/waiting';
+import { pickKey } from '$lib/server/jellyfin-picker/picks';
 import { loadPicksInPlace } from '$lib/server/staged-picks';
 import { autoSelectArtwork } from '$lib/server/posters/service';
 import { getProviderPriority, getScoreWeights } from '$lib/server/posters/score-weights';
@@ -332,9 +333,14 @@ export interface DatabaseApplyPlannerOptions {
 	clock?: () => Date;
 	/** Plan only picks that are not applied yet, instead of every saved one. */
 	onlyWaiting?: boolean;
+	/** Narrow `onlyWaiting` to these slots, by `pickKey`. */
+	onlySlots?: ReadonlySet<string>;
 }
 
-async function loadWaitingItemData(ref: ApplyItemRef): Promise<ApplyPlannerItemData | null> {
+async function loadWaitingItemData(
+	ref: ApplyItemRef,
+	onlySlots?: ReadonlySet<string>
+): Promise<ApplyPlannerItemData | null> {
 	const [data, inPlace] = await Promise.all([
 		loadDatabaseApplyPlannerItemData(ref),
 		loadPicksInPlace(db, ref.serverInstanceId, ref.mediaItemId)
@@ -342,8 +348,10 @@ async function loadWaitingItemData(ref: ApplyItemRef): Promise<ApplyPlannerItemD
 	return (
 		data && {
 			...data,
-			storedSelections: data.storedSelections.filter(({ slot, url }) =>
-				isPickWaiting(inPlace, slot, url)
+			storedSelections: data.storedSelections.filter(
+				({ slot, url }) =>
+					isPickWaiting(inPlace, slot, url) &&
+					(!onlySlots || onlySlots.has(pickKey({ mediaItemId: ref.mediaItemId, ...slot })))
 			)
 		}
 	);
@@ -355,7 +363,9 @@ async function loadWaitingItemData(ref: ApplyItemRef): Promise<ApplyPlannerItemD
  */
 export function createDatabaseApplyPlanner(options: DatabaseApplyPlannerOptions) {
 	const dependencies: ApplyPlannerDependencies = {
-		loadItemData: options.onlyWaiting ? loadWaitingItemData : loadDatabaseApplyPlannerItemData,
+		loadItemData: options.onlyWaiting
+			? (ref) => loadWaitingItemData(ref, options.onlySlots)
+			: loadDatabaseApplyPlannerItemData,
 		loadDefaults: options.loadDefaults ?? loadEffectiveDefaults,
 		selectAutomatic: (ref, inputs) => autoSelectArtwork(ref.mediaItemId, inputs),
 		resolveDestinationSlots: options.resolveDestinationSlots,

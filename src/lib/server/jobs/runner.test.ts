@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
 	applyImpl: null as null | ((ctx: unknown, payload: unknown) => Promise<unknown>)
 }));
 
+vi.mock('$lib/server/restore-artwork-runtime', () => ({ putBackLostArtwork: async () => {} }));
 vi.mock('./tasks', () => ({
 	runSyncJob: (ctx: unknown) => (h.syncImpl ? h.syncImpl(ctx) : Promise.resolve()),
 	runTmdbRepairJob: (ctx: unknown, payload: unknown) =>
