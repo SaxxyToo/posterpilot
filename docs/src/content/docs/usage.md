@@ -552,7 +552,8 @@ be chosen again on the title's page.
 Jellyfin treats a movie or episode with a new file name as a new item. The next sync recognises a
 movie or show that came back, by its TMDB, IMDb or TVDB ID, and keeps its picks, match and history.
 It then compares the artwork: anything Jellyfin did not find again waits on the **Staged** page,
-including title cards of replaced episodes. Nothing is applied by itself. Posters and backgrounds
+including title cards of replaced episodes. Nothing is applied by itself. Applying to such
+a title before the sync also works: PosterPilot looks up the new item first. Posters and backgrounds
 saved in the media folder normally survive; title cards are named after the video file and do not.
 
 ### Matching posters

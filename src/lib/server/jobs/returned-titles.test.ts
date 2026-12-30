@@ -9,6 +9,7 @@ import * as schema from '$lib/server/db/schema';
 import { checkLostArtwork } from '$lib/server/lost-artwork';
 import { listStagedTitles, loadPicksInPlace } from '$lib/server/staged-picks';
 import { anyPickWaiting } from '$lib/server/waiting-picks-sql';
+import { followReplacedFiles } from './follow-replaced';
 import {
 	adoptReturnedTitles,
 	findReturnedTitles,
@@ -257,6 +258,43 @@ describe('artwork of titles with new files', () => {
 		const rows = await database().select().from(schema.mediaItems);
 		expect(rows.map(({ id, ratingKey }) => [id, ratingKey])).toEqual([[1, 'new']]);
 		expect(await database().select().from(schema.posterCandidates)).toEqual([]);
+	});
+
+	it('finds a title again right before applying, without a sync', async () => {
+		await updated(1);
+		await title(4, { tmdbId: '700' });
+		const listItems = vi.fn(async () => [
+			{ id: 'new', type: 'movie', guids: { tmdb: '603' } },
+			{ id: 'key-4', type: 'movie', guids: { tmdb: '700' } }
+		]);
+		const follow = (gone: string[], mediaItemIds: number[]) =>
+			followReplacedFiles({
+				database: database(),
+				server: { findMissingItems: async () => gone, listItems } as never,
+				serverInstanceId: 's',
+				mediaItemIds,
+				now: at(19)
+			});
+		const entries = async () =>
+			(await database().select().from(schema.mediaItems)).map((row) => [
+				row.id,
+				row.ratingKey,
+				row.sourceRemovedAt
+			]);
+
+		expect(await follow([], [1, 4])).toBe(0);
+		expect(listItems).not.toHaveBeenCalled();
+		expect(await follow(['key-1'], [1, 4])).toBe(1);
+		expect(await entries()).toEqual([
+			[1, 'new', null],
+			[4, 'key-4', null]
+		]);
+		expect(await waiting()).toEqual(['1:poster', '1:background']);
+
+		// Gone without a successor: left for the sync to judge.
+		listItems.mockResolvedValue([]);
+		expect(await follow(['key-4'], [4])).toBe(0);
+		expect(await entries()).toContainEqual([4, 'key-4', null]);
 	});
 
 	it('notices a title card that went with its episode file', async () => {

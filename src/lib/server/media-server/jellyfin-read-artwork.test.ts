@@ -51,3 +51,28 @@ describe('readCurrentArtwork on Jellyfin 10.11.x', () => {
 		expect(art?.url).toContain('/Items/item-1/Images/Primary?tag=ptag');
 	});
 });
+
+describe('titles whose file was replaced', () => {
+	it('names the ids Jellyfin no longer knows', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (input: string) => {
+				expect(new URL(input).searchParams.get('ids')).toBe('kept,gone');
+				return Response.json({ Items: [{ Id: 'kept' }] });
+			})
+		);
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
+		expect(await provider.findMissingItems!(['kept', 'gone'])).toEqual(['gone']);
+	});
+
+	it('explains a rejected upload', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => new Response(null, { status: 404 }))
+		);
+		const provider = jellyfinProvider('http://jellyfin.local', 'secret');
+		await expect(provider.applyPosterBytes!('gone', new ArrayBuffer(1))).rejects.toThrow(
+			'Run a library sync'
+		);
+	});
+});

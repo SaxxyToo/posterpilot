@@ -1038,5 +1038,27 @@ test.describe.serial('critical review, apply, FUN, backup, and collection flows'
 		await alpha.getByRole('checkbox').check();
 		await page.getByRole('button', { name: t('staged_apply', { count: 1 }) }).click();
 		await expect(alpha).toHaveCount(0, { timeout: 30_000 });
+
+		// Replaced once more, and applied without a sync in between: it is found by itself.
+		const again = await page.request.post(
+			`${runtime.fakeJellyfinUrl}/__e2e/replace-file?from=jf-alpha-4k&to=jf-alpha-remux&imdb=tt0000001`
+		);
+		expect(again.ok()).toBeTruthy();
+		const apply = async (data) => {
+			const response = await page.request.post(`/api/items/${itemId}/apply`, {
+				data,
+				headers: { origin: new URL(page.url()).origin }
+			});
+			expect(response.ok()).toBeTruthy();
+			return response.json();
+		};
+		const { planId, digest } = await apply({});
+		const { jobId: applyJobId } = await apply({ planId, digest });
+		const stream = await page.request.get(`/api/jobs/${applyJobId}/stream`, { timeout: 60_000 });
+		expect(await stream.text()).toContain('"status":"completed"');
+		const backdrop = await page.request.get(
+			`${runtime.fakeJellyfinUrl}/Items/jf-alpha-remux/Images/Backdrop`
+		);
+		expect(backdrop.ok()).toBeTruthy();
 	});
 });

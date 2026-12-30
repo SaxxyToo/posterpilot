@@ -42,6 +42,7 @@ import {
 	type ApplyServerBinding,
 	type ApplyServerRegistry
 } from './apply-server-registry';
+import { followReplacedFiles } from '$lib/server/jobs/follow-replaced';
 import { operationPlanStore } from './operation-plan-store';
 import { resolveScopedApplyTargets } from './apply-targets';
 
@@ -61,10 +62,37 @@ export async function resolveDatabaseApplyTargets(
 	return resolveScopedApplyTargets(db, itemIds, expectedServerInstanceId);
 }
 
+/** Best effort: without it, applying to a title with a new file fails and says so. */
+async function followTargets(targets: readonly ApplyItemRef[]): Promise<void> {
+	for (const [serverInstanceId, refs] of Map.groupBy(targets, (ref) => ref.serverInstanceId)) {
+		try {
+			const { server } = await databaseServerRegistry.resolve(serverInstanceId);
+			const titles = await followReplacedFiles({
+				database: db,
+				server,
+				serverInstanceId,
+				mediaItemIds: refs.map((ref) => ref.mediaItemId)
+			});
+			if (titles) {
+				await logEvent('info', 'apply', 'Found titles again whose files were replaced', {
+					serverInstanceId,
+					titles
+				});
+			}
+		} catch (error) {
+			await logEvent('warn', 'apply', 'Could not look for replaced files before applying', {
+				serverInstanceId,
+				error: error instanceof Error ? error.message : String(error)
+			});
+		}
+	}
+}
+
 export async function previewDatabaseArtworkApply(
 	request: PlanArtworkApplyRequest,
 	{ onlyWaiting = false }: { onlyWaiting?: boolean } = {}
 ) {
+	await followTargets(request.targets);
 	const planner = createDatabaseApplyPlanner({
 		onlyWaiting,
 		resolveDestinationSlots: createApplyDestinationResolver({

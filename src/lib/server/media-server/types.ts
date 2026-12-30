@@ -211,6 +211,9 @@ export interface MediaServer {
 	/** Apply a background/art image from raw bytes, then lock the field. */
 	applyBackgroundBytes?(itemId: string, data: ArrayBuffer, contentType?: string): Promise<void>;
 
+	/** Which of these item ids the server no longer knows. */
+	findMissingItems?(itemIds: readonly string[]): Promise<string[]>;
+
 	/** Read exact current artwork bytes for snapshots and post-write verification. */
 	readArtwork?(itemId: string, kind: ServerArtworkKind): Promise<ServerArtwork | null>;
 

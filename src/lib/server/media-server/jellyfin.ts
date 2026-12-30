@@ -161,6 +161,8 @@ export function jellyfinProvider(
 	const JSON_TIMEOUT_MS = 15_000;
 	const LIBRARY_READ_TIMEOUT_MS = 120_000;
 	const IMAGE_TIMEOUT_MS = 30_000;
+	/** Saving next to the media can wait for a sleeping or busy disk; giving up leaves half a file. */
+	const UPLOAD_TIMEOUT_MS = 120_000;
 	const MAX_REMOTE_ARTWORK_BYTES = 50 * 1024 * 1024;
 
 	async function getJson<T>(path: string, timeoutMs = JSON_TIMEOUT_MS): Promise<T> {
@@ -232,8 +234,13 @@ export function jellyfinProvider(
 			method: 'POST',
 			headers: { ...headers, 'Content-Type': contentType },
 			body: toBase64(data),
-			signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS)
+			signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS)
 		});
+		if (res.status === 404) {
+			throw new Error(
+				'Jellyfin no longer has this title, probably because its file was replaced (HTTP 404). Run a library sync and apply again.'
+			);
+		}
 		if (!res.ok) {
 			throw new Error(`Jellyfin rejected the image upload: HTTP ${res.status} ${res.statusText}`);
 		}
@@ -619,6 +626,18 @@ export function jellyfinProvider(
 
 		async applyBackgroundBytes(itemId, data, contentType = 'image/jpeg'): Promise<void> {
 			await postBackdropReplacing(itemId, data, contentType);
+		},
+
+		async findMissingItems(itemIds: readonly string[]): Promise<string[]> {
+			const found = new Set<string>();
+			for (let offset = 0; offset < itemIds.length; offset += 50) {
+				const ids = itemIds.slice(offset, offset + 50).map(encodeURIComponent);
+				const listed = await getJson<RawJellyfinItemsResponse>(
+					`/Items?ids=${ids.join(',')}&EnableImages=false`
+				);
+				for (const { Id } of listed.Items ?? []) if (Id) found.add(Id);
+			}
+			return itemIds.filter((id) => !found.has(id));
 		},
 
 		readArtwork: readCurrentArtwork,
